@@ -105,6 +105,18 @@ public final class PaseSmoke {
     list.setAccessible(true);
     var players = (java.util.List<ServerPlayer>) list.get(PaseModule.server.getPlayerList());
     if (on) { map.put(p.getUUID(), p); players.add(p); } else { map.remove(p.getUUID()); players.remove(p); }
+    byName(PaseModule.server.getPlayerList(), p, on);
+  }
+
+  /** Youer (Bukkit) resolves player names through playersByName, which vanilla 1.21.1 does not have; absent there, nothing to do. */
+  @SuppressWarnings("unchecked")
+  private static void byName(net.minecraft.server.players.PlayerList list, ServerPlayer p, boolean on) throws ReflectiveOperationException {
+    java.lang.reflect.Field f;
+    try { f = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByName"); } catch (NoSuchFieldException absent) { return; }
+    f.setAccessible(true);
+    var map = (java.util.Map<String, ServerPlayer>) f.get(list);
+    String key = p.getGameProfile().getName().toLowerCase(java.util.Locale.ROOT);
+    if (on) map.put(key, p); else map.remove(key);
   }
 
   static void forget(ServerPlayer p) throws ReflectiveOperationException {

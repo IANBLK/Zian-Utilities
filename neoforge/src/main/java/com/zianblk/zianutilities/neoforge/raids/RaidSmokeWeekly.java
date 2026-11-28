@@ -93,6 +93,18 @@ public final class RaidSmokeWeekly {
     byUuid.setAccessible(true);
     var map = (java.util.Map<UUID, ServerPlayer>) byUuid.get(RaidsModule.server.getPlayerList());
     if (on) map.put(p.getUUID(), p); else map.remove(p.getUUID());
+    byName(RaidsModule.server.getPlayerList(), p, on);
+  }
+
+  /** Youer (Bukkit) resolves player names through playersByName, which vanilla 1.21.1 does not have; absent there, nothing to do. */
+  @SuppressWarnings("unchecked")
+  private static void byName(net.minecraft.server.players.PlayerList list, ServerPlayer p, boolean on) throws ReflectiveOperationException {
+    java.lang.reflect.Field f;
+    try { f = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByName"); } catch (NoSuchFieldException absent) { return; }
+    f.setAccessible(true);
+    var map = (java.util.Map<String, ServerPlayer>) f.get(list);
+    String key = p.getGameProfile().getName().toLowerCase(java.util.Locale.ROOT);
+    if (on) map.put(key, p); else map.remove(key);
   }
 
   private static PokemonEntity boss() { return WeeklyRuntime.bossEntity(); }
