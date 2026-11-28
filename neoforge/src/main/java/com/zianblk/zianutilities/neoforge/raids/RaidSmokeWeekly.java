@@ -365,11 +365,14 @@ public final class RaidSmokeWeekly {
         if (age < 100) return;
         new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
         check(WeeklyRuntime.ready(), "weekly raid ready");
+        /* After weekly3 semana-c is already the active boss: pinning it again replaces that boss, and the old one must not be mistaken for the new one. */
+        UUID before = boss() == null ? null : boss().getUUID();
         check(WeeklyRuntime.fix("semana-c") == null && WeeklyRuntime.active.mode() == WeeklyConfig.Mode.BATTLE, "semana-c (BATTLE) pinned");
+        oldBoss = before;
         step = 1;
       }
       case 1 -> {
-        if (!until(bossUp() && raidIs("semana-c"), 1500, "the BATTLE boss")) return;
+        if (!until(bossUp() && raidIs("semana-c") && !boss().getUUID().equals(oldBoss), 1500, "the BATTLE boss")) return;
         oldBoss = boss().getUUID();
         p1 = fake("SmokeP1", ID1);
         p2 = fake("SmokeP2", ID2);
