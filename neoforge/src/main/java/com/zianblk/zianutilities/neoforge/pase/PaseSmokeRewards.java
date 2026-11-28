@@ -247,7 +247,7 @@ final class PaseSmokeRewards {
     check(pcCopies(p4, id) == 1, "the Pokemon of level 25 is in the PC exactly once");
     check(pcSize(p4) == pcBefore + 1, "the PC grew by one Pokemon");
     var pokemon = PokemonDelivery.live(PokemonDelivery.open(p4), id);
-    check(pokemon.getLevel() == 10 && pokemon.getSpecies().getResourceIdentifier().toString().equals(z.detail), "level 10 and the species recorded in the journal: " + z.detail);
+    check(pokemon.getLevel() == Math.min(10, RctLevelCap.of(p4)) && pokemon.getSpecies().getResourceIdentifier().toString().equals(z.detail), "level 10 and the species recorded in the journal: " + z.detail);
     check(balance(ID4, COPPER) == 64, "level 20 added 32 more copper coins");
     check(run("ZianUtilities pase reclamar", p4.createCommandSourceStack()) == 0 && pcCopies(p4, id) == 1, "claiming again never inserts it twice");
   }
@@ -278,7 +278,8 @@ final class PaseSmokeRewards {
     check(states(ID4, Prize.State.PENDING) == 0 && states(ID4, Prize.State.UNCERTAIN) == 0, "every prize was delivered");
     Prize z = pokemonPrize(ID4, Prize.Track.PREMIUM, 25);
     var pokemon = PokemonDelivery.live(PokemonDelivery.open(p4), PaseDelivery.pokemonId(ID4, z));
-    check(pokemon != null && pokemon.getLevel() == 20, "the paid Pokemon is in the PC at level 20");
+    int expected = Math.min(20, Math.min(season.levelCap(), RctLevelCap.of(p4))); /* the code caps by min(season, RCT cap of the player) */
+    check(pokemon != null && pokemon.getLevel() == expected, "the paid Pokemon is in the PC at level 20 or the RCT cap of the player (" + expected + ")");
     int perfect = 0;
     var stats = List.of(com.cobblemon.mod.common.api.pokemon.stats.Stats.HP, com.cobblemon.mod.common.api.pokemon.stats.Stats.ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.DEFENCE,
         com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_DEFENCE, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPEED);

@@ -148,6 +148,18 @@ public final class RaidSmoke {
     var byUuid = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID");
     byUuid.setAccessible(true);
     ((java.util.Map<UUID, ServerPlayer>) byUuid.get(list)).put(p.getUUID(), p);
+    byName(list, p, true);
+  }
+
+  /** Youer (Bukkit) resolves player names through playersByName, which vanilla 1.21.1 does not have; absent there, nothing to do. */
+  @SuppressWarnings("unchecked")
+  private static void byName(net.minecraft.server.players.PlayerList list, ServerPlayer p, boolean on) throws ReflectiveOperationException {
+    java.lang.reflect.Field f;
+    try { f = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByName"); } catch (NoSuchFieldException absent) { return; }
+    f.setAccessible(true);
+    var map = (java.util.Map<String, ServerPlayer>) f.get(list);
+    String key = p.getGameProfile().getName().toLowerCase(java.util.Locale.ROOT);
+    if (on) map.put(key, p); else map.remove(key);
   }
 
   private static RaidBoss tierFive;
