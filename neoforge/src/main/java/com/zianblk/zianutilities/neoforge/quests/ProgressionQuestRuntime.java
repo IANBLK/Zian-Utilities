@@ -444,7 +444,24 @@ public final class ProgressionQuestRuntime {
         recoveredPlayers.clear();
         Path base = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("zianutilities");
         root = base.resolve("progression_quests_v1");
-        claims = new RewardClaimService(new FileRewardClaimStore(base.resolve("reward_claims")),
-            new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        FileRewardClaimStore store = new FileRewardClaimStore(base.resolve("reward_claims"));
+        claims = new RewardClaimService(store, new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        try {
+            long current = weekStart(System.currentTimeMillis());
+            /* Solo semanas cerradas cuyo estado del jugador ya guarda el pago: si no, un reintento pagaria dos veces. */
+            int removed = store.sweepClaimed(r -> {
+                String[] weekly = ClaimRetention.weekly(r.getClaim().getSourceModule(), r.getClaim().getSourceId());
+                if (weekly == null || Long.parseLong(weekly[0]) >= current) return false;
+                try {
+                    Properties state = read(weeklyPath(Long.parseLong(weekly[0]), r.getClaim().getPlayerId()));
+                    return Boolean.parseBoolean(state.getProperty(weekly[1] + ".paid"));
+                } catch (IOException unreadable) {
+                    return false;
+                }
+            });
+            if (removed > 0) LOGGER.info("[ZIAN-AUDIT] reward_claims: {} paid weekly journals of closed weeks removed", removed);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.warn("reward_claims cleanup skipped: {}", failure.toString());
+        }
     }
 }

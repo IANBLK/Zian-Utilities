@@ -109,6 +109,26 @@ class FileRewardClaimStore(private val directory: Path) : RewardClaimStore {
         Files.deleteIfExists(pathFor(claimId))
     }
 
+    /**
+     * Deletes the CLAIMED journals the policy says nobody will ask for again; PENDING, REJECTED, RECOVERY_REQUIRED
+     * (and so UNCERTAIN) are never touched. Unreadable files are skipped. Returns how many were removed.
+     */
+    fun sweepClaimed(expired: (RewardClaimRecord) -> Boolean): Int {
+        if (!Files.isDirectory(directory)) return 0
+        val ids = Files.list(directory).use { stream ->
+            stream.map { it.fileName.toString() }.filter { it.endsWith(".properties") }.toList()
+        }.mapNotNull { runCatching { UUID.fromString(it.removeSuffix(".properties")) }.getOrNull() }
+        var removed = 0
+        for (id in ids) {
+            val drop = withClaimLock(id) {
+                val record = runCatching { load(id) }.getOrNull()
+                record != null && record.status() == ClaimStatus.CLAIMED && expired(record) && deleteClaimed(id)
+            }
+            if (drop) removed++
+        }
+        return removed
+    }
+
     private fun pathFor(claimId: UUID): Path = directory.resolve("$claimId.properties")
 
     private fun Properties.required(key: String): String =

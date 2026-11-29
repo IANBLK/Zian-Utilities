@@ -247,6 +247,14 @@ public final class GlobalQuestRuntime {
         // Share the existing journal location so /ZianUtilities reward inspect can diagnose uncertain claims.
         rewardStore = new FileRewardClaimStore(root.getParent().resolve("reward_claims"));
         rewardService = new RewardClaimService(rewardStore, new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        try {
+            long window = SharedCaptureSchedule.INSTANCE.at(System.currentTimeMillis()).getWindowStartEpochMs();
+            int removed = rewardStore.sweepClaimed(r -> ClaimRetention.globalQuestClosed(
+                r.getClaim().getSourceModule(), r.getClaim().getSourceId(), window));
+            if (removed > 0) LOGGER.info("[ZIAN-AUDIT] reward_claims: {} paid global quest journals of closed windows removed", removed);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.warn("reward_claims cleanup skipped: {}", failure.toString());
+        }
         service = new GlobalQuestService(new FileGlobalQuestProgressStore(root.resolve("players"), (old, current) -> {
             if (old.getOffer().getWindowStartEpochMs() < current.getOffer().getWindowStartEpochMs()) {
                 rewardStore.deleteClaimed(claimId(old, "capture"));
