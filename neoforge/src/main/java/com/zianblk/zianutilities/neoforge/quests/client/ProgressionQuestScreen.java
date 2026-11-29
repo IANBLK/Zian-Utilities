@@ -52,10 +52,10 @@ public final class ProgressionQuestScreen extends com.zianblk.zianutilities.neof
 
     @Override protected void init() {fitViewport(600,360);
         int x = width / 2;
-        addRenderableWidget(new StyledButton(10, 9, 70, 20, Tr.s("ui.zianutilities.4f70d8c37e6a", "Inicio"), ZianHubNetwork::requestHub));
-        addRenderableWidget(new StyledButton(x - 170, 35, 110, 20, Tr.s("zianutilities.quests.every_3h", "Cada 3 horas"), ZianHubNetwork::requestQuests));
+        addRenderableWidget(new StyledButton(10, 9, 55, 18, Tr.s("ui.zianutilities.4f70d8c37e6a", "Inicio"), ZianHubNetwork::requestHub));
+        addRenderableWidget(new StyledButton(x - 175, 35, 110, 20, Tr.s("zianutilities.quests.every_3h", "Cada 3 horas"), ZianHubNetwork::requestQuests));
         addRenderableWidget(new StyledButton(x - 55, 35, 110, 20, Tr.s("ui.zianutilities.490124c0919f", "Semanales"), () -> ProgressionQuestNetwork.request((byte) 0, 0)));
-        addRenderableWidget(new StyledButton(x + 60, 35, 110, 20, Tr.s("ui.zianutilities.a9f4b07452d3", "Campañas"), () -> ProgressionQuestNetwork.request((byte) 1, 0)));
+        addRenderableWidget(new StyledButton(x + 65, 35, 110, 20, Tr.s("ui.zianutilities.a9f4b07452d3", "Campañas"), () -> ProgressionQuestNetwork.request((byte) 1, 0)));
 
         if (state.tab() == 0) {
             accept = addRenderableWidget(new StyledButton(x - 80, Math.min(height - 35, 211), 160, 20,
