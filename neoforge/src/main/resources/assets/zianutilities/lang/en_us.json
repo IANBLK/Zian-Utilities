@@ -879,5 +879,6 @@
   "zianutilities.pase.admin.premium_bad_season_current": "The season must be the current one (%s).",
   "zianutilities.pase.admin.premium_not_registered": "The premium was not recorded",
   "zianutilities.quests.msg.reward_pending": "pending payment",
-  "zianutilities.quests.alert.reward_pending": "Global quest: rewards are pending payment because AVECOINS is not responding. They will be paid automatically once it is back."
+  "zianutilities.quests.alert.reward_pending": "Global quest: rewards are pending payment because AVECOINS is not responding. They will be paid automatically once it is back.",
+  "zianutilities.raids.weekly.alert.persist_failed": "Weekly raid paused: weekly-state.json could not be saved. It resumes on its own once saving works."
 }

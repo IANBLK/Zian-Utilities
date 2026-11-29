@@ -879,5 +879,6 @@
   "zianutilities.pase.admin.premium_bad_season_current": "La temporada debe ser la actual (%s).",
   "zianutilities.pase.admin.premium_not_registered": "El premium no quedó registrado",
   "zianutilities.quests.msg.reward_pending": "pendiente de pago",
-  "zianutilities.quests.alert.reward_pending": "Misión global: hay premios pendientes de pago porque AVECOINS no responde. Se pagarán solos al volver."
+  "zianutilities.quests.alert.reward_pending": "Misión global: hay premios pendientes de pago porque AVECOINS no responde. Se pagarán solos al volver.",
+  "zianutilities.raids.weekly.alert.persist_failed": "Raid semanal pausada: no se pudo guardar weekly-state.json. Se reanuda sola cuando el guardado funcione."
 }

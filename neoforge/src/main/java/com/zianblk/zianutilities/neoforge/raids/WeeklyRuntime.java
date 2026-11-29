@@ -99,7 +99,7 @@ final class WeeklyRuntime {
   private static Live live;
   private static BattleTurn battle;
   private static int ticks, spawnNotBefore;
-  private static boolean stateBlocked, subscribed;
+  private static boolean stateBlocked, subscribed, persistFailed;
   static boolean filterBlocked;
   private static int lastFilterWarn = -100_000;
 
@@ -186,6 +186,7 @@ final class WeeklyRuntime {
     live = null;
     battle = null;
     stateBlocked = false;
+    persistFailed = false;
     spawnNotBefore = 0;
     queue = new WeeklyQueue(30_000);
     problem = "not started";
@@ -443,12 +444,34 @@ final class WeeklyRuntime {
     persist();
   }
 
+  /** Si no se puede guardar, la raid se bloquea (sin desafios ni premios) hasta que un guardado salga bien. */
   private static void persist() {
     try {
       state.save(statePath());
     } catch (IOException failure) {
-      RaidsModule.LOG.error("Weekly state could not be written; the counts stay in memory only", failure);
+      RaidsModule.LOG.error("Weekly state could not be written; the weekly raid is paused until it can be saved", failure);
+      if (!persistFailed) alertOps(Tr.c("zianutilities.raids.weekly.alert.persist_failed",
+          "Raid semanal pausada: no se pudo guardar weekly-state.json. Se reanuda sola cuando el guardado funcione."));
+      persistFailed = true;
+      stateBlocked = true;
+      problem = "weekly-state.json: " + failure.getMessage();
     }
+  }
+
+  private static void retryPersist() {
+    try {
+      state.save(statePath());
+    } catch (IOException still) {
+      return;
+    }
+    persistFailed = false;
+    stateBlocked = false;
+    problem = config != null && config.enabled() ? "" : "disabled in config";
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly state saved again; the weekly raid resumes");
+  }
+
+  static void alertOps(net.minecraft.network.chat.Component message) {
+    com.zianblk.zianutilities.neoforge.OpAlerts.alert(RaidsModule.server, "admin.raid", message);
   }
 
   // ---------------------------------------------------------------- tick
@@ -461,6 +484,7 @@ final class WeeklyRuntime {
   }
 
   private static void tickSecond() throws IOException {
+    if (persistFailed && state != null) retryPersist();
     registerBosses();
     if (config == null || !config.enabled() || stateBlocked) {
       if (live != null && !busy()) retire();
