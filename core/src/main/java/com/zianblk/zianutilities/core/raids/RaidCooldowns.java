@@ -80,6 +80,7 @@ public final class RaidCooldowns {
             Path temp = StorageFiles.createTempFile(file.getParent(), "raid-cooldowns-", ".tmp");
             try {
                 try (OutputStream out = StorageFiles.newOutputStream(temp)) { p.store(out, "Zian Utilities raid cooldowns"); }
+                StorageFiles.force(temp);
                 StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 StorageFiles.deleteIfExists(temp);

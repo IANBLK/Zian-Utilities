@@ -100,6 +100,7 @@ final class PaseStore implements PaseEngine.Store {
     Path temp = StorageFiles.createTempFile(file.getParent(), "pase-", ".tmp");
     try {
       StorageFiles.writeString(temp, text);
+      StorageFiles.force(temp);
       StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);
