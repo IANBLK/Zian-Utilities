@@ -250,6 +250,7 @@ final class WeeklyRuntime {
     try {
       pending = pendingBossIds();
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.warn("Weekly snapshots not trimmed: the pending rewards could not be read ({})", failure.toString());
       return;
     }
     for (int i = next.previous.size() - 1; i >= 0 && next.previous.size() > WeeklyState.KEEP_PAST; i--)
