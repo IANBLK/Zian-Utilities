@@ -98,4 +98,23 @@ class WeeklyStateTest {
         }
         assertFalse(good.isEmpty());
     }
+
+    @Test void retryingTheSaveNeverLiftsTheStartupBlock(@TempDir Path dir) {
+        var cfg = config(raid("a", 3));
+        WeeklyRuntime.state = first(cfg, Instant.parse("2026-11-26T10:00:00Z"));
+        WeeklyRuntime.stateBlocked = true;
+        WeeklyRuntime.persistBlocked = true;
+        try {
+            WeeklyRuntime.retryPersist(dir.resolve("weekly-state.json"));
+            assertFalse(WeeklyRuntime.persistBlocked);
+            assertTrue(WeeklyRuntime.stateBlocked);
+            assertTrue(WeeklyRuntime.paused());
+            WeeklyRuntime.stateBlocked = false;
+            assertFalse(WeeklyRuntime.paused());
+        } finally {
+            WeeklyRuntime.state = null;
+            WeeklyRuntime.stateBlocked = false;
+            WeeklyRuntime.persistBlocked = false;
+        }
+    }
 }

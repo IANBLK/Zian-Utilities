@@ -99,7 +99,8 @@ final class WeeklyRuntime {
   private static Live live;
   private static BattleTurn battle;
   private static int ticks, spawnNotBefore;
-  private static boolean stateBlocked, subscribed, persistFailed;
+  static boolean stateBlocked, subscribed, persistBlocked;
+  private static int lastRetryTick;
   static boolean filterBlocked;
   private static int lastFilterWarn = -100_000;
 
@@ -117,7 +118,7 @@ final class WeeklyRuntime {
   }
 
   static boolean ready() {
-    return RaidsModule.infraReady() && config != null && config.enabled() && state != null && active != null && !stateBlocked;
+    return RaidsModule.infraReady() && config != null && config.enabled() && state != null && active != null && !stateBlocked && !persistBlocked;
   }
 
   static boolean owns(UUID raidId) { return live != null && live.raidId.equals(raidId); }
@@ -186,7 +187,6 @@ final class WeeklyRuntime {
     live = null;
     battle = null;
     stateBlocked = false;
-    persistFailed = false;
     spawnNotBefore = 0;
     queue = new WeeklyQueue(30_000);
     problem = "not started";
@@ -451,24 +451,23 @@ final class WeeklyRuntime {
       state.save(statePath());
     } catch (IOException failure) {
       RaidsModule.LOG.error("Weekly state could not be written; the weekly raid is paused until it can be saved", failure);
-      if (!persistFailed) alertOps(Tr.c("zianutilities.raids.weekly.alert.persist_failed",
+      if (!persistBlocked) alertOps(Tr.c("zianutilities.raids.weekly.alert.persist_failed",
           "Raid semanal pausada: no se pudo guardar weekly-state.json. Se reanuda sola cuando el guardado funcione."));
-      persistFailed = true;
-      stateBlocked = true;
+      persistBlocked = true;
       problem = "weekly-state.json: " + failure.getMessage();
     }
   }
 
-  private static void retryPersist() {
+  /** Solo levanta su propio bloqueo; el de arranque o calendario (stateBlocked) no se toca nunca. */
+  static void retryPersist(Path file) {
     try {
-      state.save(statePath());
+      state.save(file);
     } catch (IOException still) {
       return;
     }
-    persistFailed = false;
-    stateBlocked = false;
-    problem = config != null && config.enabled() ? "" : "disabled in config";
-    RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly state saved again; the weekly raid resumes");
+    persistBlocked = false;
+    if (!stateBlocked) problem = config != null && config.enabled() ? "" : "disabled in config";
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly state saved again");
   }
 
   static void alertOps(net.minecraft.network.chat.Component message) {
@@ -485,9 +484,12 @@ final class WeeklyRuntime {
   }
 
   private static void tickSecond() throws IOException {
-    if (persistFailed && state != null) retryPersist();
+    if (persistBlocked && state != null && ticks - lastRetryTick >= 600) {
+      lastRetryTick = ticks;
+      retryPersist(statePath());
+    }
     registerBosses();
-    if (config == null || !config.enabled() || stateBlocked) {
+    if (config == null || !config.enabled() || stateBlocked || persistBlocked) {
       if (live != null && !busy()) retire();
       return;
     }
@@ -611,7 +613,7 @@ final class WeeklyRuntime {
    * config, the active snapshot and the snapshots of earlier weeks while a reward of theirs is still waiting.
    */
   private static void registerBosses() {
-    if (state == null || stateBlocked) return;
+    if (state == null || stateBlocked || persistBlocked) return;
     try {
       if (config != null && config.enabled()) for (WeeklyConfig.Raid raid : config.raids()) WeeklyBossFactory.ensureRegistered(bossFor(raid, 0));
       WeeklyBossFactory.ensureRegistered(bossFor(WeeklyConfig.parseRaid(state.snapshot.deepCopy(), 1, 1), state.week.weekNumber()));
@@ -759,7 +761,7 @@ final class WeeklyRuntime {
     return events.size();
   }
 
-  static boolean paused() { return stateBlocked; }
+  static boolean paused() { return stateBlocked || persistBlocked; }
 
   /** Test and smoke hook: the entity currently standing on the pedestal, if any. */
   static PokemonEntity bossEntity() { return live == null ? null : live.boss; }
