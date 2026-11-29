@@ -877,5 +877,7 @@
   "zianutilities.pase.mission.explore.one": "Descubrir 1 bioma o estructura nuevo",
   "zianutilities.pase.mission.fish.one": "Pescar 1 vez sin quedarte quieto",
   "zianutilities.pase.admin.premium_bad_season_current": "La temporada debe ser la actual (%s).",
-  "zianutilities.pase.admin.premium_not_registered": "El premium no quedó registrado"
+  "zianutilities.pase.admin.premium_not_registered": "El premium no quedó registrado",
+  "zianutilities.quests.msg.reward_pending": "pendiente de pago",
+  "zianutilities.quests.alert.reward_pending": "Misión global: hay premios pendientes de pago porque AVECOINS no responde. Se pagarán solos al volver."
 }

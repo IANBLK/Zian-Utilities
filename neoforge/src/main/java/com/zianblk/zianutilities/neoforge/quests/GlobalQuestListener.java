@@ -35,6 +35,9 @@ public final class GlobalQuestListener {
             Priority.NORMAL, (Consumer<PokemonCapturedEvent>) GlobalQuestListener::onCaptured);
         CobblemonEvents.BATTLE_VICTORY.subscribe(
             Priority.NORMAL, (Consumer<BattleVictoryEvent>) GlobalQuestListener::onVictory);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+            if (e.getEntity() instanceof ServerPlayer p && p.getServer() != null) settle(p.getServer(), p.getUUID());
+        });
         LOGGER.info("[ZIAN-GLOBAL-QUEST] enabled; battle victories and captures observed; reward flag={}",
             GlobalQuestRuntime.rewardsEnabled());
     }
@@ -47,6 +50,7 @@ public final class GlobalQuestListener {
         String species = event.getPokemon().getSpecies().getResourceIdentifier().toString();
         var generations = RESOLVER.resolve(event.getPokemon().getSpecies());
         server.execute(() -> {
+            settle(server, player.getUUID());
             try {
                 GlobalQuestOffer offer = GlobalQuestRuntime.offer(server);
                 GlobalQuestEventResult result = GlobalQuestRuntime.service(server).capture(
@@ -54,7 +58,7 @@ public final class GlobalQuestListener {
                 if (result == GlobalQuestEventResult.COMPLETE) {
                     GlobalQuestProgress progress = GlobalQuestRuntime.service(server).inspect(player.getUUID(), offer);
                     ClaimStatus claim = GlobalQuestRuntime.pay(progress, "capture");
-                    player.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(Tr.c("zianutilities.quests.msg.capture_done", "Objetivo de captura completado. Premio: %s", claim == null ? Tr.c("zianutilities.quests.msg.reward_disabled", "desactivado") : Component.literal(String.valueOf(claim)))));
+                    player.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(Tr.c("zianutilities.quests.msg.capture_done", "Objetivo de captura completado. Premio: %s", claimText(claim, "zianutilities.quests.msg.reward_disabled"))));
                     refresh(player);
                 }
             } catch (Exception error) {
@@ -78,6 +82,7 @@ public final class GlobalQuestListener {
             if (player == null || player.getServer() == null) continue;
             MinecraftServer server = player.getServer();
             server.execute(() -> {
+                settle(server, player.getUUID());
                 try {
                     GlobalQuestOffer offer = GlobalQuestRuntime.offer(server);
                     GlobalQuestEventResult result = GlobalQuestRuntime.service(server)
@@ -90,7 +95,7 @@ public final class GlobalQuestListener {
                             String.valueOf(progress.getBattleIds().size()),
                             result == GlobalQuestEventResult.COMPLETE
                                 ? Tr.c("zianutilities.quests.msg.battles_prize", "; premio: %s",
-                                    claim == null ? Tr.c("zianutilities.quests.msg.prize_disabled", "desactivado") : Component.literal(String.valueOf(claim)))
+                                    claimText(claim, "zianutilities.quests.msg.prize_disabled"))
                                 : Component.empty())));
                         refresh(player);
                     }
@@ -105,6 +110,22 @@ public final class GlobalQuestListener {
                         player.getUUID(), battleId, error);
                 }
             });
+        }
+    }
+
+    private static Component claimText(ClaimStatus claim, String disabledKey) {
+        if (claim == null) return Tr.c(disabledKey, "desactivado");
+        if (claim == ClaimStatus.RECOVERY_REQUIRED) {
+            return Tr.c("zianutilities.quests.msg.reward_pending", "pendiente de pago");
+        }
+        return Component.literal(String.valueOf(claim));
+    }
+
+    private static void settle(MinecraftServer server, UUID player) {
+        try {
+            GlobalQuestRuntime.settlePending(server, player);
+        } catch (Exception error) {
+            LOGGER.error("[ZIAN-GLOBAL-QUEST] event=settle playerUuid={} result=error", player, error);
         }
     }
 

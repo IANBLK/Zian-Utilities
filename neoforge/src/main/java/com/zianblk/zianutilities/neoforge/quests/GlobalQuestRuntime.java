@@ -78,6 +78,8 @@ public final class GlobalQuestRuntime {
     private static FileRewardClaimStore rewardStore;
     private static RewardClaimService rewardService;
     private static Path root;
+    private static final Set<UUID> SETTLED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean blockedAlerted;
 
     private GlobalQuestRuntime() {}
 
@@ -185,21 +187,56 @@ public final class GlobalQuestRuntime {
         if (!rewardsEnabled() || !progress.getOffer().getRewardsEnabled()) return null;
         if (!((objective.equals("capture") && progress.getCaptureComplete())
             || (objective.equals("battle") && progress.getBattleComplete()))) return null;
+        UUID id = claimId(progress, objective);
+        if (SETTLED.contains(id)) return ClaimStatus.CLAIMED;
         if (!AvecoinsContractProbe.inspect().compatible()) {
-            LOGGER.warn("[ZIAN-GLOBAL-QUEST] reward blocked: AVECOINS contract unavailable");
-            return null;
+            LOGGER.warn("[ZIAN-GLOBAL-QUEST] reward pending: AVECOINS contract unavailable claimId={}", id);
+            alertBlockedOnce();
+            return ClaimStatus.RECOVERY_REQUIRED;
         }
         initialize(activeServer);
         GlobalQuestOffer offer = progress.getOffer();
         String currency = objective.equals("capture") ? offer.getCaptureCurrency() : offer.getBattleCurrency();
         long amount = objective.equals("capture") ? offer.getCaptureAmount() : offer.getBattleAmount();
-        RewardClaim claim = new RewardClaim(claimId(progress, objective), progress.getPlayerId(),
+        RewardClaim claim = new RewardClaim(id, progress.getPlayerId(),
             "global_quest", offer.getWindowStartEpochMs() + ":" + objective,
             List.of(new RewardComponent(objective, new Reward.Currency(currency, amount))));
-        RewardClaimRecord result = rewardService.claim(claim);
+        RewardClaimRecord result;
+        try {
+            result = rewardService.claim(claim);
+        } catch (RuntimeException failure) {
+            /* El diario conserva la reclamacion: se reintenta con el mismo id, sin pagar a ciegas. */
+            LOGGER.error("[ZIAN-GLOBAL-QUEST] claim failed claimId={}", id, failure);
+            alertBlockedOnce();
+            return ClaimStatus.RECOVERY_REQUIRED;
+        }
         LOGGER.info("[ZIAN-AUDIT] action=global_quest_credit playerUuid={} objective={} claimId={} result={}",
             progress.getPlayerId(), objective, claim.getClaimId(), result.status());
+        if (result.status() == ClaimStatus.CLAIMED) {
+            if (SETTLED.size() > 20_000) SETTLED.clear();
+            SETTLED.add(id);
+            blockedAlerted = false;
+        }
         return result.status();
+    }
+
+    /** Vuelve a liquidar los objetivos ya completados de la ventana actual (premio pendiente de pago). */
+    public static synchronized void settlePending(MinecraftServer server, UUID player) throws IOException {
+        if (!rewardsEnabled()) return;
+        GlobalQuestOffer offer = offer(server);
+        if (!offer.getRewardsEnabled()) return;
+        GlobalQuestProgress progress = service.inspect(player, offer);
+        if (progress == null) return;
+        if (progress.getCaptureComplete()) pay(progress, "capture");
+        if (progress.getBattleComplete()) pay(progress, "battle");
+    }
+
+    private static void alertBlockedOnce() {
+        if (blockedAlerted) return;
+        blockedAlerted = true;
+        com.zianblk.zianutilities.neoforge.OpAlerts.alert(activeServer, "admin.quests",
+            com.zianblk.zianutilities.neoforge.Tr.c("zianutilities.quests.alert.reward_pending",
+                "Mision global: hay premios pendientes de pago porque AVECOINS no responde. Se pagaran solos al volver."));
     }
 
     private static void initialize(MinecraftServer server) {
