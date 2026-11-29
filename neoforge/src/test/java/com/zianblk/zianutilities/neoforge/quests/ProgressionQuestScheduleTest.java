@@ -73,15 +73,9 @@ class ProgressionQuestScheduleTest {
         Path weekly = dir.resolve("weekly"), archive = dir.resolve("archive");
         Files.createDirectories(weekly.resolve(Long.toString(old)));
         Files.createDirectories(weekly.resolve(Long.toString(older)));
-        Files.writeString(weekly.resolve(old + "/offer.properties"), "x=1
-");
-        Files.writeString(weekly.resolve(old + "/a.properties"), "acceptedAt=1
-capture.paid=true
-capture.ids=" + "1,".repeat(24) + "1
-");
-        Files.writeString(weekly.resolve(older + "/b.properties"), "acceptedAt=1
-battle.ids=" + "1,".repeat(49) + "1
-");
+        Files.writeString(weekly.resolve(old + "/offer.properties"), "x=1\n");
+        Files.writeString(weekly.resolve(old + "/a.properties"), "acceptedAt=1\ncapture.paid=true\ncapture.ids=" + java.util.stream.IntStream.range(0, 25).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(",")) + "\n");
+        Files.writeString(weekly.resolve(older + "/b.properties"), "acceptedAt=1\nbattle.ids=" + java.util.stream.IntStream.range(0, 50).mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(",")) + "\n");
         assertEquals(1, ProgressionQuestRuntime.archiveSettledWeeks(weekly, archive, cutoff));
         assertEquals(0, ProgressionQuestRuntime.archiveSettledWeeks(weekly, archive, cutoff));
         org.junit.jupiter.api.Assertions.assertTrue(Files.exists(archive.resolve(Long.toString(old))));

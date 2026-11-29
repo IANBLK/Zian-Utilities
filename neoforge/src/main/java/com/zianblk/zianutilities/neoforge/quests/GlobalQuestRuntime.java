@@ -236,7 +236,7 @@ public final class GlobalQuestRuntime {
         blockedAlerted = true;
         com.zianblk.zianutilities.neoforge.OpAlerts.alert(activeServer, "admin.quests",
             com.zianblk.zianutilities.neoforge.Tr.c("zianutilities.quests.alert.reward_pending",
-                "Mision global: hay premios pendientes de pago porque AVECOINS no responde. Se pagaran solos al volver."));
+                "Misión global: hay premios pendientes de pago porque AVECOINS no responde. Se pagarán solos al volver."));
     }
 
     private static void initialize(MinecraftServer server) {

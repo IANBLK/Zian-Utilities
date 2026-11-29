@@ -172,7 +172,7 @@ final class RaidPendingRewards {
           if (UNSAVED.add(tag.getUUID("id"))) {
             RaidsModule.LOG.error("Reward {} could not be marked UNCERTAIN on disk; it stays DELIVERING and is retried", tag.getUUID("id"), saveFailure);
             com.zianblk.zianutilities.neoforge.OpAlerts.alert(RaidsModule.server, "admin.raid", com.zianblk.zianutilities.neoforge.Tr.c("zianutilities.raids.alert.reward_unsaved",
-                "Un premio de raid no se pudo marcar para revision (%s). Mira el log del servidor.", tag.getUUID("id").toString()));
+                "Un premio de raid no se pudo marcar para revisión (%s). Mira el log del servidor.", tag.getUUID("id").toString()));
           }
         }
       }
