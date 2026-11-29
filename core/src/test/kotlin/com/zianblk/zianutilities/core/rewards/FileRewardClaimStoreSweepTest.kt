@@ -37,4 +37,19 @@ class FileRewardClaimStoreSweepTest {
         assertEquals(0, store.sweepClaimed { false })
         assertTrue(Files.exists(dir.resolve("${c.claimId}.properties")))
     }
+
+    @Test fun `a claim journaled as pending while the provider is down is paid once when it returns`() {
+        val store = FileRewardClaimStore(dir); val c = claim()
+        assertTrue(store.savePendingIfAbsent(c)); assertFalse(store.savePendingIfAbsent(c))
+        assertEquals(listOf(c), store.pendingClaims("global_quest", c.playerId))
+        assertTrue(store.pendingClaims("global_quest", UUID.randomUUID()).isEmpty())
+        var credits = 0
+        val service = RewardClaimService(store) { _, _, _ -> credits++; RewardDeliveryResult.Applied }
+        for (pending in store.pendingClaims("global_quest", c.playerId)) service.claim(pending)
+        assertEquals(1, credits)
+        assertTrue(store.pendingClaims("global_quest", c.playerId).isEmpty())
+        service.claim(c)
+        assertEquals(1, credits)
+        assertFalse(store.savePendingIfAbsent(c))
+    }
 }

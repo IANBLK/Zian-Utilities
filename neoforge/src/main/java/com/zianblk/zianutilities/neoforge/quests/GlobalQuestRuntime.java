@@ -189,11 +189,6 @@ public final class GlobalQuestRuntime {
             || (objective.equals("battle") && progress.getBattleComplete()))) return null;
         UUID id = claimId(progress, objective);
         if (SETTLED.contains(id)) return ClaimStatus.CLAIMED;
-        if (!AvecoinsContractProbe.inspect().compatible()) {
-            LOGGER.warn("[ZIAN-GLOBAL-QUEST] reward pending: AVECOINS contract unavailable claimId={}", id);
-            alertBlockedOnce();
-            return ClaimStatus.RECOVERY_REQUIRED;
-        }
         initialize(activeServer);
         GlobalQuestOffer offer = progress.getOffer();
         String currency = objective.equals("capture") ? offer.getCaptureCurrency() : offer.getBattleCurrency();
@@ -201,6 +196,17 @@ public final class GlobalQuestRuntime {
         RewardClaim claim = new RewardClaim(id, progress.getPlayerId(),
             "global_quest", offer.getWindowStartEpochMs() + ":" + objective,
             List.of(new RewardComponent(objective, new Reward.Currency(currency, amount))));
+        if (!AvecoinsContractProbe.inspect().compatible()) {
+            LOGGER.warn("[ZIAN-GLOBAL-QUEST] reward pending: AVECOINS contract unavailable claimId={}", id);
+            try {
+                /* El diario guarda el premio como PENDING con el id de su ventana: sobrevive al cambio de ventana. */
+                rewardStore.savePendingIfAbsent(claim);
+            } catch (RuntimeException failure) {
+                LOGGER.error("[ZIAN-GLOBAL-QUEST] pending claim could not be journaled claimId={}", id, failure);
+            }
+            alertBlockedOnce();
+            return ClaimStatus.RECOVERY_REQUIRED;
+        }
         RewardClaimRecord result;
         try {
             result = rewardService.claim(claim);
@@ -224,11 +230,27 @@ public final class GlobalQuestRuntime {
     public static synchronized void settlePending(MinecraftServer server, UUID player) throws IOException {
         if (!rewardsEnabled()) return;
         GlobalQuestOffer offer = offer(server);
+        payJournaled(player);
         if (!offer.getRewardsEnabled()) return;
         GlobalQuestProgress progress = service.inspect(player, offer);
         if (progress == null) return;
         if (progress.getCaptureComplete()) pay(progress, "capture");
         if (progress.getBattleComplete()) pay(progress, "battle");
+    }
+
+    /** Pays the PENDING journals left by earlier windows (AVECOINS was down); the claim id keeps it to once. */
+    private static void payJournaled(UUID player) {
+        if (!AvecoinsContractProbe.inspect().compatible()) return;
+        for (RewardClaim claim : rewardStore.pendingClaims("global_quest", player)) {
+            try {
+                RewardClaimRecord result = rewardService.claim(claim);
+                LOGGER.info("[ZIAN-AUDIT] action=global_quest_credit_recovered playerUuid={} claimId={} result={}",
+                    player, claim.getClaimId(), result.status());
+                if (result.status() == ClaimStatus.CLAIMED) SETTLED.add(claim.getClaimId());
+            } catch (RuntimeException failure) {
+                LOGGER.error("[ZIAN-GLOBAL-QUEST] recovered claim failed claimId={}", claim.getClaimId(), failure);
+            }
+        }
     }
 
     private static void alertBlockedOnce() {
@@ -257,6 +279,9 @@ public final class GlobalQuestRuntime {
         }
         service = new GlobalQuestService(new FileGlobalQuestProgressStore(root.resolve("players"), (old, current) -> {
             if (old.getOffer().getWindowStartEpochMs() < current.getOffer().getWindowStartEpochMs()) {
+                /* Un objetivo completo sin pagar se liquida (o queda PENDING en el diario) antes de olvidar la ventana. */
+                if (old.getCaptureComplete()) pay(old, "capture");
+                if (old.getBattleComplete()) pay(old, "battle");
                 rewardStore.deleteClaimed(claimId(old, "capture"));
                 rewardStore.deleteClaimed(claimId(old, "battle"));
             }
