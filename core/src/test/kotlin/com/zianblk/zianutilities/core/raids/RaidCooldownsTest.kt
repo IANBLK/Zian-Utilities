@@ -42,6 +42,15 @@ class RaidCooldownsTest {
         assertThrows(IOException::class.java) { RaidCooldowns.load(file) }
     }
 
+    @Test fun `prune drops only ended cooldowns and is idempotent`() {
+        val file = dir.resolve("prune.properties")
+        val c = RaidCooldowns.load(file)
+        c.start(a, 1, 100); c.start(a, 2, 5_000); c.start(b, 3, 100)
+        assertEquals(2, c.prune(1_000)); assertEquals(0, c.prune(1_000))
+        val again = RaidCooldowns.load(file)
+        assertEquals(4_000, again.remainingMillis(a, 2, 1_000)); assertEquals(0, again.remainingMillis(a, 1, 0)); assertEquals(0, again.remainingMillis(b, 3, 0))
+    }
+
     @Test fun `the duel log reports duels that never ended and forgets finished ones`() {
         val path = dir.resolve("duels.wal")
         val open = UUID.randomUUID(); val done = UUID.randomUUID(); val bossId = UUID.randomUUID()

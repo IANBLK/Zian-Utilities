@@ -113,6 +113,12 @@ public final class RaidsModule {
       Path dir = dataDir();
       cooldowns = RaidCooldowns.load(dir.resolve("cooldowns.properties"));
       try {
+        int pruned = cooldowns.prune(System.currentTimeMillis());
+        if (pruned > 0) LOG.info("[ZIAN-AUDIT] {} expired raid cooldowns removed", pruned);
+      } catch (Exception failure) {
+        LOG.warn("Expired raid cooldowns could not be pruned; they stay as they are: {}", failure.toString());
+      }
+      try {
         if (DuelLog.rotateIfIdle(dir.resolve("duels.wal"), 4L << 20, 5)) LOG.info("[ZIAN-AUDIT] duels.wal rotated (no open duels); the last 5 files are kept");
       } catch (Exception failure) {
         LOG.warn("duels.wal could not be rotated; it stays as it is: {}", failure.toString());
