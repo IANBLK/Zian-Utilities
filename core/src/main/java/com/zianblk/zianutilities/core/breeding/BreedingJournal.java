@@ -175,6 +175,10 @@ public final class BreedingJournal implements AutoCloseable {
     }
   }
 
+  public synchronized long size() throws IOException {
+    return channel.size();
+  }
+
   public boolean locked() {
     return locked;
   }

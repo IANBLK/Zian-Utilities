@@ -31,7 +31,8 @@ public final class BreedingRuntime {
   static MinecraftServer server;
   static BreedingConfig config;
   static BreedingStore store;
-  private static long ticks, lastCheckpoint;
+  private static long ticks, lastCheckpoint, lastSizeWarn;
+  static final long CHECKPOINT_MS = 3_600_000L, WAL_WARN_BYTES = 16L << 20;
   private static final Set<UUID> recovering = new HashSet<>();
   private static final Map<UUID, Long> verifying = new HashMap<>();
 
@@ -345,9 +346,14 @@ public final class BreedingRuntime {
     if (++ticks % 20 != 0 || !enabled()) return;
     long now = store.now();
     try {
-      if (store.hasPending() && now - lastCheckpoint >= 60000) {
+      if (store.hasPending() && now - lastCheckpoint >= CHECKPOINT_MS) {
         store.checkpoint();
         lastCheckpoint = now;
+        long size = store.walSize();
+        if (size > WAL_WARN_BYTES && now - lastSizeWarn >= CHECKPOINT_MS) {
+          lastSizeWarn = now;
+          LOG.warn("[ZIAN-AUDIT] breeding journal.wal is {} MB; plan an offline compaction (BreedingStorageMaintenance compact-offline)", size >> 20);
+        }
       }
       int budget = 2;
       for (var j : store.ticking()) {

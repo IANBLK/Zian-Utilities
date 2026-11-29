@@ -28,6 +28,15 @@ class BreedingPersistenceTest {
   }
 
   @Test
+  void walSizeGrowsWithEachCheckpointAndHourlyIntervalIsSet() throws Exception {
+    try(var store=new BreedingStore(directory.resolve("size.wal"))) {
+      long before=store.walSize();store.checkpoint();
+      assertTrue(store.walSize()>before);
+    }
+    assertEquals(3_600_000L,BreedingRuntime.CHECKPOINT_MS);
+  }
+
+  @Test
   void interruptionAtCommitKeepsRecoverableArchiveAndExactCurrentState() throws Exception {
     for (var point : BreedingStorageMaintenance.Point.values()) {
       var path = directory.resolve(point + ".wal");
