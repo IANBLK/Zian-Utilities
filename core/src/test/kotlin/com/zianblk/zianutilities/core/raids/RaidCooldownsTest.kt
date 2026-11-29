@@ -68,12 +68,12 @@ class RaidCooldownsTest {
 
     @Test fun `duel log rotation keeps open duels and old files and is idempotent`() {
         val path = dir.resolve("rot.wal"); val open = UUID.randomUUID(); val done = UUID.randomUUID()
-        DuelLog(path).use { it.started(done, a, 5, "r", "b", 1L, null, false, 0.0, 0.0, 0.0); it.ended(done, DuelResult.WON, 1.0) }
+        DuelLog(path).use { it.started(done, a, 5, "r", "b", 1L, UUID.randomUUID(), false, 0.0, 0.0, 0.0); it.ended(done, DuelResult.WON, 1.0) }
         assertFalse(DuelLog.rotateIfIdle(path, Long.MAX_VALUE, 2))
         assertTrue(DuelLog.rotateIfIdle(path, 1, 2))
         assertFalse(Files.exists(path)); assertTrue(Files.exists(dir.resolve("rot.wal.1")))
         assertFalse(DuelLog.rotateIfIdle(path, 1, 2))
-        DuelLog(path).use { it.started(open, a, 5, "r", "b", 1L, null, false, 0.0, 0.0, 0.0) }
+        DuelLog(path).use { it.started(open, a, 5, "r", "b", 1L, UUID.randomUUID(), false, 0.0, 0.0, 0.0) }
         val before = Files.readAllBytes(path)
         assertFalse(DuelLog.rotateIfIdle(path, 1, 2))
         assertArrayEquals(before, Files.readAllBytes(path))
