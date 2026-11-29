@@ -68,7 +68,7 @@ final class WeeklyCommands {
       return 1;
     }));
     weekly.then(Commands.literal("jugador").requires(WeeklyCommands::admin)
-        .then(Commands.literal("reiniciar").then(Commands.argument("jugador", EntityArgument.player()).executes(c -> {
+        .then(Commands.literal("reiniciar").requires(WeeklyCommands::admin).then(Commands.argument("jugador", EntityArgument.player()).executes(c -> {
           ServerPlayer p = EntityArgument.getPlayer(c, "jugador");
           if (WeeklyRuntime.state == null) return fail(c.getSource(), WeeklyMessages.unavailableEnc(WeeklyRuntime.problem));
           boolean had = WeeklyRuntime.state.counts.reset(p.getUUID());
@@ -90,8 +90,8 @@ final class WeeklyCommands {
       return 1;
     }));
     weekly.then(Commands.literal("cola").requires(WeeklyCommands::admin)
-        .then(Commands.literal("ver").executes(c -> queueView(c.getSource())))
-        .then(Commands.literal("limpiar").executes(c -> {
+        .then(Commands.literal("ver").requires(WeeklyCommands::admin).executes(c -> queueView(c.getSource())))
+        .then(Commands.literal("limpiar").requires(WeeklyCommands::admin).executes(c -> {
           int dropped = WeeklyRuntime.clearQueue();
           RaidCommands.audit(c.getSource(), "weekly queue cleared (" + dropped + ")");
           say(c.getSource(), Tr.c("zianutilities.raids.weekly.admin.queue_cleared", "Cola vaciada (%s jugadores). Quien está jugando sigue en su turno.", dropped));
