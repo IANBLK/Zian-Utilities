@@ -43,6 +43,12 @@ public final class BreedingRuntime {
     NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> stop());
     NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> tick());
     NeoForge.EVENT_BUS.addListener(BreedingCommands::register);
+    NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+      if (store != null && store.locked() && e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p
+          && BreedingPermissions.allows(p, "admin", true))
+        p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(Tr.c("zianutilities.breeding.alert.locked",
+            "Crianza bloqueada: el diario está dañado o en mantenimiento. Mira el log del servidor.")));
+    });
   }
 
   static void start(MinecraftServer s) {

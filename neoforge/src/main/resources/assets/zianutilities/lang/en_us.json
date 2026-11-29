@@ -881,5 +881,8 @@
   "zianutilities.quests.msg.reward_pending": "pending payment",
   "zianutilities.quests.alert.reward_pending": "Global quest: rewards are pending payment because AVECOINS is not responding. They will be paid automatically once it is back.",
   "zianutilities.raids.weekly.alert.persist_failed": "Weekly raid paused: weekly-state.json could not be saved. It resumes on its own once saving works.",
-  "zianutilities.raids.alert.reward_unsaved": "A raid reward could not be marked for review (%s). Check the server log."
+  "zianutilities.raids.alert.reward_unsaved": "A raid reward could not be marked for review (%s). Check the server log.",
+  "zianutilities.raids.alert.blocked": "Raids blocked: %s. Check the server log.",
+  "zianutilities.raids.weekly.alert.blocked": "Weekly raid paused: %s. Check the server log.",
+  "zianutilities.breeding.alert.locked": "Breeding is locked: the journal is damaged or under maintenance. Check the server log."
 }

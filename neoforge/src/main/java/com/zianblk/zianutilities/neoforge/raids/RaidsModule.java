@@ -70,6 +70,14 @@ public final class RaidsModule {
     NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> stop());
     NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (server != null) { RaidDuelRuntime.tick(); RaidPendingRewards.tick(); WeeklyRuntime.tick(); smokeTick(); } });
     NeoForge.EVENT_BUS.addListener(RaidsModule::registerCommands);
+    NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+      if (server == null || !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)
+          || !com.zianblk.zianutilities.neoforge.UtilitiesPermissions.allows(p, "admin.raid", true)) return;
+      if (!infraReady()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.alert.blocked", "Raids bloqueadas: %s. Mira el log del servidor.", String.valueOf(problem))));
+      if (WeeklyRuntime.paused()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.weekly.alert.blocked", "Raid semanal pausada: %s. Mira el log del servidor.", String.valueOf(WeeklyRuntime.problem))));
+    });
     RaidDuelRuntime.install();
   }
 
