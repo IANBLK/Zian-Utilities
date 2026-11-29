@@ -59,20 +59,20 @@ public final class GlobalQuestScreen extends com.zianblk.zianutilities.neoforge.
     protected void init() {fitViewport(600,360);
         int x = width / 2;
         int controlsY = controlsY();
-        addRenderableWidget(new StyledButton(10, 9, 55, 18, Component.translatableWithFallback("ui.zianutilities.4f70d8c37e6a", "Inicio"),
+        addRenderableWidget(new StyledButton(10, headerY(), 55, 18, Component.translatableWithFallback("ui.zianutilities.4f70d8c37e6a", "Inicio"),
             ZianHubNetwork::requestHub));
-        addRenderableWidget(new StyledButton(width - 165, 9, 78, 18, Component.translatableWithFallback("ui.zianutilities.490124c0919f", "Semanales"),
+        addRenderableWidget(new StyledButton(width - 176, headerY(), 78, 18, Component.translatableWithFallback("ui.zianutilities.490124c0919f", "Semanales"),
             () -> ProgressionQuestNetwork.request((byte) 0, 0)));
-        addRenderableWidget(new StyledButton(width - 83, 9, 78, 18, Component.translatableWithFallback("ui.zianutilities.a9f4b07452d3", "Campañas"),
+        addRenderableWidget(new StyledButton(width - 88, headerY(), 78, 18, Component.translatableWithFallback("ui.zianutilities.a9f4b07452d3", "Campañas"),
             () -> ProgressionQuestNetwork.request((byte) 1, 0)));
-        acceptButton = addRenderableWidget(new StyledButton(x - 111, controlsY, 110, 20,
+        acceptButton = addRenderableWidget(new StyledButton(x - 115, controlsY, 110, 20,
             Component.translatableWithFallback("ui.zianutilities.654156dc759d", "Aceptar objetivos"), () -> {
             waiting = true;
             updateButtons();
             GlobalQuestNetwork.request(true, state.windowStartEpochMs(),
                 state.targetSpecies(), state.generationIds());
         }));
-        addRenderableWidget(new StyledButton(x + 1, controlsY, 110, 20,
+        addRenderableWidget(new StyledButton(x + 5, controlsY, 110, 20,
             Component.translatableWithFallback("ui.zianutilities.c725f8bffa86", "Actualizar"), () -> {
             waiting = true;
             updateButtons();

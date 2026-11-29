@@ -29,6 +29,11 @@ public abstract class ResponsiveScreen extends Screen {
     height = layout.height();
   }
 
+  /** Top margin of the header buttons: 4 canvas px of top bar plus 6 GUI px of margin, whatever the fit scale. */
+  protected final int headerY() {
+    return Math.max(9, 4 + (int) Math.ceil(6 / layout.scale()));
+  }
+
   protected void renderCanvas(GuiGraphics graphics, int mouseX, int mouseY, float partial) { renderWidgets(graphics,mouseX,mouseY,partial); }
 
   protected final void renderWidgets(GuiGraphics g, int x, int y, float partial) {

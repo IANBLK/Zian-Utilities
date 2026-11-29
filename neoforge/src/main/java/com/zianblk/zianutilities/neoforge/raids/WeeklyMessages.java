@@ -27,9 +27,9 @@ final class WeeklyMessages {
   /** "Weekly raid not active" for the network: one key per known reason, so each client shows it in its own language. */
   static String unavailableEnc(String problem) {
     return switch (problem == null ? "" : problem) {
-      case "disabled in config" -> Tr.enc("zianutilities.raids.weekly.err.unavailable_disabled", "§eLa raid semanal no está activa (desactivada en la configuración).");
-      case "not started" -> Tr.enc("zianutilities.raids.weekly.err.unavailable_not_started", "§eLa raid semanal no está activa (todavía no ha arrancado).");
-      default -> Tr.enc("zianutilities.raids.weekly.err.unavailable", "§eLa raid semanal no está activa (%s).", problem == null ? "" : problem);
+      case "disabled in config" -> Tr.enc("zianutilities.raids.weekly.err.unavailable_disabled", "La raid semanal no está activa (desactivada en la configuración).");
+      case "not started" -> Tr.enc("zianutilities.raids.weekly.err.unavailable_not_started", "La raid semanal no está activa (todavía no ha arrancado).");
+      default -> Tr.enc("zianutilities.raids.weekly.err.unavailable", "La raid semanal no está activa (%s).", problem == null ? "" : problem);
     };
   }
 
@@ -40,23 +40,24 @@ final class WeeklyMessages {
   }
 
   static Component unavailable(String problem) {
-    return Tr.c("zianutilities.raids.weekly.err.unavailable", "§eLa raid semanal no está activa (%s).", problem(problem));
+    return Tr.c("zianutilities.raids.weekly.err.unavailable", "La raid semanal no está activa (%s).", problem(problem));
   }
 
   static Component blocked(String boss) {
-    return Tr.c("zianutilities.raids.weekly.msg.blocked_ops", "§cLa raid semanal está bloqueada: el filtro de generaciones no permite a %s. Activa su generación o cambia de raid.", boss);
+    return Tr.c("zianutilities.raids.weekly.msg.blocked_ops", "La raid semanal está bloqueada: el filtro de generaciones no permite a %s. Activa su generación o cambia de raid.", boss);
   }
 
   static Component off(String problem) {
-    return Tr.c("zianutilities.raids.weekly.status.off", "§eLa raid semanal no está activa (%s).", problem(problem));
+    return Tr.c("zianutilities.raids.weekly.status.off", "La raid semanal no está activa (%s).", problem(problem));
   }
 
   static Component raidLine(WeeklyConfig.Raid raid) {
-    return Tr.c("zianutilities.raids.weekly.status.raid", "§6Raid semanal: %s §7(%s, tier %s)", raid.displayName(), mode(raid.mode()), raid.tier());
+    return Tr.c("zianutilities.raids.weekly.status.raid", "Raid semanal: %s %s", raid.displayName(),
+        Tr.c("zianutilities.raids.weekly.status.raid_detail", "(%s, tier %s)", mode(raid.mode()), raid.tier()));
   }
 
   static Component newRaid(WeeklyConfig.Raid raid) {
-    return Tr.c("zianutilities.raids.weekly.msg.new_raid", "§6Nueva raid semanal: %s (%s, tier %s). ¡Desafíala en el spawn!", raid.displayName(), mode(raid.mode()), raid.tier());
+    return Tr.c("zianutilities.raids.weekly.msg.new_raid", "Nueva raid semanal: %s (%s, tier %s). ¡Desafíala en el spawn!", raid.displayName(), mode(raid.mode()), raid.tier());
   }
 
   private static Component limit(int limit) {
@@ -64,12 +65,12 @@ final class WeeklyMessages {
   }
 
   static Component attempts(WeeklyCounts.Count count, WeeklyConfig.Raid raid) {
-    return Tr.c("zianutilities.raids.weekly.status.attempts", "§7Tus intentos: %s de %s. Tus premios: %s de %s.",
+    return Tr.c("zianutilities.raids.weekly.status.attempts", "Tus intentos: %s de %s. Tus premios: %s de %s.",
         count.attempts(), limit(raid.attemptsPerWeek()), count.rewards(), limit(raid.rewardsPerWeek()));
   }
 
   static Component queueLine(int waiting, boolean busy) {
-    return Tr.c("zianutilities.raids.weekly.status.queue", "§7En la cola: %s. %s", waiting,
-        busy ? Tr.c("zianutilities.raids.weekly.status.busy", "§eHay alguien jugando.") : Tr.c("zianutilities.raids.weekly.status.free", "§aLa raid está libre."));
+    return Tr.c("zianutilities.raids.weekly.status.queue", "En la cola: %s. %s", waiting,
+        busy ? Tr.c("zianutilities.raids.weekly.status.busy", "Hay alguien jugando.") : Tr.c("zianutilities.raids.weekly.status.free", "La raid está libre."));
   }
 }

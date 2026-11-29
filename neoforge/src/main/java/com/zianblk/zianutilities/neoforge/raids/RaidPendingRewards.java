@@ -137,9 +137,9 @@ final class RaidPendingRewards {
     note("REWARD_CANCELLED", id, player.getUUID(), outcome);
     try {
       player.sendSystemMessage(Messages.format(switch (outcome) {
-        case PC_FULL -> Tr.c("zianutilities.raids.msg.pc_full", "§eTu PC está lleno: libera espacio y vuelve a reclamar tu recompensa.");
-        case DENIED_GENERATION -> Tr.c("zianutilities.raids.err.reward_generation", "§cEl Pokémon de premio pertenece a una generación desactivada y no se entrega.");
-        default -> Tr.c("zianutilities.raids.err.reward_blocked", "§cNo se pudo entregar el premio ahora; vuelve a reclamarlo más tarde.");
+        case PC_FULL -> Tr.c("zianutilities.raids.msg.pc_full", "Tu PC está lleno: libera espacio y vuelve a reclamar tu recompensa.");
+        case DENIED_GENERATION -> Tr.c("zianutilities.raids.err.reward_generation", "El Pokémon de premio pertenece a una generación desactivada y no se entrega.");
+        default -> Tr.c("zianutilities.raids.err.reward_blocked", "No se pudo entregar el premio ahora; vuelve a reclamarlo más tarde.");
       }));
     } catch (Throwable ignored) {
       // The player message is a courtesy; the cancel above is what protects the reward.
@@ -176,7 +176,7 @@ final class RaidPendingRewards {
     var proof = PokemonDelivery.verify(p, id, found -> true, timedOut, (phase, reason) -> phase(tag, phase.name(), reason), found -> { });
     if (proof == PokemonDelivery.Proof.DELIVERED) {
       remove(id);
-      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.reward_in_pc", "§aTu Pokémon de premio está guardado en el PC.")));
+      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.reward_in_pc", "Tu Pokémon de premio está guardado en el PC.")));
     }
   }
 

@@ -116,10 +116,10 @@ public final class GachaScreen extends com.zianblk.zianutilities.neoforge.client
 
     @Override
     protected void init() {fitViewport(600,440);
-        addRenderableWidget(new StyledButton(10, 9, 55, 18, Tr.s("ui.zianutilities.4f70d8c37e6a","Inicio"), ZianHubNetwork::requestHub));
-        if (state.admin()) addRenderableWidget(new StyledButton(width - 81, 9, 71, 18,
+        addRenderableWidget(new StyledButton(10, headerY(), 55, 18, Tr.s("ui.zianutilities.4f70d8c37e6a","Inicio"), ZianHubNetwork::requestHub));
+        if (state.admin()) addRenderableWidget(new StyledButton(width - 81, headerY(), 71, 18,
             editing ? Tr.s("zianutilities.gacha.player","Jugador") : Tr.s("zianutilities.gacha.edit","Editar"), () -> { catalog=false;editing = !editing; confirming = false; reopen(); }));
-        addRenderableWidget(new StyledButton(72,9,76,18,Tr.s("zianutilities.gacha.catalog","Catálogo"),()->{catalog=true;editing=false;confirming=false;reopen();}));
+        addRenderableWidget(new StyledButton(76,headerY(),76,18,Tr.s("zianutilities.gacha.catalog","Catálogo"),()->{catalog=true;editing=false;confirming=false;reopen();}));
         if(catalog){initCatalog();return;}
         int x = left(), w = contentWidth();
         addRenderableWidget(new StyledButton(x, 40, 40, 19, "<", () -> movePool(-1)));

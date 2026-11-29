@@ -48,4 +48,8 @@ class TrTest {
         assertEquals("plano", Tr.errEnc(new IllegalStateException("plano")));
         assertTrue(new LocalizedException.Argument("k", "x") instanceof IllegalArgumentException);
     }
+
+    @Test void raidMessagesAreColoredInCode() {
+        assertEquals(net.minecraft.ChatFormatting.GREEN.getColor(), Tr.c("zianutilities.raids.msg.won", "x").getStyle().getColor().getValue());
+    }
 }

@@ -65,12 +65,12 @@ final class RaidCommands {
   private static int status(CommandSourceStack s) {
     var cfg = RaidsModule.config;
     if (cfg == null || !cfg.enabled()) {
-      say(s, Tr.c("zianutilities.raids.status.off", "§eLos duelos de raid están desactivados (%s).", WeeklyMessages.problem(RaidsModule.problem)));
+      say(s, Tr.c("zianutilities.raids.status.off", "Los duelos de raid están desactivados (%s).", WeeklyMessages.problem(RaidsModule.problem)));
       return 1;
     }
-    say(s, Tr.c("zianutilities.raids.status.on", "§6Duelos de raid activos desde el tier %s. Los tiers inferiores usan la batalla normal de Raid Dens.", cfg.duelFromTier()));
+    say(s, Tr.c("zianutilities.raids.status.on", "Duelos de raid activos desde el tier %s. Los tiers inferiores usan la batalla normal de Raid Dens.", cfg.duelFromTier()));
     ServerPlayer p = s.getPlayer();
-    if (p != null && RaidDuelRuntime.inDuel(p.getUUID())) say(s, Tr.c("zianutilities.raids.status.in_duel", "§eEstás en un duelo ahora mismo."));
+    if (p != null && RaidDuelRuntime.inDuel(p.getUUID())) say(s, Tr.c("zianutilities.raids.status.in_duel", "Estás en un duelo ahora mismo."));
     return cooldowns(s, p);
   }
 
@@ -81,8 +81,8 @@ final class RaidCommands {
       long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now);
       int shown = tier;
       say(s, left > 0
-          ? Tr.c("zianutilities.raids.cooldown.waiting", "§7Tier %s: espera %s.", shown, duration(left))
-          : Tr.c("zianutilities.raids.cooldown.ready", "§7Tier %s: disponible.", shown));
+          ? Tr.c("zianutilities.raids.cooldown.waiting", "Tier %s: espera %s.", shown, duration(left))
+          : Tr.c("zianutilities.raids.cooldown.ready", "Tier %s: disponible.", shown));
     }
     return 1;
   }
@@ -91,11 +91,11 @@ final class RaidCommands {
     try {
       boolean removed = RaidsModule.cooldowns.reset(p.getUUID(), tier);
       audit(s, "cooldown reset " + p.getGameProfile().getName() + " tier=" + (tier == 0 ? "all" : tier));
-      say(s, removed ? Tr.c("zianutilities.raids.admin.cooldown_reset", "§aCooldown de %s reiniciado.", p.getGameProfile().getName())
-          : Tr.c("zianutilities.raids.admin.cooldown_none", "§eEse jugador no tenía cooldown."));
+      say(s, removed ? Tr.c("zianutilities.raids.admin.cooldown_reset", "Cooldown de %s reiniciado.", p.getGameProfile().getName())
+          : Tr.c("zianutilities.raids.admin.cooldown_none", "Ese jugador no tenía cooldown."));
       return 1;
     } catch (Exception failure) {
-      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "§cNo se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
+      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "No se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
       return 0;
     }
   }
@@ -103,29 +103,29 @@ final class RaidCommands {
   private static int reload(CommandSourceStack s) {
     String error = RaidsModule.reload();
     if (error != null) {
-      s.sendFailure(Tr.c("zianutilities.raids.admin.reload_failed", "§cConfiguración inválida, se conserva la anterior: %s", error));
+      s.sendFailure(Tr.c("zianutilities.raids.admin.reload_failed", "Configuración inválida, se conserva la anterior: %s", error));
       return 0;
     }
     audit(s, "reload");
-    say(s, Tr.c("zianutilities.raids.admin.reloaded", "§aConfiguración de raids recargada."));
+    say(s, Tr.c("zianutilities.raids.admin.reloaded", "Configuración de raids recargada."));
     return 1;
   }
 
   private static int cancelDuel(CommandSourceStack s, ServerPlayer p) {
     boolean done = RaidDuelRuntime.cancel(p.getUUID());
     audit(s, "duel cancel " + p.getGameProfile().getName());
-    say(s, done ? Tr.c("zianutilities.raids.admin.duel_cancelled", "§aDuelo cancelado; el intento no se gasta.")
-        : Tr.c("zianutilities.raids.admin.duel_none", "§eEse jugador no está en un duelo."));
+    say(s, done ? Tr.c("zianutilities.raids.admin.duel_cancelled", "Duelo cancelado; el intento no se gasta.")
+        : Tr.c("zianutilities.raids.admin.duel_none", "Ese jugador no está en un duelo."));
     return done ? 1 : 0;
   }
 
   private static int configView(CommandSourceStack s) {
     var cfg = RaidsModule.config;
     if (cfg == null) {
-      s.sendFailure(Tr.c("zianutilities.raids.status.off", "§eLos duelos de raid están desactivados (%s).", WeeklyMessages.problem(RaidsModule.problem)));
+      s.sendFailure(Tr.c("zianutilities.raids.status.off", "Los duelos de raid están desactivados (%s).", WeeklyMessages.problem(RaidsModule.problem)));
       return 0;
     }
-    say(s, Tr.c("zianutilities.raids.admin.config_view", "§7enabled=%s duelFromTier=%s generationFilter=%s safeRewards=%s archivo=%s",
+    say(s, Tr.c("zianutilities.raids.admin.config_view", "enabled=%s duelFromTier=%s generationFilter=%s safeRewards=%s archivo=%s",
         cfg.enabled(), cfg.duelFromTier(), cfg.respectGenerationFilter(), cfg.safeRewardDelivery(), RaidsModule.configPath().getFileName()));
     return 1;
   }
@@ -134,20 +134,20 @@ final class RaidCommands {
     try {
       boolean undone = RaidsModule.history().undoLast();
       if (undone) { audit(s, "config undo"); RaidsModule.reload(); }
-      say(s, undone ? Tr.c("zianutilities.raids.admin.config_undone", "§aSe restauró la copia anterior de la configuración.")
-          : Tr.c("zianutilities.raids.admin.config_no_backup", "§eNo hay copias anteriores."));
+      say(s, undone ? Tr.c("zianutilities.raids.admin.config_undone", "Se restauró la copia anterior de la configuración.")
+          : Tr.c("zianutilities.raids.admin.config_no_backup", "No hay copias anteriores."));
       return undone ? 1 : 0;
     } catch (Exception failure) {
-      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "§cNo se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
+      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "No se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
       return 0;
     }
   }
 
   private static int rewardsReview(CommandSourceStack s) {
     var lines = RaidPendingRewards.review();
-    if (lines.isEmpty()) { say(s, Tr.c("zianutilities.raids.admin.rewards_none", "§aNo hay premios pendientes.")); return 1; }
+    if (lines.isEmpty()) { say(s, Tr.c("zianutilities.raids.admin.rewards_none", "No hay premios pendientes.")); return 1; }
     lines.forEach(l -> say(s, Component.literal(l)));
-    say(s, Tr.c("zianutilities.raids.admin.rewards_hint", "§7Si un premio sigue aquí pero el Pokémon ya está en el PC, o Raid Dens nunca llegó a insertarlo, comprueba el PC y resuélvelo con confirmar-entregado."));
+    say(s, Tr.c("zianutilities.raids.admin.rewards_hint", "Si un premio sigue aquí pero el Pokémon ya está en el PC, o Raid Dens nunca llegó a insertarlo, comprueba el PC y resuélvelo con confirmar-entregado."));
     return lines.size();
   }
 
@@ -156,10 +156,10 @@ final class RaidCommands {
       UUID id = RaidPendingRewards.parse(text);
       boolean ok = id != null && RaidPendingRewards.confirmDelivered(id);
       if (ok) audit(s, "reward confirmed " + id);
-      say(s, ok ? Tr.c("zianutilities.raids.admin.reward_confirmed", "§aPremio marcado como entregado.") : Tr.c("zianutilities.raids.admin.reward_unknown", "§eNo existe ese premio pendiente."));
+      say(s, ok ? Tr.c("zianutilities.raids.admin.reward_confirmed", "Premio marcado como entregado.") : Tr.c("zianutilities.raids.admin.reward_unknown", "No existe ese premio pendiente."));
       return ok ? 1 : 0;
     } catch (Exception failure) {
-      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "§cNo se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
+      s.sendFailure(Tr.c("zianutilities.raids.err.failed", "No se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
       return 0;
     }
   }
