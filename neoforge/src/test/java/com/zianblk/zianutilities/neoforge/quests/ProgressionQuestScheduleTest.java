@@ -64,4 +64,27 @@ class ProgressionQuestScheduleTest {
         assertEquals("26", finished.getProperty("legacy.count"));
         assertEquals("true", finished.getProperty("legacy.finalPaid"));
     }
+
+    @Test
+    void settledWeeksAreArchivedOnceAndUnpaidOnesStay(@TempDir Path dir) throws IOException {
+        long old = Instant.parse("2026-01-05T05:00:00Z").toEpochMilli();
+        long older = Instant.parse("2025-12-29T05:00:00Z").toEpochMilli();
+        long cutoff = Instant.parse("2026-06-01T05:00:00Z").toEpochMilli();
+        Path weekly = dir.resolve("weekly"), archive = dir.resolve("archive");
+        Files.createDirectories(weekly.resolve(Long.toString(old)));
+        Files.createDirectories(weekly.resolve(Long.toString(older)));
+        Files.writeString(weekly.resolve(old + "/offer.properties"), "x=1
+");
+        Files.writeString(weekly.resolve(old + "/a.properties"), "acceptedAt=1
+capture.paid=true
+capture.ids=" + "1,".repeat(24) + "1
+");
+        Files.writeString(weekly.resolve(older + "/b.properties"), "acceptedAt=1
+battle.ids=" + "1,".repeat(49) + "1
+");
+        assertEquals(1, ProgressionQuestRuntime.archiveSettledWeeks(weekly, archive, cutoff));
+        assertEquals(0, ProgressionQuestRuntime.archiveSettledWeeks(weekly, archive, cutoff));
+        org.junit.jupiter.api.Assertions.assertTrue(Files.exists(archive.resolve(Long.toString(old))));
+        org.junit.jupiter.api.Assertions.assertTrue(Files.exists(weekly.resolve(Long.toString(older))));
+    }
 }
