@@ -47,7 +47,7 @@ class LangFilesTest {
     @Test void passMessagesCarryNoColorCodesInTheLangFiles() throws Exception {
         for (var name : new String[] {"es_es.json", "es_mx.json", "en_us.json"})
             load(name).forEach((key, text) -> {
-                if (key.startsWith("zianutilities.pase.")) assertTrue(!text.contains("§"), key + " en " + name);
+                assertTrue(!text.contains("§"), key + " en " + name);
             });
     }
 

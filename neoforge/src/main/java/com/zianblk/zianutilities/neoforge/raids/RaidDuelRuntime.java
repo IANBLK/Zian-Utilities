@@ -147,7 +147,7 @@ public final class RaidDuelRuntime {
       for (var p : event.getBattle().getPlayers())
         if (BY_PLAYER.containsKey(p.getUUID())) {
           event.cancel();
-          p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.no_battle_in_duel", "§cNo puedes iniciar otra batalla mientras estás en un duelo de raid.")));
+          p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.no_battle_in_duel", "No puedes iniciar otra batalla mientras estás en un duelo de raid.")));
           return;
         }
     });
@@ -257,7 +257,7 @@ public final class RaidDuelRuntime {
       start(player, session, boss, tier, acc.crd_getRaidId(), RaidsModule.config.paramsFor(tier), false);
     } catch (Exception | LinkageError failure) {
       RaidsModule.LOG.error("Duel could not start; nothing was spent", failure);
-      player.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.start_failed", "§cNo se pudo iniciar el duelo; no se ha gastado el intento.")));
+      player.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.start_failed", "No se pudo iniciar el duelo; no se ha gastado el intento.")));
     }
     return true;
   }
@@ -275,7 +275,7 @@ public final class RaidDuelRuntime {
     } catch (Exception | LinkageError failure) {
       RaidsModule.LOG.error("Weekly duel could not start; nothing was spent", failure);
       SafeSteps.guard(() -> WeeklyRuntime.startFailed(player), f -> RaidsModule.LOG.error("Weekly queue release failed", f));
-      player.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.start_failed", "§cNo se pudo iniciar el duelo; no se ha gastado el intento.")));
+      player.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.start_failed", "No se pudo iniciar el duelo; no se ha gastado el intento.")));
     }
     return true;
   }
@@ -287,20 +287,20 @@ public final class RaidDuelRuntime {
 
   private static String refusal(ServerPlayer p, RaidSession session, PokemonEntity boss, int tier) {
     if (!UtilitiesPermissions.allows(p, "raid.use", false))
-      return Tr.enc("zianutilities.raids.err.no_permission", "§cNo tienes permiso para los duelos de raid.");
+      return Tr.enc("zianutilities.raids.err.no_permission", "No tienes permiso para los duelos de raid.");
     if (BY_PLAYER.containsKey(p.getUUID()))
-      return Tr.enc("zianutilities.raids.err.already_dueling", "§cYa estás en un duelo.");
+      return Tr.enc("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.");
     if (BY_RAID.containsKey(session.getRaid()) || !session.getActive().getBattles().isEmpty())
-      return Tr.enc("zianutilities.raids.err.raid_busy", "§cOtro jugador está en duelo con este jefe. Espera tu turno.");
+      return Tr.enc("zianutilities.raids.err.raid_busy", "Otro jugador está en duelo con este jefe. Espera tu turno.");
     if (BattleRegistry.getBattleByParticipatingPlayer(p) != null)
-      return Tr.enc("zianutilities.raids.err.in_battle", "§cNo puedes iniciar un duelo durante una batalla.");
+      return Tr.enc("zianutilities.raids.err.in_battle", "No puedes iniciar un duelo durante una batalla.");
     if (p.distanceTo(boss) > 24)
-      return Tr.enc("zianutilities.raids.err.too_far", "§cEstás demasiado lejos del jefe.");
+      return Tr.enc("zianutilities.raids.err.too_far", "Estás demasiado lejos del jefe.");
     if (RaidGenerationFilter.denied(session.boss()))
-      return Tr.enc("zianutilities.raids.err.generation_denied", "§cEste jefe pertenece a una generación desactivada.");
+      return Tr.enc("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
     long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
     if (left > 0 && !bypassesCooldown(p))
-      return Tr.enc("zianutilities.raids.err.cooldown", "§cDebes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
+      return Tr.enc("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
     return null;
   }
 
@@ -336,9 +336,9 @@ public final class RaidDuelRuntime {
       BY_PLAYER.put(p.getUUID(), d);
       BY_RAID.put(raidId, d);
       p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
-      p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.start", "§6¡Duelo!")));
-      p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.start", "§7Esquiva los ataques y golpea al jefe con tu equipo")));
-      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.start", "§6Duelo iniciado: esquiva las zonas marcadas y golpea al jefe. Tienes %s segundos.", params.timeLimitSeconds())));
+      p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.start", "¡Duelo!")));
+      p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.start", "Esquiva los ataques y golpea al jefe con tu equipo")));
+      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.start", "Duelo iniciado: esquiva las zonas marcadas y golpea al jefe. Tienes %s segundos.", params.timeLimitSeconds())));
       RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel started duel={} player={} tier={} raid={}", d.id, p.getUUID(), tier, raidId);
     } catch (Exception | LinkageError failure) {
       rollbackStart(d, undo, p, tier, raidId, session, now);
@@ -525,32 +525,32 @@ public final class RaidDuelRuntime {
         if (effect.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) p.removeEffect(effect.getEffect());
       GRACE.put(p.getUUID(), RaidsModule.server.getTickCount() + GRACE_TICKS);
       p.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
-      p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.withdraw", "§cTu derrota era inminente...")));
-      p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.withdraw", "§7Te retiras del combate para luchar otro día")));
-      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.withdraw", "§cTu derrota era inminente... Te retiras del combate para luchar otro día. Vuelve a intentarlo en otra ocasión.")));
+      p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.withdraw", "Tu derrota era inminente...")));
+      p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.withdraw", "Te retiras del combate para luchar otro día")));
+      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.withdraw", "Tu derrota era inminente... Te retiras del combate para luchar otro día. Vuelve a intentarlo en otra ocasión.")));
       if (success)
-        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.withdraw_reward", "§aComo llegaste al daño mínimo, aun así ganas tu recompensa.")));
+        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.withdraw_reward", "Como llegaste al daño mínimo, aun así ganas tu recompensa.")));
       return;
     }
     switch (result) {
       case WON -> {
-        p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.won", "§a¡Victoria!")));
-        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.won", "§a¡Has derrotado al jefe!")));
+        p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.won", "¡Victoria!")));
+        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.won", "¡Has derrotado al jefe!")));
       }
       case TIMEOUT -> {
-        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.timeout", "§cSe acabó el tiempo.")));
+        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.timeout", "Se acabó el tiempo.")));
         rewardNote(p, success);
       }
       case SURRENDERED, LOST -> {
-        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.lost", "§cHas perdido el duelo.")));
+        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.lost", "Has perdido el duelo.")));
         rewardNote(p, success);
       }
-      case ABORTED -> p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.aborted", "§eEl duelo se ha cancelado.")));
+      case ABORTED -> p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.aborted", "El duelo se ha cancelado.")));
     }
   }
 
   private static void rewardNote(ServerPlayer p, boolean success) {
-    if (success) p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.reward_note", "§aLlegaste al daño mínimo: ganas tu recompensa.")));
+    if (success) p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.reward_note", "Llegaste al daño mínimo: ganas tu recompensa.")));
   }
 
   // ---------------------------------------------------------------- recovery and admin

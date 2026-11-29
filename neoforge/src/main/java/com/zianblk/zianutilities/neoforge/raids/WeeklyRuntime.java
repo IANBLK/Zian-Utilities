@@ -281,7 +281,7 @@ final class WeeklyRuntime {
   static String fix(String id) {
     if (!ready()) return WeeklyMessages.unavailableEnc(problem);
     WeeklyConfig.Raid raid = config.raid(id);
-    if (raid == null) return Tr.enc("zianutilities.raids.weekly.err.unknown_raid", "§cNo hay ninguna raid con el id %s en la configuración.", id);
+    if (raid == null) return Tr.enc("zianutilities.raids.weekly.err.unknown_raid", "No hay ninguna raid con el id %s en la configuración.", id);
     try {
       adopt(WeeklySchedule.fix(config.rule(), state.week, config.ids(), id, clock.instant()), raid, "admin fix");
       return null;
@@ -357,30 +357,30 @@ final class WeeklyRuntime {
     if (!ready()) return refuse(p, WeeklyMessages.unavailable(problem));
     boolean mine = queue.playing() != null && queue.playing().equals(p.getUUID());
     if (!mine && (live == null || live.retireAt >= 0 || session.isFinished() || session.getActive() == null))
-      return refuse(p, Tr.c("zianutilities.raids.weekly.err.recovering", "§eEl jefe se está recuperando; vuelve a intentarlo en unos segundos."));
+      return refuse(p, Tr.c("zianutilities.raids.weekly.err.recovering", "El jefe se está recuperando; vuelve a intentarlo en unos segundos."));
     if (!UtilitiesPermissions.allows(p, "raid.use", false))
-      return refuse(p, Tr.c("zianutilities.raids.err.no_permission", "§cNo tienes permiso para los duelos de raid."));
+      return refuse(p, Tr.c("zianutilities.raids.err.no_permission", "No tienes permiso para los duelos de raid."));
     if (RaidDuelRuntime.inDuel(p.getUUID()))
-      return refuse(p, Tr.c("zianutilities.raids.err.already_dueling", "§cYa estás en un duelo."));
+      return refuse(p, Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo."));
     if (BattleRegistry.getBattleByParticipatingPlayer(p) != null)
-      return refuse(p, Tr.c("zianutilities.raids.err.in_battle", "§cNo puedes iniciar un duelo durante una batalla."));
+      return refuse(p, Tr.c("zianutilities.raids.err.in_battle", "No puedes iniciar un duelo durante una batalla."));
     if (p.distanceTo(boss) > 24)
-      return refuse(p, Tr.c("zianutilities.raids.err.too_far", "§cEstás demasiado lejos del jefe."));
+      return refuse(p, Tr.c("zianutilities.raids.err.too_far", "Estás demasiado lejos del jefe."));
     if (RaidGenerationFilter.deniedWeekly(session.boss()))
-      return refuse(p, Tr.c("zianutilities.raids.err.generation_denied", "§cEste jefe pertenece a una generación desactivada."));
+      return refuse(p, Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada."));
     UUID id = p.getUUID();
     if (RaidHelper.REWARD_QUEUE.containsKey(id))
-      return refuse(p, Tr.c("zianutilities.raids.weekly.err.pending_reward", "§eReclama primero tu recompensa pendiente."));
+      return refuse(p, Tr.c("zianutilities.raids.weekly.err.pending_reward", "Reclama primero tu recompensa pendiente."));
     if (!bypassesLimits(p)) {
       if (!state.counts.attemptsLeft(id, active.attemptsPerWeek()))
-        return refuse(p, Tr.c("zianutilities.raids.weekly.err.attempts", "§cYa has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt())));
+        return refuse(p, Tr.c("zianutilities.raids.weekly.err.attempts", "Ya has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt())));
       if (!state.counts.rewardsLeft(id, active.rewardsPerWeek()))
-        return refuse(p, Tr.c("zianutilities.raids.weekly.err.rewards", "§cYa has conseguido el premio de esta semana. La raid cambia el %s.", when(state.week.endsAt())));
+        return refuse(p, Tr.c("zianutilities.raids.weekly.err.rewards", "Ya has conseguido el premio de esta semana. La raid cambia el %s.", when(state.week.endsAt())));
     }
     var result = queue.request(id, now());
     switch (result.entry()) {
       case QUEUED -> {
-        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.weekly.msg.queued", "§eLa raid semanal está ocupada. Estás en la cola, posición %s. Te avisaremos cuando sea tu turno.", result.position())));
+        p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.weekly.msg.queued", "La raid semanal está ocupada. Estás en la cola, posición %s. Te avisaremos cuando sea tu turno.", result.position())));
         RaidsModule.LOG.info("[ZIAN-AUDIT] weekly queue join player={} position={}", id, result.position());
         return Decision.HANDLED;
       }
@@ -664,7 +664,7 @@ final class WeeklyRuntime {
   /** Admin: recreate the boss on the pedestal. */
   static String respawn() {
     if (!ready()) return WeeklyMessages.unavailableEnc(problem);
-    if (busy()) return Tr.enc("zianutilities.raids.weekly.err.busy", "§eHay una pelea en curso; espera a que termine.");
+    if (busy()) return Tr.enc("zianutilities.raids.weekly.err.busy", "Hay una pelea en curso; espera a que termine.");
     if (live != null) retire();
     spawnNotBefore = 0;
     return null;
@@ -679,9 +679,9 @@ final class WeeklyRuntime {
       try {
         switch (event) {
           case WeeklyQueue.Called c -> called(server.getPlayerList().getPlayer(c.player()));
-          case WeeklyQueue.TimedOut t -> tell(t.player(), Tr.c("zianutilities.raids.weekly.msg.timeout", "§cNo llegaste a tiempo y pierdes tu turno. Puedes volver a ponerte en la cola."));
-          case WeeklyQueue.Dropped d -> tell(d.player(), Tr.c("zianutilities.raids.weekly.msg.dropped", "§7Has salido de la cola de la raid semanal."));
-          case WeeklyQueue.Moved m -> tell(m.player(), Tr.c("zianutilities.raids.weekly.msg.position", "§eTu posición en la cola de la raid semanal: %s.", m.position()));
+          case WeeklyQueue.TimedOut t -> tell(t.player(), Tr.c("zianutilities.raids.weekly.msg.timeout", "No llegaste a tiempo y pierdes tu turno. Puedes volver a ponerte en la cola."));
+          case WeeklyQueue.Dropped d -> tell(d.player(), Tr.c("zianutilities.raids.weekly.msg.dropped", "Has salido de la cola de la raid semanal."));
+          case WeeklyQueue.Moved m -> tell(m.player(), Tr.c("zianutilities.raids.weekly.msg.position", "Tu posición en la cola de la raid semanal: %s.", m.position()));
         }
       } catch (RuntimeException failure) {
         RaidsModule.LOG.error("Queue message failed", failure);
@@ -698,10 +698,10 @@ final class WeeklyRuntime {
     if (p == null) return;
     long seconds = Math.max(1, (queue.calledUntil() - now() + 999) / 1000);
     p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 70, 15));
-    p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.weekly.title.turn", "§6¡Es tu turno!")));
-    p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.weekly.subtitle.turn", "§7Acércate al jefe semanal: tienes %s segundos", seconds)));
+    p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.weekly.title.turn", "¡Es tu turno!")));
+    p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.weekly.subtitle.turn", "Acércate al jefe semanal: tienes %s segundos", seconds)));
     p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
-    p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.weekly.msg.turn", "§6Es tu turno en la raid semanal. Tienes %s segundos para retar al jefe.", seconds)));
+    p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.weekly.msg.turn", "Es tu turno en la raid semanal. Tienes %s segundos para retar al jefe.", seconds)));
     RaidsModule.LOG.info("[ZIAN-AUDIT] weekly queue called player={}", p.getUUID());
   }
 
@@ -723,7 +723,7 @@ final class WeeklyRuntime {
   }
 
   static String leave(ServerPlayer p) {
-    if (queue.position(p.getUUID()) < 0) return Tr.enc("zianutilities.raids.weekly.err.not_queued", "§eNo estás en la cola de la raid semanal.");
+    if (queue.position(p.getUUID()) < 0) return Tr.enc("zianutilities.raids.weekly.err.not_queued", "No estás en la cola de la raid semanal.");
     announce(queue.leave(p.getUUID(), now()));
     return null;
   }

@@ -318,7 +318,7 @@ public final class BreedingRuntime {
               try {
                 Cobblemon.INSTANCE.getPlayerDataManager().getPokedexData(p.getUUID()).obtain(found);
                 p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(
-                    Tr.c("zianutilities.breeding.msg.child_in_pc", "§aCrianza completada: tu Pokémon está guardado en el PC.")));
+                    Tr.c("zianutilities.breeding.msg.child_in_pc", "Crianza completada: tu Pokémon está guardado en el PC.")));
               } catch (Exception notificationFailure) {
                 LOG.warn(
                     "Child delivered; optional Pokedex/chat notification failed job={}",

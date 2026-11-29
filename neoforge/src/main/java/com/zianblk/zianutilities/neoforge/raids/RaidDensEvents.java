@@ -27,7 +27,7 @@ final class RaidDensEvents {
     RaidEvents.RAID_JOIN.subscribe(Priority.HIGHEST, event -> {
       if (!RaidsModule.active() || !RaidGenerationFilter.denied(event.getRaid())) return;
       event.cancel();
-      event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "§cEste jefe pertenece a una generación desactivada.")));
+      event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.")));
     });
     RaidEvents.REWARD_POKEMON.subscribe(Priority.HIGHEST, RaidPendingRewards::onReward);
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> {

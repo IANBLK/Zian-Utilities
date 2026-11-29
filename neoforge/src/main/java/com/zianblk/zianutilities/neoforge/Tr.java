@@ -10,7 +10,9 @@ public final class Tr {
     private Tr() {}
 
     public static MutableComponent c(String key, String es, Object... args) {
-        return Component.translatableWithFallback(key, es, args);
+        MutableComponent text = Component.translatableWithFallback(key, es, args);
+        net.minecraft.ChatFormatting color = TrColors.BY_KEY.get(key);
+        return color == null ? text : text.withStyle(color);
     }
 
     /** Solo para pantallas del cliente: resuelve ahora en el idioma del juego. */
