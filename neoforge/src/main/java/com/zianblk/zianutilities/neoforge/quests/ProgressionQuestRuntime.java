@@ -484,7 +484,7 @@ public final class ProgressionQuestRuntime {
         Path base = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("zianutilities");
         root = base.resolve("progression_quests_v1");
         FileRewardClaimStore store = new FileRewardClaimStore(base.resolve("reward_claims"));
-        claims = new RewardClaimService(store, new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        claims = new RewardClaimService(store, new EconomyRewardDelivery(new com.zianblk.zianutilities.neoforge.economy.LazyAvecoinsEconomyPort()));
         try {
             int archived = archiveSettledWeeks(root.resolve("weekly"), root.resolve("weekly_archive"),
                 weekStart(System.currentTimeMillis()) - 8L * 7 * 24 * 3_600_000);

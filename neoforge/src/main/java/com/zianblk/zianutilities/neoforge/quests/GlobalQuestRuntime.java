@@ -246,7 +246,7 @@ public final class GlobalQuestRuntime {
             .resolve("global_quest_v1");
         // Share the existing journal location so /ZianUtilities reward inspect can diagnose uncertain claims.
         rewardStore = new FileRewardClaimStore(root.getParent().resolve("reward_claims"));
-        rewardService = new RewardClaimService(rewardStore, new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        rewardService = new RewardClaimService(rewardStore, new EconomyRewardDelivery(new com.zianblk.zianutilities.neoforge.economy.LazyAvecoinsEconomyPort()));
         try {
             long window = SharedCaptureSchedule.INSTANCE.at(System.currentTimeMillis()).getWindowStartEpochMs();
             int removed = rewardStore.sweepClaimed(r -> ClaimRetention.globalQuestClosed(
