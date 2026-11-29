@@ -57,6 +57,22 @@ class RaidCooldownsTest {
         DuelLog(path).use { assertTrue(it.unfinished().isEmpty()) }
     }
 
+    @Test fun `duel log rotation keeps open duels and old files and is idempotent`() {
+        val path = dir.resolve("rot.wal"); val open = UUID.randomUUID(); val done = UUID.randomUUID()
+        DuelLog(path).use { it.started(done, a, 5, "r", "b", 1L, null, false, 0.0, 0.0, 0.0); it.ended(done, DuelResult.WON, 1.0) }
+        assertFalse(DuelLog.rotateIfIdle(path, Long.MAX_VALUE, 2))
+        assertTrue(DuelLog.rotateIfIdle(path, 1, 2))
+        assertFalse(Files.exists(path)); assertTrue(Files.exists(dir.resolve("rot.wal.1")))
+        assertFalse(DuelLog.rotateIfIdle(path, 1, 2))
+        DuelLog(path).use { it.started(open, a, 5, "r", "b", 1L, null, false, 0.0, 0.0, 0.0) }
+        val before = Files.readAllBytes(path)
+        assertFalse(DuelLog.rotateIfIdle(path, 1, 2))
+        assertArrayEquals(before, Files.readAllBytes(path))
+        DuelLog(path).use { it.ended(open, DuelResult.ABORTED, 0.0) }
+        assertTrue(DuelLog.rotateIfIdle(path, 1, 2)); assertTrue(DuelLog.rotateIfIdle(path.also { DuelLog(it).use { l -> l.note("X", done) } }, 1, 2))
+        assertTrue(Files.exists(dir.resolve("rot.wal.2"))); assertFalse(Files.exists(dir.resolve("rot.wal.3")))
+    }
+
     @Test fun `pending boss restores persist until removed and a bad file is never overwritten`() {
         val file = dir.resolve("bosses.properties"); val boss = UUID.randomUUID()
         PendingBossRestores.load(file).put(boss, PendingBossRestores.Entry(true, 1.5, 64.0, -3.25, 90f))

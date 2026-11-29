@@ -112,6 +112,11 @@ public final class RaidsModule {
       }
       Path dir = dataDir();
       cooldowns = RaidCooldowns.load(dir.resolve("cooldowns.properties"));
+      try {
+        if (DuelLog.rotateIfIdle(dir.resolve("duels.wal"), 4L << 20, 5)) LOG.info("[ZIAN-AUDIT] duels.wal rotated (no open duels); the last 5 files are kept");
+      } catch (Exception failure) {
+        LOG.warn("duels.wal could not be rotated; it stays as it is: {}", failure.toString());
+      }
       log = new DuelLog(dir.resolve("duels.wal"));
       bosses = com.zianblk.zianutilities.core.raids.PendingBossRestores.load(dir.resolve("pending-bosses.properties"));
       RaidDuelRuntime.recover();
