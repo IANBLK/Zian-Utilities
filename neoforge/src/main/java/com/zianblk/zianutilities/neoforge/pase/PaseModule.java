@@ -148,7 +148,7 @@ public final class PaseModule {
       try {
         PaseDelivery.proveAll();
       } catch (RuntimeException | LinkageError failure) {
-        LOG.error("Comprobación de entregas del pase fallida", failure);
+        throttled("proof", "Comprobación de entregas del pase fallida", failure);
       }
     }
     if (ticks % 200 == 0) {
@@ -156,10 +156,23 @@ public final class PaseModule {
         engine.rollSeason();
         saveAll();
       } catch (Exception failure) {
-        LOG.error("Guardado periódico del pase fallido", failure);
+        throttled("save", "Guardado periódico del pase fallido", failure);
       }
     }
     smokeTick();
+  }
+
+  private static final java.util.Map<String, long[]> THROTTLE = new java.util.HashMap<>();
+
+  /** Un fallo que se repite cada pocos segundos se registra una vez por 5 minutos, con el numero de repeticiones. */
+  static void throttled(String key, String message, Throwable failure) {
+    long[] last = THROTTLE.computeIfAbsent(key, k -> new long[]{Long.MIN_VALUE, 0});
+    last[1]++;
+    long now = System.currentTimeMillis();
+    if (last[0] != Long.MIN_VALUE && now - last[0] < 300_000L) return;
+    LOG.error("{} ({} veces desde el ultimo aviso)", message, last[1], failure);
+    last[0] = now;
+    last[1] = 0;
   }
 
   /** Local-only fixture: present in the server copy built with -PkeepPaseSmoke, absent from the release jar. */

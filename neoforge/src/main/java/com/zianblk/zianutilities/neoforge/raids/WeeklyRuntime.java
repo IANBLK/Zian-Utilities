@@ -99,7 +99,8 @@ final class WeeklyRuntime {
   private static Live live;
   private static BattleTurn battle;
   private static int ticks, spawnNotBefore;
-  private static boolean stateBlocked, subscribed;
+  static boolean stateBlocked, subscribed, persistBlocked;
+  private static int lastRetryTick;
   static boolean filterBlocked;
   private static int lastFilterWarn = -100_000;
 
@@ -117,7 +118,7 @@ final class WeeklyRuntime {
   }
 
   static boolean ready() {
-    return RaidsModule.infraReady() && config != null && config.enabled() && state != null && active != null && !stateBlocked;
+    return RaidsModule.infraReady() && config != null && config.enabled() && state != null && active != null && !stateBlocked && !persistBlocked;
   }
 
   static boolean owns(UUID raidId) { return live != null && live.raidId.equals(raidId); }
@@ -249,6 +250,7 @@ final class WeeklyRuntime {
     try {
       pending = pendingBossIds();
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.warn("Weekly snapshots not trimmed: the pending rewards could not be read ({})", failure.toString());
       return;
     }
     for (int i = next.previous.size() - 1; i >= 0 && next.previous.size() > WeeklyState.KEEP_PAST; i--)
@@ -443,12 +445,33 @@ final class WeeklyRuntime {
     persist();
   }
 
+  /** Si no se puede guardar, la raid se bloquea (sin desafios ni premios) hasta que un guardado salga bien. */
   private static void persist() {
     try {
       state.save(statePath());
     } catch (IOException failure) {
-      RaidsModule.LOG.error("Weekly state could not be written; the counts stay in memory only", failure);
+      RaidsModule.LOG.error("Weekly state could not be written; the weekly raid is paused until it can be saved", failure);
+      if (!persistBlocked) alertOps(Tr.c("zianutilities.raids.weekly.alert.persist_failed",
+          "Raid semanal pausada: no se pudo guardar weekly-state.json. Se reanuda sola cuando el guardado funcione."));
+      persistBlocked = true;
+      problem = "weekly-state.json: " + failure.getMessage();
     }
+  }
+
+  /** Solo levanta su propio bloqueo; el de arranque o calendario (stateBlocked) no se toca nunca. */
+  static void retryPersist(Path file) {
+    try {
+      state.save(file);
+    } catch (IOException still) {
+      return;
+    }
+    persistBlocked = false;
+    if (!stateBlocked) problem = config != null && config.enabled() ? "" : "disabled in config";
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly state saved again");
+  }
+
+  static void alertOps(net.minecraft.network.chat.Component message) {
+    com.zianblk.zianutilities.neoforge.OpAlerts.alert(RaidsModule.server, "admin.raid", message);
   }
 
   // ---------------------------------------------------------------- tick
@@ -461,8 +484,12 @@ final class WeeklyRuntime {
   }
 
   private static void tickSecond() throws IOException {
+    if (persistBlocked && state != null && ticks - lastRetryTick >= 600) {
+      lastRetryTick = ticks;
+      retryPersist(statePath());
+    }
     registerBosses();
-    if (config == null || !config.enabled() || stateBlocked) {
+    if (config == null || !config.enabled() || stateBlocked || persistBlocked) {
       if (live != null && !busy()) retire();
       return;
     }
@@ -586,7 +613,7 @@ final class WeeklyRuntime {
    * config, the active snapshot and the snapshots of earlier weeks while a reward of theirs is still waiting.
    */
   private static void registerBosses() {
-    if (state == null || stateBlocked) return;
+    if (state == null || stateBlocked || persistBlocked) return;
     try {
       if (config != null && config.enabled()) for (WeeklyConfig.Raid raid : config.raids()) WeeklyBossFactory.ensureRegistered(bossFor(raid, 0));
       WeeklyBossFactory.ensureRegistered(bossFor(WeeklyConfig.parseRaid(state.snapshot.deepCopy(), 1, 1), state.week.weekNumber()));
@@ -734,7 +761,7 @@ final class WeeklyRuntime {
     return events.size();
   }
 
-  static boolean paused() { return stateBlocked; }
+  static boolean paused() { return stateBlocked || persistBlocked; }
 
   /** Test and smoke hook: the entity currently standing on the pedestal, if any. */
   static PokemonEntity bossEntity() { return live == null ? null : live.boss; }

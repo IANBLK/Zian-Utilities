@@ -70,6 +70,7 @@ public final class PendingBossRestores {
             Path temp = StorageFiles.createTempFile(file.getParent(), "pending-bosses-", ".tmp");
             try {
                 try (OutputStream out = StorageFiles.newOutputStream(temp)) { p.store(out, "Zian Utilities raid bosses to restore"); }
+                StorageFiles.force(temp);
                 StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 StorageFiles.deleteIfExists(temp);

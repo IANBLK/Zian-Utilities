@@ -102,6 +102,7 @@ final class PaseTransactions {
     Path temp = StorageFiles.createTempFile(file.getParent(), "pase-tx-", ".tmp");
     try {
       StorageFiles.writeString(temp, new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n");
+      StorageFiles.force(temp);
       StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);

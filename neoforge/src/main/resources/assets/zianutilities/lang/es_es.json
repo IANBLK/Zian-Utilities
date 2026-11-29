@@ -877,5 +877,12 @@
   "zianutilities.pase.mission.explore.one": "Descubrir 1 bioma o estructura nuevo",
   "zianutilities.pase.mission.fish.one": "Pescar 1 vez sin quedarte quieto",
   "zianutilities.pase.admin.premium_bad_season_current": "La temporada debe ser la actual (%s).",
-  "zianutilities.pase.admin.premium_not_registered": "El premium no quedó registrado"
+  "zianutilities.pase.admin.premium_not_registered": "El premium no quedó registrado",
+  "zianutilities.quests.msg.reward_pending": "pendiente de pago",
+  "zianutilities.quests.alert.reward_pending": "Misión global: hay premios pendientes de pago porque AVECOINS no responde. Se pagarán solos al volver.",
+  "zianutilities.raids.weekly.alert.persist_failed": "Raid semanal pausada: no se pudo guardar weekly-state.json. Se reanuda sola cuando el guardado funcione.",
+  "zianutilities.raids.alert.reward_unsaved": "Un premio de raid no se pudo marcar para revisión (%s). Mira el log del servidor.",
+  "zianutilities.raids.alert.blocked": "Raids bloqueadas: %s. Mira el log del servidor.",
+  "zianutilities.raids.weekly.alert.blocked": "Raid semanal pausada: %s. Mira el log del servidor.",
+  "zianutilities.breeding.alert.locked": "Crianza bloqueada: el diario está dañado o en mantenimiento. Mira el log del servidor."
 }

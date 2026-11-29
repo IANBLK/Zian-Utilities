@@ -238,6 +238,45 @@ public final class ProgressionQuestRuntime {
         }
     }
 
+    /** A week file owes nothing: not accepted, or every completed objective is paid or deliberately skipped. */
+    static boolean settled(Properties p) {
+        if (!accepted(p)) return true;
+        for (String objective : List.of("capture", "battle")) {
+            int goal = objective.equals("capture") ? 25 : 50;
+            if (ids(p, objective).size() >= goal && !Boolean.parseBoolean(p.getProperty(objective + ".paid"))
+                && !QuestSettlement.skipped(p, objective)) return false;
+        }
+        return true;
+    }
+
+    /** Moves weekly/<start> to archive/<start> when it is real, older than cutoff and owes nothing. Returns how many. */
+    static int archiveSettledWeeks(Path weekly, Path archive, long cutoff) throws IOException {
+        if (!StorageFiles.isDirectory(weekly)) return 0;
+        int moved = 0;
+        try (var periods = StorageFiles.list(weekly)) {
+            for (Path period : periods.filter(StorageFiles::isDirectory).toList()) {
+                long start;
+                try { start = Long.parseLong(period.getFileName().toString()); }
+                catch (NumberFormatException ignored) { continue; }
+                if (start >= cutoff || start != weekStart(start)) continue;
+                boolean owes = false;
+                try (var files = StorageFiles.list(period)) {
+                    for (Path file : files.filter(f -> f.getFileName().toString().endsWith(".properties")
+                        && !f.getFileName().toString().equals("offer.properties")).toList()) {
+                        if (!settled(read(file))) { owes = true; break; }
+                    }
+                }
+                if (owes) continue;
+                StorageFiles.createDirectories(archive);
+                Path target = archive.resolve(period.getFileName().toString());
+                if (StorageFiles.exists(target)) continue;
+                StorageFiles.move(period, target);
+                moved++;
+            }
+        }
+        return moved;
+    }
+
     private static void recoverOldWeeks(UUID player) throws IOException {
         if (recoveredPlayers.contains(player)) return;
         Path directory = root.resolve("weekly");
@@ -444,7 +483,31 @@ public final class ProgressionQuestRuntime {
         recoveredPlayers.clear();
         Path base = server.getWorldPath(LevelResource.ROOT).resolve("data").resolve("zianutilities");
         root = base.resolve("progression_quests_v1");
-        claims = new RewardClaimService(new FileRewardClaimStore(base.resolve("reward_claims")),
-            new EconomyRewardDelivery(new AvecoinsEconomyPort()));
+        FileRewardClaimStore store = new FileRewardClaimStore(base.resolve("reward_claims"));
+        claims = new RewardClaimService(store, new EconomyRewardDelivery(new com.zianblk.zianutilities.neoforge.economy.LazyAvecoinsEconomyPort()));
+        try {
+            int archived = archiveSettledWeeks(root.resolve("weekly"), root.resolve("weekly_archive"),
+                weekStart(System.currentTimeMillis()) - 8L * 7 * 24 * 3_600_000);
+            if (archived > 0) LOGGER.info("[ZIAN-AUDIT] {} settled weekly quest folders archived", archived);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.warn("weekly quest archive skipped: {}", failure.toString());
+        }
+        try {
+            long current = weekStart(System.currentTimeMillis());
+            /* Solo semanas cerradas cuyo estado del jugador ya guarda el pago: si no, un reintento pagaria dos veces. */
+            int removed = store.sweepClaimed(r -> {
+                String[] weekly = ClaimRetention.weekly(r.getClaim().getSourceModule(), r.getClaim().getSourceId());
+                if (weekly == null || Long.parseLong(weekly[0]) >= current) return false;
+                try {
+                    Properties state = read(weeklyPath(Long.parseLong(weekly[0]), r.getClaim().getPlayerId()));
+                    return Boolean.parseBoolean(state.getProperty(weekly[1] + ".paid"));
+                } catch (IOException unreadable) {
+                    return false;
+                }
+            });
+            if (removed > 0) LOGGER.info("[ZIAN-AUDIT] reward_claims: {} paid weekly journals of closed weeks removed", removed);
+        } catch (Exception | LinkageError failure) {
+            LOGGER.warn("reward_claims cleanup skipped: {}", failure.toString());
+        }
     }
 }

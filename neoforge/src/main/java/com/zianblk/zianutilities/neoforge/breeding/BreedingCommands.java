@@ -156,6 +156,7 @@ public final class BreedingCommands {
                         : BreedingPermissions.allows(s.getPlayer(), "admin", true));
     admin.then(
         Commands.literal("complete")
+            .requires(BreedingCommands::adminSource)
             .then(
                 Commands.argument("id", StringArgumentType.word())
                     .suggests(
@@ -184,6 +185,7 @@ public final class BreedingCommands {
                                 }))));
     admin.then(
         Commands.literal("reload")
+            .requires(BreedingCommands::adminSource)
             .executes(
                 c ->
                     run(
@@ -197,6 +199,7 @@ public final class BreedingCommands {
                         })));
     admin.then(
         Commands.literal("inspect")
+            .requires(BreedingCommands::adminSource)
             .then(
                 Commands.argument("id", StringArgumentType.word())
                     .suggests(BreedingCommands::suggestIds)
@@ -215,6 +218,7 @@ public final class BreedingCommands {
                                 }))));
     admin.then(
         Commands.literal("resolve-debit")
+            .requires(BreedingCommands::adminSource)
             .then(
                 Commands.argument("id", StringArgumentType.word())
                     .suggests(BreedingCommands::suggestIds)
@@ -256,6 +260,7 @@ public final class BreedingCommands {
                                                 }))))));
     admin.then(
         Commands.literal("resolve-delivery")
+            .requires(BreedingCommands::adminSource)
             .then(
                 Commands.argument("id", StringArgumentType.word())
                     .suggests(BreedingCommands::suggestIds)
@@ -352,5 +357,9 @@ public final class BreedingCommands {
     String value = StringArgumentType.getString(c, "evidence");
     if (value.length() < 8 || value.length() > 256)
       throw new LocalizedException.Argument("zianutilities.breeding.err.evidence_length", "Evidencia: 8–256 caracteres");
+  }
+
+  private static boolean adminSource(net.minecraft.commands.CommandSourceStack s) {
+    return s.getPlayer() == null ? s.hasPermission(2) : BreedingPermissions.allows(s.getPlayer(), "admin", true);
   }
 }

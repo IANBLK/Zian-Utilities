@@ -63,6 +63,14 @@ public final class RaidCooldowns {
         return removed;
     }
 
+    /** Drops the cooldowns that already ended (they grant nothing). Returns how many; idempotent. */
+    public int prune(long now) throws IOException {
+        Map<String, Long> before = new HashMap<>(until);
+        if (!until.values().removeIf(v -> v <= now)) return 0;
+        save(before);
+        return before.size() - until.size();
+    }
+
     private void save(Map<String, Long> before) throws IOException {
         try {
             Properties p = new Properties();
@@ -72,6 +80,7 @@ public final class RaidCooldowns {
             Path temp = StorageFiles.createTempFile(file.getParent(), "raid-cooldowns-", ".tmp");
             try {
                 try (OutputStream out = StorageFiles.newOutputStream(temp)) { p.store(out, "Zian Utilities raid cooldowns"); }
+                StorageFiles.force(temp);
                 StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } finally {
                 StorageFiles.deleteIfExists(temp);

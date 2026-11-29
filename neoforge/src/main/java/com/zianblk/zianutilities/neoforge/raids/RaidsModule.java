@@ -70,6 +70,14 @@ public final class RaidsModule {
     NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> stop());
     NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (server != null) { RaidDuelRuntime.tick(); RaidPendingRewards.tick(); WeeklyRuntime.tick(); smokeTick(); } });
     NeoForge.EVENT_BUS.addListener(RaidsModule::registerCommands);
+    NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+      if (server == null || !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)
+          || !com.zianblk.zianutilities.neoforge.UtilitiesPermissions.allows(p, "admin.raid", true)) return;
+      if (!infraReady()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.alert.blocked", "Raids bloqueadas: %s. Mira el log del servidor.", String.valueOf(problem))));
+      if (WeeklyRuntime.paused()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.weekly.alert.blocked", "Raid semanal pausada: %s. Mira el log del servidor.", String.valueOf(WeeklyRuntime.problem))));
+    });
     RaidDuelRuntime.install();
   }
 
@@ -112,6 +120,17 @@ public final class RaidsModule {
       }
       Path dir = dataDir();
       cooldowns = RaidCooldowns.load(dir.resolve("cooldowns.properties"));
+      try {
+        int pruned = cooldowns.prune(System.currentTimeMillis());
+        if (pruned > 0) LOG.info("[ZIAN-AUDIT] {} expired raid cooldowns removed", pruned);
+      } catch (Exception failure) {
+        LOG.warn("Expired raid cooldowns could not be pruned; they stay as they are: {}", failure.toString());
+      }
+      try {
+        if (DuelLog.rotateIfIdle(dir.resolve("duels.wal"), 4L << 20, 5)) LOG.info("[ZIAN-AUDIT] duels.wal rotated (no open duels); the last 5 files are kept");
+      } catch (Exception failure) {
+        LOG.warn("duels.wal could not be rotated; it stays as it is: {}", failure.toString());
+      }
       log = new DuelLog(dir.resolve("duels.wal"));
       bosses = com.zianblk.zianutilities.core.raids.PendingBossRestores.load(dir.resolve("pending-bosses.properties"));
       RaidDuelRuntime.recover();

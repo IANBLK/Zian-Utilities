@@ -63,6 +63,7 @@ final class RaidPendingRewards {
     Path temp = StorageFiles.createTempFile(dir(), "reward-", ".tmp");
     try {
       try (OutputStream out = StorageFiles.newOutputStream(temp)) { NbtIo.writeCompressed(tag, out); }
+      StorageFiles.force(temp);
       StorageFiles.move(temp, file(id), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);
@@ -148,6 +149,8 @@ final class RaidPendingRewards {
 
   // ---------------------------------------------------------------- proof
 
+  private static final java.util.Set<UUID> UNSAVED = new java.util.HashSet<>();
+
   static void tick() {
     if (++ticks % 20 == 0) run();
   }
@@ -162,7 +165,16 @@ final class RaidPendingRewards {
         prove(p, tag);
       } catch (Exception failure) {
         RaidsModule.LOG.error("Reward proof needs review id={}", tag.getUUID("id"), failure);
-        try { phase(tag, "UNCERTAIN", "PROOF_FAILURE"); } catch (IOException ignored) { }
+        try {
+          phase(tag, "UNCERTAIN", "PROOF_FAILURE");
+        } catch (IOException saveFailure) {
+          /* Sigue en DELIVERING y se reintenta cada segundo: se registra una sola vez por premio. */
+          if (UNSAVED.add(tag.getUUID("id"))) {
+            RaidsModule.LOG.error("Reward {} could not be marked UNCERTAIN on disk; it stays DELIVERING and is retried", tag.getUUID("id"), saveFailure);
+            com.zianblk.zianutilities.neoforge.OpAlerts.alert(RaidsModule.server, "admin.raid", com.zianblk.zianutilities.neoforge.Tr.c("zianutilities.raids.alert.reward_unsaved",
+                "Un premio de raid no se pudo marcar para revisión (%s). Mira el log del servidor.", tag.getUUID("id").toString()));
+          }
+        }
       }
     }
   }

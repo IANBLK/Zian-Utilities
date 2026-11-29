@@ -49,13 +49,13 @@ final class RaidCommands {
                     .executes(c -> resetCooldown(c.getSource(), EntityArgument.getPlayer(c, "jugador"), IntegerArgumentType.getInteger(c, "tier")))))));
     raid.then(Commands.literal("reload").requires(RaidCommands::admin).executes(c -> reload(c.getSource())));
     raid.then(Commands.literal("duelo").requires(RaidCommands::admin)
-        .then(Commands.literal("cancelar").then(Commands.argument("jugador", EntityArgument.player()).executes(c -> cancelDuel(c.getSource(), EntityArgument.getPlayer(c, "jugador"))))));
+        .then(Commands.literal("cancelar").requires(RaidCommands::admin).then(Commands.argument("jugador", EntityArgument.player()).executes(c -> cancelDuel(c.getSource(), EntityArgument.getPlayer(c, "jugador"))))));
     raid.then(Commands.literal("config").requires(RaidCommands::admin)
-        .then(Commands.literal("ver").executes(c -> configView(c.getSource())))
-        .then(Commands.literal("deshacer").executes(c -> configUndo(c.getSource()))));
+        .then(Commands.literal("ver").requires(RaidCommands::admin).executes(c -> configView(c.getSource())))
+        .then(Commands.literal("deshacer").requires(RaidCommands::admin).executes(c -> configUndo(c.getSource()))));
     raid.then(Commands.literal("premios").requires(RaidCommands::admin)
-        .then(Commands.literal("revisar").executes(c -> rewardsReview(c.getSource())))
-        .then(Commands.literal("confirmar-entregado").then(Commands.argument("id", StringArgumentType.word()).executes(c -> rewardsConfirm(c.getSource(), StringArgumentType.getString(c, "id"))))));
+        .then(Commands.literal("revisar").requires(RaidCommands::admin).executes(c -> rewardsReview(c.getSource())))
+        .then(Commands.literal("confirmar-entregado").requires(RaidCommands::admin).then(Commands.argument("id", StringArgumentType.word()).executes(c -> rewardsConfirm(c.getSource(), StringArgumentType.getString(c, "id"))))));
 
     raid.then(WeeklyCommands.node());
 

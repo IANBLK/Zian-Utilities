@@ -2,7 +2,10 @@ package com.zianblk.zianutilities.core.raids;
 
 import com.zianblk.zianutilities.core.breeding.BreedingJournal;
 
+import com.zianblk.zianutilities.core.storage.StorageFiles;
+
 import java.io.IOException;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -21,6 +24,25 @@ public final class DuelLog implements AutoCloseable {
     public DuelLog(Path path) throws IOException {
         this.journal = BreedingJournal.open(path, this::replay);
     }
+
+    /**
+     * Rotates a big log into path.1 .. path.keep, only when no duel is open in it (call it before the log is in use).
+     * Rotated files are never read again; the oldest beyond keep is the only thing dropped. Returns whether it rotated.
+     */
+    public static boolean rotateIfIdle(Path path, long maxBytes, int keep) throws IOException {
+        if (keep < 1 || !StorageFiles.exists(path) || StorageFiles.size(path) < maxBytes) return false;
+        try (DuelLog log = new DuelLog(path)) {
+            if (!log.open.isEmpty() || log.locked()) return false;
+        }
+        StorageFiles.deleteIfExists(numbered(path, keep));
+        for (int i = keep - 1; i >= 1; i--) {
+            if (StorageFiles.exists(numbered(path, i))) StorageFiles.move(numbered(path, i), numbered(path, i + 1), StandardCopyOption.REPLACE_EXISTING);
+        }
+        StorageFiles.move(path, numbered(path, 1), StandardCopyOption.REPLACE_EXISTING);
+        return true;
+    }
+
+    private static Path numbered(Path path, int n) { return path.resolveSibling(path.getFileName() + "." + n); }
 
     private void replay(String line) {
         String[] f = line.split("\\|", -1);

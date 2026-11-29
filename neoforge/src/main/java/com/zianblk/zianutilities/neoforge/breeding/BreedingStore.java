@@ -199,6 +199,10 @@ final class BreedingStore implements AutoCloseable {
     journal.archiveCompressed(target);
   }
 
+  long walSize() throws IOException {
+    return journal.size();
+  }
+
   void checkpoint() throws IOException {
     journal.append(gson.toJson(event()));
     sequence++;

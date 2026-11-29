@@ -104,6 +104,7 @@ final class WeeklyState {
     Path temp = StorageFiles.createTempFile(file.getParent(), "weekly-state-", ".tmp");
     try {
       StorageFiles.writeString(temp, toJson());
+      StorageFiles.force(temp);
       StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);
