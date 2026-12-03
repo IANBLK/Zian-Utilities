@@ -109,6 +109,46 @@ class FileRewardClaimStore(private val directory: Path) : RewardClaimStore {
         Files.deleteIfExists(pathFor(claimId))
     }
 
+    /**
+     * Deletes the CLAIMED journals the policy says nobody will ask for again; PENDING, REJECTED, RECOVERY_REQUIRED
+     * (and so UNCERTAIN) are never touched. Unreadable files are skipped. Returns how many were removed.
+     */
+    fun sweepClaimed(expired: (RewardClaimRecord) -> Boolean): Int {
+        if (!Files.isDirectory(directory)) return 0
+        val ids = Files.list(directory).use { stream ->
+            stream.map { it.fileName.toString() }.filter { it.endsWith(".properties") }.toList()
+        }.mapNotNull { runCatching { UUID.fromString(it.removeSuffix(".properties")) }.getOrNull() }
+        var removed = 0
+        for (id in ids) {
+            val drop = withClaimLock(id) {
+                val record = runCatching { load(id) }.getOrNull()
+                record != null && record.status() == ClaimStatus.CLAIMED && expired(record) && deleteClaimed(id)
+            }
+            if (drop) removed++
+        }
+        return removed
+    }
+
+    /** Persists the claim as PENDING (visible in reward inspect, paid later) unless a journal already exists. */
+    fun savePendingIfAbsent(claim: RewardClaim): Boolean = withClaimLock(claim.claimId) {
+        if (load(claim.claimId) != null) return@withClaimLock false
+        save(RewardClaimRecord.pending(claim))
+        true
+    }
+
+    /** Claims of one module and player still PENDING (never started), ready to be claimed again. */
+    fun pendingClaims(module: String, playerId: UUID): List<RewardClaim> {
+        if (!Files.isDirectory(directory)) return emptyList()
+        val ids = Files.list(directory).use { stream ->
+            stream.map { it.fileName.toString() }.filter { it.endsWith(".properties") }.toList()
+        }.mapNotNull { runCatching { UUID.fromString(it.removeSuffix(".properties")) }.getOrNull() }
+        return ids.mapNotNull { id ->
+            withClaimLock(id) { runCatching { load(id) }.getOrNull() }
+        }.filter {
+            it.status() == ClaimStatus.PENDING && it.claim.sourceModule == module && it.claim.playerId == playerId
+        }.map { it.claim }
+    }
+
     private fun pathFor(claimId: UUID): Path = directory.resolve("$claimId.properties")
 
     private fun Properties.required(key: String): String =

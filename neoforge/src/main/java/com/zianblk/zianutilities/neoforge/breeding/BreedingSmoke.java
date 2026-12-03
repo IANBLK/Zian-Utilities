@@ -103,6 +103,7 @@ final class BreedingSmoke {
             };
         BreedingRuntime.server.getPlayerList().op(profile);
         verifyGachaCatalog(player);
+        com.zianblk.zianutilities.neoforge.equipment.WeaponSmoke.verify(player);
         var mother =
             pokemon(
                 "bulbasaur gender=female nature=adamant hp_iv=31 attack_iv=31 defence_iv=31"
@@ -332,7 +333,15 @@ final class BreedingSmoke {
                     dispatcher.parse("ZianUtilities breeding-admin complete ", console))
                 .join();
         require(
-            suggestions.getList().stream().anyMatch(v -> v.getText().equals(jobId.toString())),
+            suggestions.getList().stream()
+                .anyMatch(
+                    v ->
+                        v.getText()
+                            .equals(
+                                com.zianblk.zianutilities.neoforge.references.References.label(
+                                    BreedingRuntime.server,
+                                    BreedingRuntime.store.jobs.get(jobId).owner(),
+                                    jobId))),
             "Admin UUID autocomplete missing");
         var ordinary =
             new ServerPlayer(
