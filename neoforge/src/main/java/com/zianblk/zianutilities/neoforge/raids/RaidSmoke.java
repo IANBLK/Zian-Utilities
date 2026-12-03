@@ -88,12 +88,14 @@ public final class RaidSmoke {
         case 2 -> {
           boss.hurt(player.damageSources().playerAttack(player), 200F);
           if (!RaidDuelRuntime.inDuel(player.getUUID())) {
-            step = 3; wait = 100;
+            step = 3; wait = 5; waited = 0;
           } else if (age % 7 == 0) { REPORT.append("hit ").append(age).append('\n'); }
           if (age > 3000) check(false, "duel never ended by hits (boss invulnerable?)");
         }
         case 3 -> {
           var state = session.getActive() == null ? session.getRaidState() : session.getActive().getRaidState();
+          /* queueStopInstance closes the raid asynchronously: wait for a final state instead of a fixed delay */
+          if (state != RaidState.SUCCESS && state != RaidState.FAILED && session.getRaidState() != RaidState.SUCCESS && ++waited < 600) return;
           REPORT.append("after win raid state=").append(state).append('\n');
           check(state == RaidState.SUCCESS || session.getRaidState() == RaidState.SUCCESS, "win closed the raid as SUCCESS");
           check(RaidsModule.log.unfinished().isEmpty(), "journal ENDED written");

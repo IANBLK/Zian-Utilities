@@ -20,7 +20,7 @@ object FrozenOffspring {
   val species=PokemonSpecies.getByName(properties.species!!) ?: error("Especie no disponible")
   val form=species.forms.find {it.formOnlyShowdownId()==properties.form} ?: species.standardForm
   if(properties.gender==null)properties.gender=when {form.maleRatio<0 -> Gender.GENDERLESS;random.nextFloat()<form.maleRatio -> Gender.MALE;else -> Gender.FEMALE}
-  form.aspects.forEach { aspect -> properties.customProperties.add(FlagSpeciesFeature(aspect,true));if(aspect=="whitestriped")properties.customProperties.add(StringSpeciesFeature("fish_stripes","white"));properties.customProperties.add(StringSpeciesFeature("region_bias",aspect.split("-").last())) }
+  form.aspects.forEach { aspect -> properties.customProperties.add(FlagSpeciesFeature(aspect,true));if(aspect=="whitestriped" && "fish_stripes" in GeneticsSettings.inheritedFeatures)properties.customProperties.add(StringSpeciesFeature("fish_stripes","white"));properties.customProperties.add(StringSpeciesFeature("region_bias",aspect.split("-").last())) }
   properties.level=1
   val alpha=properties.isAlpha ?: (random.nextDouble()<alphaChance)
   properties.isAlpha=null
