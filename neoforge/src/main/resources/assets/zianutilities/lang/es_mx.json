@@ -917,5 +917,6 @@
   "zianutilities.pase.ui.state_review": "En revisión por un admin",
   "zianutilities.pase.ui.session_expired": "La sesión venció; abre de nuevo el pase",
   "zianutilities.pase.ui.client_missing": "Instala Zian Utilities también en el cliente para abrir el pase",
-  "zianutilities.pase.ui.no_missions": "Hoy no hay misiones."
+  "zianutilities.pase.ui.no_missions": "Hoy no hay misiones.",
+  "zianutilities.pase.ui.notice_unavailable": "Los premios de esta temporada aún no están disponibles"
 }

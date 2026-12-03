@@ -73,6 +73,7 @@ public final class PaseNetwork {
       b.writeVarInt(s.page.index());
       b.writeVarInt(s.page.pages());
       b.writeBoolean(s.page.extra());
+      b.writeBoolean(s.page.available());
       b.writeVarInt(s.page.rows().size());
       for (Row r : s.page.rows()) {
         b.writeVarInt(r.level());
@@ -103,7 +104,7 @@ public final class PaseNetwork {
       boolean premium = b.readBoolean(), boost = b.readBoolean();
       long today = b.readVarLong(), capTotal = b.readVarLong(), daysLeft = b.readVarLong(), resetSeconds = b.readVarLong(), claimable = b.readVarLong();
       int index = b.readVarInt(), pages = b.readVarInt();
-      boolean isExtra = b.readBoolean();
+      boolean isExtra = b.readBoolean(), available = b.readBoolean();
       int n = bounded(b.readVarInt(), PaseScreenModel.PAGE_SIZE);
       List<Row> rows = new ArrayList<>();
       for (int i = 0; i < n; i++) rows.add(new Row(b.readVarInt(), readCell(b), readCell(b)));
@@ -112,7 +113,7 @@ public final class PaseNetwork {
       List<Mission> missions = new ArrayList<>();
       for (int i = 0; i < m; i++) missions.add(new Mission(types[bounded(b.readVarInt(), types.length - 1)], b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean()));
       return new State(open, session, season, seasonId, previousId, level, xpInto, xpPerLevel, maxLevel, extra, maxExtra, extraInto, extraXp, premium, boost,
-          today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, List.copyOf(rows)), List.copyOf(missions));
+          today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, available, List.copyOf(rows)), List.copyOf(missions));
     }
 
     private static void writeCell(RegistryFriendlyByteBuf b, Cell c) {

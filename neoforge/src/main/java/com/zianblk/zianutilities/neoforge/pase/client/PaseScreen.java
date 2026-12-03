@@ -156,6 +156,7 @@ public final class PaseScreen extends ResponsiveScreen {
     }
     // Notices go between the grid and the footer, centered in whatever room is left.
     List<String> notes = new ArrayList<>();
+    if (!state.page().available()) notes.add(Tr.s("zianutilities.pase.ui.notice_unavailable", "Los premios de esta temporada aún no están disponibles"));
     if (extra) notes.add(Tr.s("zianutilities.pase.ui.notice_extra", "Los niveles extra son solo del pase de pago"));
     if (!state.premium()) notes.add(Tr.s("zianutilities.pase.ui.notice_buy", "La pista de pago se compra en la tienda del servidor"));
     int room = footY() - gridBottom(), top = gridBottom() + Math.max(0, (room - notes.size() * 10) / 2);

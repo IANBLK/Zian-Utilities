@@ -63,7 +63,7 @@ class PaseScreenModelTest {
 
     @Test fun `a season without rewards file shows empty cells`() {
         val p = PaseScreenModel.page(player(5), rules, null, "s", true, 0)
-        assertTrue(p.rows().all { it.free().state() == CellState.NONE && it.paid().state() == CellState.NONE })
+        assertTrue(p.rows().all { it.free().state() == CellState.NONE && it.paid().state() == CellState.NONE }); assertFalse(p.available())
     }
 
     @Test fun `previous season is offered while incomplete or with pending prizes`() {

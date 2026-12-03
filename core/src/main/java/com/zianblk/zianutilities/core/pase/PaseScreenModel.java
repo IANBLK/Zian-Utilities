@@ -30,7 +30,8 @@ public final class PaseScreenModel {
 
   public record Row(int level, Cell free, Cell paid) {}
 
-  public record Page(int index, int pages, boolean extra, List<Row> rows) {}
+  /** {@code available} is false when the season has no valid rewards file: the cells are then empty and the screen says so. */
+  public record Page(int index, int pages, boolean extra, boolean available, List<Row> rows) {}
 
   private PaseScreenModel() {}
 
@@ -79,7 +80,7 @@ public final class PaseScreenModel {
       }
       rows.add(new Row(level, free, paid));
     }
-    return new Page(page, pages, extra, List.copyOf(rows));
+    return new Page(page, pages, extra, rewards != null, List.copyOf(rows));
   }
 
   private static Cell cell(PlayerPase p, String seasonId, Prize.Track track, int level, List<Reward> rewards, boolean reached, boolean owned, Map<String, List<Prize>> byLevel) {
