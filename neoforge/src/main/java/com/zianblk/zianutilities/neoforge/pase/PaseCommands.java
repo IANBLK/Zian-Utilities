@@ -29,7 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
  * /ZianUtilities pase ver (permission zianutilities.pase.use, everybody unless LuckPerms denies it).
  * /ZianUtilities pase admin ... (zianutilities.admin.pase, OP only unless LuckPerms grants it): xp dar|quitar, nivel dar,
  * temporada ver|nueva, recargar, jugador reiniciar, premium dar|quitar (Tebex, works from the console) and premios ver|reentregar.
- * /ZianUtilities pase reclamar delivers the pending rewards of the player. Every admin node has its own .requires: under Youer the root is public.
+ * /ZianUtilities pase menu opens the pass screen. /ZianUtilities pase reclamar delivers the pending rewards of the player. Every admin node has its own .requires: under Youer the root is public.
  */
 final class PaseCommands {
   private PaseCommands() {}
@@ -58,6 +58,7 @@ final class PaseCommands {
   static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
     LiteralArgumentBuilder<CommandSourceStack> pase = Commands.literal("pase").requires(s -> true);
     pase.then(Commands.literal("ver").requires(PaseCommands::use).executes(c -> view(c.getSource())));
+    pase.then(Commands.literal("menu").requires(PaseCommands::use).executes(c -> menu(c.getSource())));
     pase.then(Commands.literal("reclamar").requires(PaseCommands::use).executes(c -> claim(c.getSource())));
 
     LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("admin").requires(PaseCommands::admin);
@@ -115,13 +116,24 @@ final class PaseCommands {
     return 1;
   }
 
+  private static int menu(CommandSourceStack s) {
+    if (!ready(s)) return 0;
+    PaseNetwork.open(s.getPlayer());
+    return 1;
+  }
+
   private static int claim(CommandSourceStack s) {
     if (!ready(s)) return 0;
+    return claimFor(s.getPlayer(), failure -> s.sendFailure(Messages.format(failure)));
+  }
+
+  /** The one claim path: the command and the pass screen both end here. */
+  static int claimFor(ServerPlayer player, java.util.function.Consumer<Component> fail) {
     try {
-      return PaseRewards.claim(s.getPlayer()).delivered().size();
+      return PaseRewards.claim(player).delivered().size();
     } catch (RuntimeException failure) {
-      PaseModule.LOG.error("Reclamar premios falló para {}", s.getTextName(), failure);
-      s.sendFailure(Messages.format(PaseMessages.failed(String.valueOf(failure.getMessage()))));
+      PaseModule.LOG.error("Reclamar premios falló para {}", player.getGameProfile().getName(), failure);
+      fail.accept(PaseMessages.failed(String.valueOf(failure.getMessage())));
       return 0;
     }
   }
