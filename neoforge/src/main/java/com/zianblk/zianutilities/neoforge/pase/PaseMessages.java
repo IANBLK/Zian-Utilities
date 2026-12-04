@@ -406,7 +406,7 @@ final class PaseMessages {
       case "NO_SPECIES" -> Tr.c("zianutilities.pase.reason.no_species", "no hay especie disponible");
       case "COMMAND_NOT_ALLOWED" -> Tr.c("zianutilities.pase.reason.command_not_allowed", "comando no permitido");
       case "COMMAND_REJECTED" -> Tr.c("zianutilities.pase.reason.command_rejected", "comando rechazado");
-      case "BAD_ITEM" -> Tr.c("zianutilities.pase.reason.bad_item", "objeto no válido");
+      case "BAD_ITEM" -> Tr.c("zianutilities.pase.reason.bad_item", "ítem no disponible");
       case "BAD_PLAYER_NAME" -> Tr.c("zianutilities.pase.reason.bad_player_name", "nombre de jugador no válido");
       case "NO_PREMIUM" -> Tr.c("zianutilities.pase.reason.no_premium", "sin premium de esa temporada");
       case "RESUME" -> Tr.c("zianutilities.pase.reason.resume", "se reanudará tras el reinicio");
@@ -511,6 +511,10 @@ final class PaseMessages {
 
   static Component prizesOffline() {
     return Tr.c("zianutilities.pase.admin.prizes_offline", "El jugador está desconectado: los entregará al conectarse y usar /ZianUtilities pase reclamar.").withStyle(ChatFormatting.GRAY);
+  }
+
+  static Component itemsUnavailable(String list) {
+    return Tr.c("zianutilities.pase.admin.items_unavailable", "[Pase] Hay ítems no disponibles en los premios (%s). Esos premios quedan pendientes hasta que el ítem vuelva o lo cambies en el editor; el resto del pase funciona.", list).withStyle(ChatFormatting.RED);
   }
 
   static Component rewardsInvalid(Component problem) {

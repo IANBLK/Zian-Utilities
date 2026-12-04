@@ -53,6 +53,13 @@ public final class ConfigHistory {
         return target;
     }
 
+    /** Like {@link #backup()}, but does nothing (returns null) when the newest copy already has exactly the content of the file. */
+    public Path backupIfChanged() throws IOException {
+        List<Path> all = backups();
+        if (!all.isEmpty() && StorageFiles.exists(file) && java.util.Arrays.equals(StorageFiles.readAllBytes(all.getLast()), StorageFiles.readAllBytes(file))) return null;
+        return backup();
+    }
+
     /** Drops a copy returned by {@link #backup()} when the write it protected failed. */
     public void discard(Path backup) throws IOException {
         if (backup != null) StorageFiles.deleteIfExists(backup);
@@ -65,6 +72,26 @@ public final class ConfigHistory {
         Path last = all.getLast();
         atomicWrite(file, StorageFiles.readAllBytes(last), true);
         StorageFiles.delete(last);
+        return true;
+    }
+
+    /**
+     * Undo that never loses the current file: it restores the newest copy whose content differs from the file, after keeping a copy
+     * of the current state (so a hand edit can still be recovered, and a second undo goes back to it). False when there is nothing to restore.
+     */
+    public boolean undoSafely() throws IOException {
+        byte[] current = StorageFiles.exists(file) ? StorageFiles.readAllBytes(file) : new byte[0];
+        List<Path> all = backups();
+        Path target = null;
+        byte[] data = null;
+        for (int i = all.size() - 1; i >= 0 && target == null; i--) {
+            byte[] bytes = StorageFiles.readAllBytes(all.get(i));
+            if (!java.util.Arrays.equals(bytes, current)) { target = all.get(i); data = bytes; }
+        }
+        if (target == null) return false;
+        backupIfChanged();
+        atomicWrite(file, data, true);
+        StorageFiles.deleteIfExists(target);
         return true;
     }
 

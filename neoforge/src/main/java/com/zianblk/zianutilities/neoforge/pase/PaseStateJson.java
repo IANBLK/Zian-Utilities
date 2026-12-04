@@ -51,6 +51,7 @@ final class PaseStateJson {
         pr.extraXp = nonNegative(s, "extraXp");
       }
     if (o.has("premium")) for (JsonElement e : o.getAsJsonArray("premium")) p.premium.add(e.getAsString());
+    if (o.has("premiumSince")) for (var e : o.getAsJsonObject("premiumSince").entrySet()) p.premiumSince.put(e.getKey(), e.getValue().getAsLong());
     if (o.has("events"))
       for (JsonElement e : o.getAsJsonArray("events")) {
         JsonObject ev = e.getAsJsonObject();
@@ -144,6 +145,11 @@ final class PaseStateJson {
     }
     o.add("seasons", seasons);
     o.add("premium", strings(p.premium));
+    if (!p.premiumSince.isEmpty()) {
+      JsonObject since = new JsonObject();
+      p.premiumSince.forEach(since::addProperty);
+      o.add("premiumSince", since);
+    }
     JsonArray events = new JsonArray();
     for (LevelEvent ev : p.events) {
       JsonObject e = new JsonObject();

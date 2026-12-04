@@ -26,25 +26,36 @@ public final class PrizePlanner {
       for (int level = 1; level <= top; level++) {
         SeasonRewards.Level entry = rewards.level(level);
         if (entry == null) continue;
-        added += add(p, season, Prize.Track.FREE, level, entry.free(), now);
-        if (premium) added += add(p, season, Prize.Track.PREMIUM, level, entry.premium(), now);
+        long reached = reachedAt(p, season, level);
+        added += add(p, season, Prize.Track.FREE, level, entry.free(), now, reached);
+        /* The paid reward is earned when both things are true, the level reached and the premium bought: the later of the two counts. */
+        if (premium) added += add(p, season, Prize.Track.PREMIUM, level, entry.premium(), now, Math.max(reached, p.premiumSince.getOrDefault(season, 0L)));
       }
       if (!premium) continue;
       long extra = pr.extraXp / rules.extraLevelXp();
       for (int level = rewards.extraEvery(); level <= extra; level += rewards.extraEvery()) {
         if (p.prizes.containsKey(Prize.idOf(season, Prize.Track.EXTRA, level, "0"))) continue;
         PaseReward drawn = LootTable.draw(rewards.loot(), LootTable.seed(p.id, season, level));
-        if (drawn != null) added += add(p, season, Prize.Track.EXTRA, level, List.of(drawn.withId("0")), now);
+        if (drawn != null) added += add(p, season, Prize.Track.EXTRA, level, List.of(drawn.withId("0")), now, Long.MAX_VALUE);
       }
     }
     if (added > 0) p.dirty = true;
     return added;
   }
 
-  private static int add(PlayerPase p, String season, Prize.Track track, int level, List<PaseReward> rewards, long now) {
+  /** When the player reached a level, from its level event; -1 when the event is gone (it was handed out long ago). */
+  private static long reachedAt(PlayerPase p, String season, int level) {
+    long at = -1;
+    for (LevelEvent e : p.events) if (!e.extra() && e.level() == level && e.seasonId().equals(season)) at = Math.max(at, e.atMillis());
+    return at;
+  }
+
+  private static int add(PlayerPase p, String season, Prize.Track track, int level, List<PaseReward> rewards, long now, long reached) {
     int added = 0;
     if (p.legacyLevels.contains(Prize.levelKey(season, track, level))) return 0;
     for (PaseReward reward : rewards) {
+      /* A reward the editor added after the player reached this level is not owed to them: only what is earned from now on. */
+      if (reward.addedAt() > 0 && reached < reward.addedAt()) continue;
       Prize z = new Prize(season, track, level, reward.id() == null ? "0" : reward.id(), reward);
       if (p.prizes.putIfAbsent(z.id, z) == null) {
         z.updated = now;

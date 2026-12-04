@@ -15,6 +15,7 @@ import net.minecraft.commands.arguments.UuidArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.zianblk.zianutilities.core.pase.Season;
 import com.zianblk.zianutilities.neoforge.Messages;
+import com.zianblk.zianutilities.neoforge.Tr;
 import com.zianblk.zianutilities.neoforge.UtilitiesPermissions;
 import com.zianblk.zianutilities.neoforge.ZianUtilitiesMod;
 import java.time.Instant;
@@ -73,6 +74,7 @@ final class PaseCommands {
     admin.then(Commands.literal("temporada").requires(PaseCommands::admin)
         .then(Commands.literal("ver").requires(PaseCommands::admin).executes(c -> seasonView(c.getSource())))
         .then(Commands.literal("nueva").requires(PaseCommands::admin).executes(c -> seasonNew(c.getSource()))));
+    admin.then(Commands.literal("editor").requires(src -> UtilitiesPermissions.opOnly(src, "admin.pase")).executes(c -> editor(c.getSource())));
     admin.then(Commands.literal("recargar").requires(PaseCommands::admin).executes(c -> reload(c.getSource())));
     SuggestionProvider<CommandSourceStack> dimensions = (c, b) -> SharedSuggestionProvider.suggest(
         c.getSource().getServer().levelKeys().stream().map(k -> k.location().toString()), b);
@@ -318,6 +320,16 @@ final class PaseCommands {
     }
     done(s, "temporada nueva " + next.id());
     say(s, PaseMessages.seasonStarted(next.id(), date(next.end())));
+    return 1;
+  }
+
+  private static int editor(CommandSourceStack s) {
+    ServerPlayer p = s.getPlayer();
+    if (p == null) {
+      s.sendFailure(Messages.format(Tr.c("zianutilities.pase.editor.player_only", "El editor de premios solo se abre desde el juego.")));
+      return 0;
+    }
+    PaseEditor.open(p);
     return 1;
   }
 

@@ -10,6 +10,7 @@ import com.zianblk.zianutilities.core.pase.PaseScreenModel.Row;
 import com.zianblk.zianutilities.neoforge.Tr;
 import com.zianblk.zianutilities.neoforge.client.ResponsiveScreen;
 import com.zianblk.zianutilities.neoforge.client.ZianTheme;
+import com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork;
 import com.zianblk.zianutilities.neoforge.pase.PaseNetwork;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,7 +31,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 18, NAVBAR = 22, NAV_BTN_H = 18;
-  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 52, ROW_H = 22, ROW_STEP = 24, SECTION_HEAD = 28, SECTION_GAP = 8, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
+  private static final int EDIT_W = 64, NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 52, ROW_H = 22, ROW_STEP = 24, SECTION_HEAD = 28, SECTION_GAP = 8, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
 
@@ -77,6 +78,12 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private boolean spinning() { return roulette != null && !rouletteSkipped && System.nanoTime() - rouletteStart < SPIN_NANOS; }
 
+  /** The server decides (admin.pase, OP only); the client only hides the button from players who cannot be OP. */
+  private static boolean canEdit() {
+    var player = Minecraft.getInstance().player;
+    return player != null && player.hasPermissions(2);
+  }
+
   private int cw() { return VIEW_W - 2 * MARGIN; }
 
   private int left() { return (width - cw()) / 2; }
@@ -119,6 +126,11 @@ public final class PaseScreen extends ResponsiveScreen {
       tab = 1 - tab;
       rebuildWidgets();
     }));
+    if (canEdit()) {
+      rx -= GAP + EDIT_W;
+      addRenderableWidget(new Btn(rx, hy, EDIT_W, HEAD_H, Tr.s("zianutilities.pase.ui.edit", "Editar"), false, true, PaseEditorNetwork::sendOpen,
+          List.of(Component.literal(Tr.s("zianutilities.pase.ui.edit_tip", "Editar las recompensas del pase (solo OP)")))));
+    }
     // Footer, right-aligned: previous page, next page, claim all. Missions have no pages.
     int pages = state.page().pages(), idx = state.page().index(), fy = footY();
     long n = state.claimable();
@@ -246,7 +258,7 @@ public final class PaseScreen extends ResponsiveScreen {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), top = oy();
     // The title never runs under the header buttons (a season id can be long).
-    int room = w - 64 - (state.previousId().isEmpty() ? 1 : 2) * (GAP + 78) - GAP;
+    int room = w - 64 - (state.previousId().isEmpty() ? 1 : 2) * (GAP + 78) - GAP - (canEdit() ? GAP + EDIT_W : 0);
     str(g, font.plainSubstrByWidth(Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), room), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
     drawProgress(g, x, top + PROG_Y, w);
     int py = panelTop(), pb = panelBottom();

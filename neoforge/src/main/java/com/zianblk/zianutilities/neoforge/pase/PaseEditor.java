@@ -1,0 +1,393 @@
+package com.zianblk.zianutilities.neoforge.pase;
+
+import com.google.gson.JsonParser;
+import com.zianblk.zianutilities.core.config.ConfigHistory;
+import com.zianblk.zianutilities.core.config.WeightedList;
+import com.zianblk.zianutilities.core.config.WeightedList.Problem;
+import com.zianblk.zianutilities.core.pase.PaseReward;
+import com.zianblk.zianutilities.core.pase.RewardChecks;
+import com.zianblk.zianutilities.core.pase.SeasonDraft;
+import com.zianblk.zianutilities.core.pase.SeasonDraft.Track;
+import com.zianblk.zianutilities.core.pase.SeasonRewards;
+import com.zianblk.zianutilities.core.storage.StorageFiles;
+import com.zianblk.zianutilities.neoforge.LocalizedException;
+import com.zianblk.zianutilities.neoforge.Messages;
+import com.zianblk.zianutilities.neoforge.Tr;
+import com.zianblk.zianutilities.neoforge.UtilitiesPermissions;
+import com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork.LevelView;
+import com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork.RowView;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
+
+/**
+ * Server side of the rewards editor: one draft per OP, validated and saved here. Only OPs (admin.pase); command rewards also need
+ * OP level 4 and the command in the whitelist file, which is never edited from the game. A save writes the season file atomically
+ * with a copy in config-backups (10 kept) and a line in changes.jsonl, reads it back, and puts the old file back if it is not valid.
+ * Nothing is saved while anything in the draft is wrong. Everything runs on the server thread.
+ */
+final class PaseEditor {
+  private static final long TTL_MILLIS = 30 * 60_000L;
+  private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+  /** The last text the editor wrote for each season: undo refuses when the file on disk is no longer that (somebody edited it by hand). */
+  private static final Map<String, String> LAST_WRITTEN = new HashMap<>();
+  /** The item stacks (heavy: they carry every component) are sent only for the rows the screen is showing. */
+  static final int STACK_WINDOW = 12;
+
+  private PaseEditor() {}
+
+  private static final class Session {
+    final UUID token = UUID.randomUUID();
+    final String seasonId;
+    SeasonDraft draft;
+    /** The file as it was read: a save refuses to overwrite a file somebody else changed meanwhile. */
+    String fileText;
+    Set<String> existingCommands;
+    long seen;
+    /** What the screen is showing: its stacks are the only ones sent. */
+    Track focusTrack = Track.FREE;
+    int focusLevel = 1, focusOffset;
+
+    Session(String seasonId, long now) {
+      this.seasonId = seasonId;
+      this.seen = now;
+    }
+  }
+
+  private static boolean allowed(ServerPlayer p) { return PaseModule.active() && UtilitiesPermissions.opOnly(p, "admin.pase"); }
+
+  private static void tell(ServerPlayer p, net.minecraft.network.chat.Component c) { p.sendSystemMessage(Messages.format(c)); }
+
+  static void open(ServerPlayer p) {
+    try {
+      if (!PaseModule.active()) {
+        tell(p, PaseMessages.off(PaseModule.problem));
+        return;
+      }
+      if (!allowed(p)) {
+        tell(p, Tr.c("zianutilities.pase.editor.no_permission", "Solo los OP pueden editar los premios del pase.").withStyle(ChatFormatting.RED));
+        return;
+      }
+      if (!NetworkRegistry.hasChannel(p.connection, PaseEditorNetwork.State.TYPE.id())) {
+        tell(p, Tr.c("zianutilities.pase.editor.client_missing", "Instala Zian Utilities también en el cliente para abrir el editor de premios").withStyle(ChatFormatting.RED));
+        return;
+      }
+      SESSIONS.keySet().removeIf(id -> PaseModule.server.getPlayerList().getPlayer(id) == null);
+      Session s = load(PaseModule.seasons.current().id());
+      s.seen = System.currentTimeMillis();
+      SESSIONS.put(p.getUUID(), s);
+      p.closeContainer();
+      PaseEditorNetwork.send(p, state(p, s, "", true));
+      PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_open admin={} season={}", p.getUUID(), s.seasonId);
+    } catch (IOException | RuntimeException failure) {
+      PaseModule.LOG.warn("No se pudo abrir el editor de premios para {}: {}", p.getGameProfile().getName(), failure.toString());
+      tell(p, Tr.c("zianutilities.pase.editor.cannot_open", "No se puede abrir el editor de premios: %s", PaseMessages.problem(failure)).withStyle(ChatFormatting.RED));
+    }
+  }
+
+  /** Reads the season file as it is on disk, without validating items (the editor has to show the broken ones). Refuses a file it cannot read, so it never overwrites a newer format. */
+  private static Session load(String seasonId) throws IOException {
+    PaseRewards.rewardsOf(seasonId);
+    Path file = PaseRewards.seasonFile(seasonId);
+    if (!StorageFiles.exists(file)) throw PaseRewardJson.bad("file_missing", "Falta el archivo config/%s", file.getFileName().toString());
+    String text = StorageFiles.readString(file);
+    SeasonRewards parsed = PaseRewardJson.parseSeason(text, PaseModule.config.rules().levels());
+    /* The screen packet bounds every list: refuse a hand-written file bigger than that instead of disconnecting the client. */
+    int biggest = parsed.loot().size();
+    for (var l : parsed.levels().values()) biggest = Math.max(biggest, Math.max(l.free().size(), l.premium().size()));
+    if (parsed.loot().size() > SeasonDraft.MAX_LOOT || biggest > PaseEditorNetwork.MAX_ROWS)
+      throw PaseRewardJson.bad("editor_too_big", "El archivo tiene demasiadas entradas para el editor (máximo %s por lista); recórtalo a mano", SeasonDraft.MAX_LOOT);
+    Session s = new Session(seasonId, System.currentTimeMillis());
+    s.fileText = text;
+    s.draft = SeasonDraft.of(parsed);
+    s.existingCommands = commandsOf(parsed);
+    s.focusLevel = parsed.levels().isEmpty() ? 1 : new java.util.TreeMap<>(parsed.levels()).firstKey();
+    return s;
+  }
+
+  private static Set<String> commandsOf(SeasonRewards s) {
+    Set<String> out = new HashSet<>();
+    s.levels().values().forEach(l -> {
+      for (PaseReward r : l.free()) if (r.kind() == PaseReward.Kind.COMMAND) out.add(r.command());
+      for (PaseReward r : l.premium()) if (r.kind() == PaseReward.Kind.COMMAND) out.add(r.command());
+    });
+    s.loot().forEach(e -> {
+      if (e.reward().kind() == PaseReward.Kind.COMMAND) out.add(e.reward().command());
+    });
+    return out;
+  }
+
+  static void close(UUID id) { SESSIONS.remove(id); }
+
+  static void handle(ServerPlayer p, PaseEditorNetwork.Action a) {
+    Session s = SESSIONS.get(p.getUUID());
+    long now = System.currentTimeMillis();
+    if (s == null || !s.token.toString().equals(a.session()) || now - s.seen > TTL_MILLIS || !allowed(p)) {
+      SESSIONS.remove(p.getUUID());
+      tell(p, Tr.c("zianutilities.pase.editor.session_expired", "La sesión del editor venció; ábrelo de nuevo").withStyle(ChatFormatting.RED));
+      return;
+    }
+    s.seen = now;
+    if (a.op() == PaseEditorNetwork.CLOSE) {
+      SESSIONS.remove(p.getUUID());
+      return;
+    }
+    try {
+      Notice n = apply(p, s, a);
+      PaseEditorNetwork.send(p, state(p, s, n.text, n.ok));
+    } catch (IOException | RuntimeException failure) {
+      PaseModule.LOG.warn("Acción del editor de premios inválida de {}: {}", p.getGameProfile().getName(), failure.toString());
+      SESSIONS.remove(p.getUUID());
+      if (failure instanceof IOException) tell(p, Tr.c("zianutilities.pase.editor.cannot_open", "No se puede abrir el editor de premios: %s", PaseMessages.problem(failure)).withStyle(ChatFormatting.RED));
+      else tell(p, Tr.c("zianutilities.pase.editor.session_expired", "La sesión del editor venció; ábrelo de nuevo").withStyle(ChatFormatting.RED));
+    }
+  }
+
+  private record Notice(String text, boolean ok) {
+    static final Notice NONE = new Notice("", true);
+
+    static Notice ok(String key, String es, Object... args) { return new Notice(Tr.enc(key, es, args), true); }
+
+    static Notice fail(String key, String es, Object... args) { return new Notice(Tr.enc(key, es, args), false); }
+
+    static Notice fail(Problem p) { return new Notice(Tr.enc(p.key(), p.es(), p.args().toArray()), false); }
+  }
+
+  private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    Track[] tracks = Track.values();
+    if (a.track() < 0 || a.track() >= tracks.length) throw new IllegalArgumentException("track " + a.track());
+    Track track = tracks[a.track()];
+    var d = s.draft;
+    int lv = a.level();
+    s.focusTrack = track;
+    if (track != Track.LOOT) s.focusLevel = lv;
+    if (a.op() == PaseEditorNetwork.REFRESH) s.focusOffset = Math.max(0, a.index());
+    switch (a.op()) {
+      case PaseEditorNetwork.REFRESH -> {
+        return Notice.NONE;
+      }
+      case PaseEditorNetwork.ADD -> {
+        PaseReward r = parseNew(a.text());
+        if (r == null) return Notice.fail("zianutilities.pase.editor.bad_reward", "La recompensa no es válida");
+        /* A new row never gets the exception for commands already in the file: it would let an OP 2 duplicate one. */
+        Problem bad = check(p, s, r, Set.of());
+        if (bad == null && r.kind() == PaseReward.Kind.COMMAND) bad = RewardChecks.checkForAdd(r, p.hasPermissions(4), PaseRewards.commands());
+        if (bad != null) return Notice.fail(bad);
+        /* A reward added now is not owed to players who already reached that level (rule 7): the planner compares this with the level event. */
+        if (track != Track.LOOT) r = r.withAddedAt(PaseModule.CLOCK.millis());
+        int weight = track == Track.LOOT ? (int) Math.max(1, Math.min(1_000_000, a.value())) : 1;
+        return d.add(track, lv, r, weight) ? Notice.ok("zianutilities.pase.editor.added", "Recompensa añadida (sin guardar todavía)")
+            : Notice.fail("zianutilities.pase.editor.list_full", "No caben más recompensas en esa lista");
+      }
+      case PaseEditorNetwork.REMOVE -> {
+        return d.remove(track, lv, a.index()) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.bad_row", "Esa fila ya no existe");
+      }
+      case PaseEditorNetwork.MOVE -> {
+        return d.move(track, lv, a.index(), (int) Math.max(-1, Math.min(1, a.value()))) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.bad_row", "Esa fila ya no existe");
+      }
+      case PaseEditorNetwork.WEIGHT -> {
+        if (track != Track.LOOT) throw new IllegalArgumentException("weight outside the loot table");
+        /* The weight is stored as sent, even when it is 0 or negative: the save refuses it with a message, never a silent fix. */
+        return d.setWeight(a.index(), (int) Math.max(-1, Math.min(1_000_000, a.value()))) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.bad_row", "Esa fila ya no existe");
+      }
+      case PaseEditorNetwork.ACTIVE -> {
+        if (track != Track.LOOT) throw new IllegalArgumentException("active outside the loot table");
+        return d.setActive(a.index(), a.value() != 0) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.bad_row", "Esa fila ya no existe");
+      }
+      case PaseEditorNetwork.QUANTITY -> {
+        return d.setQuantity(track, lv, a.index(), a.value()) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.bad_quantity", "Esa cantidad no es válida para la recompensa");
+      }
+      case PaseEditorNetwork.SAVE -> {
+        return save(p, s);
+      }
+      case PaseEditorNetwork.UNDO -> {
+        return undo(p, s);
+      }
+      case PaseEditorNetwork.DISCARD -> {
+        reload(s);
+        return Notice.ok("zianutilities.pase.editor.discarded", "Cambios descartados");
+      }
+      default -> throw new IllegalArgumentException("op " + a.op());
+    }
+  }
+
+  /** Only items, coins and commands can be created from the screen; the reward comes as the season file writes it. */
+  private static PaseReward parseNew(String text) {
+    try {
+      PaseReward r = PaseRewardJson.reward(JsonParser.parseString(text).getAsJsonObject());
+      return r.kind() == PaseReward.Kind.POKEMON ? null : r;
+    } catch (RuntimeException invalid) {
+      return null;
+    }
+  }
+
+  /** The reason a reward cannot be saved now, or null. The server decides: OP level 4 and the whitelist for commands, the registries for items, the AveCoins list for coins. */
+  private static Problem check(ServerPlayer p, Session s, PaseReward r) { return check(p, s, r, s.existingCommands); }
+
+  private static Problem check(ServerPlayer p, Session s, PaseReward r, Set<String> existing) {
+    Set<String> whitelist = PaseRewards.commands();
+    Problem bad = RewardChecks.check(r, p.hasPermissions(4), whitelist, existing);
+    if (bad != null) return bad;
+    if (r.kind() == PaseReward.Kind.ITEM) {
+      ResourceLocation id = ResourceLocation.tryParse(r.item());
+      if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.get(id) == Items.AIR) return new Problem(-1, RewardChecks.ERR_ITEM, RewardChecks.ES_ITEM, List.of(r.item()));
+    }
+    RuntimeException other = PaseDelivery.validate(r, p.registryAccess(), whitelist);
+    if (other == null) return null;
+    if (other instanceof LocalizedException.Info info) {
+      List<Object> args = new ArrayList<>();
+      for (Object o : info.args()) args.add(o instanceof Number ? o : String.valueOf(o));
+      return new Problem(-1, info.key(), info.es(), args);
+    }
+    return new Problem(-1, "zianutilities.pase.problem.generic", "%s", List.of(String.valueOf(other.getMessage())));
+  }
+
+  private static void reload(Session s) throws IOException {
+    Session fresh = load(s.seasonId);
+    s.draft = fresh.draft;
+    s.fileText = fresh.fileText;
+    s.existingCommands = fresh.existingCommands;
+  }
+
+  private static ConfigHistory history(String seasonId) {
+    Path dir = PaseModule.dataDir();
+    return new ConfigHistory(PaseRewards.seasonFile(seasonId), dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC());
+  }
+
+  private static void record(ConfigHistory history, ServerPlayer p, String summary) {
+    try {
+      history.record(p.getUUID(), p.getGameProfile().getName(), "pase", summary);
+    } catch (IOException | RuntimeException failure) {
+      PaseModule.LOG.warn("[ZIAN-AUDIT] No se pudo escribir changes.jsonl", failure);
+    }
+  }
+
+  private static Notice save(ServerPlayer p, Session s) throws IOException {
+    var problems = s.draft.validate(r -> check(p, s, r));
+    if (!problems.isEmpty()) return Notice.fail("zianutilities.pase.editor.not_saved", "No se ha guardado nada. Problemas por corregir: %s", problems.size());
+    if (s.draft.changes().isEmpty()) return Notice.fail("zianutilities.pase.editor.no_changes", "No hay cambios que guardar");
+    Path file = PaseRewards.seasonFile(s.seasonId);
+    String onDisk = StorageFiles.readString(file);
+    if (!onDisk.equals(s.fileText)) {
+      reload(s);
+      return Notice.fail("zianutilities.pase.editor.file_changed", "El archivo cambió mientras editabas; se ha vuelto a leer y tus cambios se han descartado");
+    }
+    String text = PaseRewardJson.toJson(s.draft.toRewards());
+    PaseRewardJson.parseSeason(text, PaseModule.config.rules().levels());
+    ConfigHistory history = history(s.seasonId);
+    Path backup = history.backupIfChanged();
+    String summary = "editor " + s.seasonId + ": " + String.join("; ", s.draft.changes().subList(0, Math.min(8, s.draft.changes().size()))) + (s.draft.changes().size() > 8 ? " (+" + (s.draft.changes().size() - 8) + ")" : "");
+    try {
+      PaseRewards.writeNew(file, text);
+      Throwable bad = PaseRewards.reloadSeason(s.seasonId);
+      if (bad != null) throw new IllegalStateException(String.valueOf(bad.getMessage()), bad);
+    } catch (IOException | RuntimeException failure) {
+      PaseModule.LOG.error("El editor de premios no pudo guardar {}; se restaura el archivo anterior: {}", s.seasonId, failure.toString());
+      try {
+        PaseRewards.writeNew(file, onDisk);
+      } catch (IOException | RuntimeException worse) {
+        PaseModule.LOG.error("[ZIAN-AUDIT] No se pudo restaurar {}: la copia anterior está en config-backups", file, worse);
+      }
+      PaseRewards.reloadSeason(s.seasonId);
+      history.discard(backup);
+      return Notice.fail("zianutilities.pase.editor.save_failed", "No se pudo guardar: se conserva el archivo anterior (%s)", String.valueOf(failure.getMessage()));
+    }
+    LAST_WRITTEN.put(s.seasonId, text);
+    record(history, p, summary);
+    PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_save admin={} season={} summary={}", p.getUUID(), s.seasonId, summary);
+    reload(s);
+    return Notice.ok("zianutilities.pase.editor.saved", "Guardado. Los premios ya planificados no cambian");
+  }
+
+  private static Notice undo(ServerPlayer p, Session s) throws IOException {
+    Path file = PaseRewards.seasonFile(s.seasonId);
+    String before = StorageFiles.readString(file);
+    String last = LAST_WRITTEN.get(s.seasonId);
+    if (last != null && !last.equals(before)) return Notice.fail("zianutilities.pase.editor.undo_hand_edit", "El archivo se editó a mano después del último guardado del editor; no se deshace para no perder esos cambios");
+    ConfigHistory history = history(s.seasonId);
+    if (!history.undoSafely()) return Notice.fail("zianutilities.pase.editor.nothing_to_undo", "No hay cambios que deshacer");
+    Throwable bad = PaseRewards.reloadSeason(s.seasonId);
+    if (bad != null) {
+      PaseRewards.writeNew(file, before);
+      PaseRewards.reloadSeason(s.seasonId);
+      reload(s);
+      return Notice.fail("zianutilities.pase.editor.undo_failed", "La copia anterior ya no es válida (%s); se conserva el archivo actual", String.valueOf(bad.getMessage()));
+    }
+    LAST_WRITTEN.put(s.seasonId, StorageFiles.readString(file));
+    record(history, p, "deshacer último cambio (editor " + s.seasonId + ")");
+    PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_undo admin={} season={}", p.getUUID(), s.seasonId);
+    reload(s);
+    return Notice.ok("zianutilities.pase.editor.undone", "Último cambio deshecho");
+  }
+
+  // ---------------------------------------------------------------- what the screen gets
+
+  private static String enc(Problem p) { return Tr.enc(p.key(), p.es(), p.args().toArray()); }
+
+  /** True when the screen showing {@code focus} needs the real stack of this row (the others get only the item id). */
+  static boolean wantsStack(Track focusTrack, int focusLevel, int focusOffset, Track track, int level, int index) {
+    if (track != focusTrack || (track != Track.LOOT && level != focusLevel)) return false;
+    return index >= focusOffset && index < focusOffset + STACK_WINDOW;
+  }
+
+  private static RowView view(WeightedList.Row<PaseReward> row, Problem problem, ServerPlayer p, boolean stackWanted) {
+    PaseReward r = row.payload();
+    ItemStack stack = ItemStack.EMPTY;
+    String text;
+    long quantity = 0;
+    switch (r.kind()) {
+      case ITEM -> {
+        text = r.item();
+        quantity = r.count();
+        try {
+          if (stackWanted) stack = PaseDelivery.stack(r, p.registryAccess());
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException missing) {
+          /* An item that does not exist (a removed mod) has no stack: the row shows its id, marked as not valid. */
+        }
+      }
+      case COINS -> {
+        text = r.currency();
+        quantity = r.amount();
+      }
+      case COMMAND -> text = r.command();
+      default -> text = r.pokemon().species() != null ? r.pokemon().species() : String.join(", ", r.pokemon().pool());
+    }
+    if (text.length() > 200) text = text.substring(0, 200);
+    return new RowView(r.id() == null ? "" : r.id(), (byte) r.kind().ordinal(), stack, text, quantity, row.weight(), row.active(), problem == null ? "" : enc(problem));
+  }
+
+  private static List<RowView> views(WeightedList<PaseReward> list, Track track, int level, Map<String, Problem> problems, ServerPlayer p, Session s) {
+    List<RowView> out = new ArrayList<>();
+    for (int i = 0; i < list.size(); i++) out.add(view(list.get(i), problems.get(track + "|" + level + "|" + i), p, wantsStack(s.focusTrack, s.focusLevel, s.focusOffset, track, level, i)));
+    return out;
+  }
+
+  private static PaseEditorNetwork.State state(ServerPlayer p, Session s, String notice, boolean ok) {
+    var found = s.draft.validate(r -> check(p, s, r));
+    Map<String, Problem> problems = new HashMap<>();
+    for (var l : found) problems.putIfAbsent(l.track() + "|" + l.level() + "|" + l.problem().row(), l.problem());
+    List<LevelView> levels = new ArrayList<>();
+    for (int n = 1; n <= s.draft.levelCap(); n++) {
+      var free = s.draft.list(Track.FREE, n);
+      var premium = s.draft.list(Track.PREMIUM, n);
+      if (free.size() + premium.size() > 0) levels.add(new LevelView(n, views(free, Track.FREE, n, problems, p, s), views(premium, Track.PREMIUM, n, problems, p, s)));
+    }
+    String first = found.isEmpty() ? "" : enc(found.get(0).problem());
+    return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok);
+  }
+}
