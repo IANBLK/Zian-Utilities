@@ -29,8 +29,8 @@ import net.minecraft.world.item.ItemStack;
  * draws what the server sent and asks for pages or a claim; every rule lives in PaseScreenModel and the server.
  */
 public final class PaseScreen extends ResponsiveScreen {
-  static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 16, NAVBAR = 22, NAV_BTN_H = 18;
-  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
+  static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 18, NAVBAR = 22, NAV_BTN_H = 18;
+  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 52, ROW_H = 22, ROW_STEP = 24, SECTION_HEAD = 28, SECTION_GAP = 8, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
 
@@ -128,8 +128,8 @@ public final class PaseScreen extends ResponsiveScreen {
     addRenderableWidget(new Btn(rx, fy, CLAIM_W, FOOT_H, claimLabel, n > 0, n > 0, () -> ask(PaseNetwork.KIND_CLAIM, state.season(), idx)));
     if (tab == 1) {
       Geo geo = geo();
-      deliverButtons(state.missions(), geo.dailyY(), geo.step());
-      deliverButtons(state.weekly(), geo.weeklyY(), geo.step());
+      deliverButtons(state.missions(), geo.dailyY(), geo);
+      deliverButtons(state.weekly(), geo.weeklyY(), geo);
     }
     if (tab == 0) {
       int ny = oy() + PANEL_Y, mine = state.myPage(), first = state.firstClaimPage();
@@ -159,15 +159,19 @@ public final class PaseScreen extends ResponsiveScreen {
   private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
   private record TextRect(String text, int x, int y, int w, int h, int[] box) {}
   private final List<TextRect> rects = new ArrayList<>();
+  /** false while drawing something a scissor clips on purpose. */
+  private boolean trackOn = true;
   private final java.util.Set<String> reported = new java.util.HashSet<>();
 
   private void track(String text, int x, int y, int w, int h, int[] box) {
-    if (DEBUG_LAYOUT && !text.isBlank()) rects.add(new TextRect(text, x, y, w, h, box));
+    if (DEBUG_LAYOUT && trackOn && !text.isBlank()) rects.add(new TextRect(text, x, y, w, h, box));
   }
 
-  private void str(GuiGraphics g, String text, int x, int y, int color) {
+  private void str(GuiGraphics g, String text, int x, int y, int color) { str(g, text, x, y, color, null); }
+
+  private void str(GuiGraphics g, String text, int x, int y, int color, int[] box) {
     g.drawString(font, text, x, y, color);
-    track(text, x, y, font.width(text), 8, null);
+    track(text, x, y, font.width(text), 8, box);
   }
 
   private void cstr(GuiGraphics g, String text, int cx, int y, int color) { cstr(g, text, cx, y, color, null); }
@@ -183,6 +187,8 @@ public final class PaseScreen extends ResponsiveScreen {
       TextRect a = rects.get(i);
       int[] box = a.box() == null ? new int[] {0, 0, width, height} : a.box();
       if (a.x() < box[0] || a.y() < box[1] || a.x() + a.w() > box[2] || a.y() + a.h() > box[3]) report("fuera de su caja", a, null);
+      /* Accents and capital Ñ rise 2 px above the line: the text, with that room, must stay at least 2 px from the edge of its box. */
+      else if (a.x() - box[0] < 2 || a.y() - 2 - box[1] < 2 || box[2] - (a.x() + a.w()) < 2 || box[3] - (a.y() + a.h()) < 2) report("a menos de 2 px del borde", a, null);
       for (int j = i + 1; j < rects.size(); j++) {
         TextRect b = rects.get(j);
         if (a.x() < b.x() + b.w() && b.x() < a.x() + a.w() && a.y() < b.y() + b.h() && b.y() < a.y() + a.h()) report("solapado", a, b);
@@ -486,26 +492,51 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private int missionsTop() { return oy() + PANEL_Y + PAD + 2; }
 
-  /** Where the rows of the missions tab sit: the daily block, then (when there are any) the weekly block, all with one row step. */
-  private record Geo(int dailyY, int weeklyHeadY, int weeklyY, int step) {}
+  /**
+   * Where the rows of the missions tab sit: a daily block, then (when there are any) the weekly block. Every row is ROW_H tall (a standard 18 px
+   * button plus 2 px each side), never squeezed; when the blocks do not fit the panel they scroll with the mouse wheel.
+   */
+  private record Geo(int dailyY, int weeklyHeadY, int weeklyY, int viewTop, int viewBottom, int maxScroll) {}
+
+  private int scroll;
 
   private Geo geo() {
-    int dailyY = missionsTop() + 28, nd = Math.max(1, state.missions().size()), nw = state.weekly().size();
-    int weeklyHead = nw == 0 ? 0 : 28 + 6;
-    int step = Math.min(28, Math.max(14, (panelBottom() - PAD - 2 - dailyY - weeklyHead) / Math.max(1, nd + nw)));
-    int headY = dailyY + nd * step + 6;
-    return new Geo(dailyY, headY, headY + 28, step);
+    int nd = Math.max(1, state.missions().size()), nw = state.weekly().size();
+    int viewTop = missionsTop(), viewBottom = panelBottom() - PAD;
+    int content = SECTION_HEAD + nd * ROW_STEP + (nw == 0 ? 0 : SECTION_GAP + SECTION_HEAD + nw * ROW_STEP);
+    int max = Math.max(0, content - (viewBottom - viewTop));
+    scroll = Math.max(0, Math.min(scroll, max));
+    int dailyY = viewTop + SECTION_HEAD - scroll, headY = dailyY + nd * ROW_STEP + SECTION_GAP;
+    return new Geo(dailyY, headY, headY + SECTION_HEAD, viewTop, viewBottom, max);
   }
 
-  private void deliverButtons(List<PaseNetwork.Mission> list, int top, int step) {
+  @Override
+  protected boolean canvasMouseScrolled(double x, double y, double dx, double dy) {
+    if (roulette == null && tab == 1 && geo().maxScroll() > 0) {
+      scroll = Math.max(0, Math.min(geo().maxScroll(), scroll - (int) Math.signum(dy) * ROW_STEP));
+      rebuildWidgets();
+      return true;
+    }
+    return super.canvasMouseScrolled(x, y, dx, dy);
+  }
+
+  private void deliverButtons(List<PaseNetwork.Mission> list, int top, Geo geo) {
     int y = top;
     for (PaseNetwork.Mission m : list) {
       if (m.type() == MissionType.DELIVER_ITEMS && !m.done()) {
-        int h = step - 4, bx = missionBarX() - GAP - DELIVER_W;
-        addRenderableWidget(new Btn(bx, y + 3, DELIVER_W, h - 6, Tr.s("zianutilities.pase.ui.deliver", "Entregar"), true, true, () -> PaseNetwork.send(state, PaseNetwork.KIND_DELIVER, state.season(), state.page().index(), m.id())));
+        int[] b = deliverBox(y, ROW_H);
+        if (b[1] >= geo.viewTop() && b[1] + b[3] <= geo.viewBottom()) addRenderableWidget(new Btn(b[0], b[1], b[2], b[3], deliverLabel(), true, true, () -> PaseNetwork.send(state, PaseNetwork.KIND_DELIVER, state.season(), state.page().index(), m.id())));
       }
-      y += step;
+      y += ROW_STEP;
     }
+  }
+
+  private String deliverLabel() { return Tr.s("zianutilities.pase.ui.deliver", "Entregar"); }
+
+  /** {x, y, w, h} of the Deliver button of a row of height {@code h}: the text plus 6 px a side (at least DELIVER_W), centered in the row, 6 px from the bar. */
+  private int[] deliverBox(int rowY, int h) {
+    int w = Math.max(DELIVER_W, font.width(deliverLabel()) + 12), bh = Math.min(FOOT_H, h - 4);
+    return new int[] {missionBarX() - 6 - w, rowY + (h - bh) / 2, w, bh};
   }
 
   /** Left edge of the progress bar; the Deliver button sits to its left. */
@@ -523,39 +554,58 @@ public final class PaseScreen extends ResponsiveScreen {
   private void drawMissions(GuiGraphics g, int x, int w) {
     long since = (System.nanoTime() - received) / 1_000_000_000L;
     Geo geo = geo();
-    int y = missionsTop();
-    cstr(g, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), width / 2, y, ZianTheme.GOLD);
-    cstr(g, Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", clock(Math.max(0, state.resetSeconds() - since))), width / 2, y + 11, ZianTheme.TEXT_MUTED);
-    if (state.missions().isEmpty()) cstr(g, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, geo.dailyY() + 6, ZianTheme.TEXT_MUTED);
-    missionRows(g, x, w, geo.dailyY(), geo.step(), state.missions());
-    if (state.weekly().isEmpty()) return;
-    cstr(g, Tr.s("zianutilities.pase.ui.weekly_title", "Retos de la semana"), width / 2, geo.weeklyHeadY(), ZianTheme.GOLD);
-    String reset = Tr.s("zianutilities.pase.ui.weekly_reset", "Se reinicia en %s", clock(Math.max(0, state.weekResetSeconds() - since)));
-    String earned = Tr.s("zianutilities.pase.ui.weekly_xp", "XP de la semana: %s / %s", num(state.weeklyXp()), num(state.weeklyCap()));
-    cstr(g, reset + " · " + earned, width / 2, geo.weeklyHeadY() + 11, ZianTheme.TEXT_MUTED);
-    missionRows(g, x, w, geo.weeklyY(), geo.step(), state.weekly());
+    int cx = width / 2, top = geo.dailyY() - SECTION_HEAD;
+    canvasScissor(g, x - 1, geo.viewTop() - 2, x + w + 1, geo.viewBottom() + 2);
+    sectionHead(g, geo, top, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", clock(Math.max(0, state.resetSeconds() - since))));
+    if (state.missions().isEmpty()) cstr(g, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), cx, geo.dailyY() + 6, ZianTheme.TEXT_MUTED);
+    missionRows(g, x, w, geo.dailyY(), state.missions(), geo);
+    if (!state.weekly().isEmpty()) {
+      String reset = Tr.s("zianutilities.pase.ui.weekly_reset", "Se reinicia en %s", clock(Math.max(0, state.weekResetSeconds() - since)));
+      String earned = Tr.s("zianutilities.pase.ui.weekly_xp", "XP de la semana: %s / %s", num(state.weeklyXp()), num(state.weeklyCap()));
+      sectionHead(g, geo, geo.weeklyHeadY(), Tr.s("zianutilities.pase.ui.weekly_title", "Retos de la semana"), reset + " · " + earned);
+      missionRows(g, x, w, geo.weeklyY(), state.weekly(), geo);
+    }
+    g.disableScissor();
+    if (geo.maxScroll() > 0) {
+      int trackH = geo.viewBottom() - geo.viewTop(), thumb = Math.max(12, trackH * trackH / (trackH + geo.maxScroll()));
+      int ty = geo.viewTop() + (trackH - thumb) * scroll / geo.maxScroll();
+      g.fill(x + w - 3, ty, x + w - 1, ty + thumb, ZianTheme.GOLD_DARK);
+    }
   }
 
-  private void missionRows(GuiGraphics g, int x, int w, int top, int step, List<PaseNetwork.Mission> list) {
+  private void sectionHead(GuiGraphics g, Geo geo, int y, String title, String sub) {
+    trackOn = y >= geo.viewTop() - 2 && y + 20 <= geo.viewBottom();
+    cstr(g, title, width / 2, y, ZianTheme.GOLD);
+    cstr(g, sub, width / 2, y + 11, ZianTheme.TEXT_MUTED);
+    trackOn = true;
+  }
+
+  private void missionRows(GuiGraphics g, int x, int w, int top, List<PaseNetwork.Mission> list, Geo geo) {
     int y = top;
     for (PaseNetwork.Mission m : list) {
-      int h = step - 4;
+      int h = ROW_H;
+      /* Texts of a row that the scroll cuts are not checked (the scissor clips them on purpose). */
+      trackOn = y >= geo.viewTop() && y + h <= geo.viewBottom();
+      int[] row = {x, y, x + w, y + h};
       g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
       g.renderOutline(x, y, w, h, m.done() ? ZianTheme.GOLD : ZianTheme.BUTTON_DISABLED);
       int ty = y + (h - 8) / 2;
       String xp = Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(m.xp()));
       int xpW = font.width(xp), barW = Math.max(40, w / 3), barX = missionBarX();
-      int nameRoom = barX - (m.type() == MissionType.DELIVER_ITEMS && !m.done() ? GAP + DELIVER_W : 0) - GAP - (x + 6);
-      String name = m.name().getString();
-      if (font.width(name) > nameRoom) name = font.plainSubstrByWidth(name, Math.max(1, nameRoom - font.width("…"))) + "…";
-      str(g, name, x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
-      g.fill(barX, y + h / 2 - 4, barX + barW, y + h / 2 + 4, ZianTheme.PANEL);
-      g.fill(barX, y + h / 2 - 4, barX + barW * Math.min(m.progress(), m.target()) / Math.max(1, m.target()), y + h / 2 + 4, ZianTheme.GOLD_DARK);
+      boolean deliver = m.type() == MissionType.DELIVER_ITEMS && !m.done();
+      int[] db = deliver ? deliverBox(y, h) : null;
+      if (deliver) track("[" + deliverLabel() + "]", db[0], db[1], db[2], db[3], null);
+      int nameRoom = (deliver ? db[0] : barX) - 6 - (x + 6);
+      String name = ellipsize(m.name().getString(), nameRoom);
+      str(g, name, x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT, row);
+      g.fill(barX, y + h / 2 - 5, barX + barW, y + h / 2 + 5, ZianTheme.PANEL);
+      g.fill(barX, y + h / 2 - 5, barX + barW * Math.min(m.progress(), m.target()) / Math.max(1, m.target()), y + h / 2 + 5, ZianTheme.GOLD_DARK);
       String prog = m.done() ? "✔" : num(m.progress()) + "/" + num(m.target());
-      cstr(g, prog, barX + barW / 2, y + h / 2 - 4, ZianTheme.TEXT);
-      str(g, xp, x + w - 6 - xpW, ty, ZianTheme.GOLD);
-      y += step;
+      cstr(g, prog, barX + barW / 2, ty, ZianTheme.TEXT, row);
+      str(g, xp, x + w - 6 - xpW, ty, ZianTheme.GOLD, row);
+      y += ROW_STEP;
     }
+    trackOn = true;
   }
 
   private static String num(long n) {
