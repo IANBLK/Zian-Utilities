@@ -17,9 +17,9 @@ class ResponsiveLayoutTest {
             }
         }
     }
-    @Test fun `pase screen 520x320 fits at GUI scales 2 3 and 4 of common windows`() {
+    @Test fun `pase screen 520x330 fits at GUI scales 2 3 and 4 of common windows`() {
         for ((w,h) in listOf(960 to 540,640 to 360,480 to 270,427 to 240,320 to 180,1280 to 720,1920 to 1080)) {
-            val layout=ResponsiveLayout.fit(w,h,520,320)
+            val layout=ResponsiveLayout.fit(w,h,520,330)
             assertTrue(layout.scale()>0 && layout.scale()<=1)
             assertTrue(layout.width()>=520 || layout.width()*layout.scale()<=w+1e-8)
             assertTrue(layout.x()+layout.width()*layout.scale()<=w+1e-8)

@@ -27,8 +27,8 @@ import net.minecraft.world.item.ItemStack;
  * draws what the server sent and asks for pages or a claim; every rule lives in PaseScreenModel and the server.
  */
 public final class PaseScreen extends ResponsiveScreen {
-  static final int VIEW_W = 520, VIEW_H = 320, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
-  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 20, CARD_H = 88;
+  static final int VIEW_W = 520, VIEW_H = 330, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
+  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 29, CARD_H = 88;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
 
@@ -118,17 +118,23 @@ public final class PaseScreen extends ResponsiveScreen {
     g.renderOutline(x, y, w, h, ZianTheme.BUTTON_DISABLED);
   }
 
-  /** Text wrapped to {@code w} and centered on {@code cx}, at most {@code lines} lines. */
+  /** Text wrapped to {@code w} and centered on {@code cx}, at most {@code lines} lines; a longer text ends in an ellipsis. */
   private void wrapped(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
-    var parts = font.split(Component.literal(text), w);
-    for (int i = 0; i < Math.min(lines, parts.size()); i++) g.drawCenteredString(font, parts.get(i), cx, y + i * 9, color);
+    var parts = font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY);
+    for (int i = 0; i < Math.min(lines, parts.size()); i++) {
+      String line = parts.get(i).getString();
+      if (i == lines - 1 && parts.size() > lines) line = font.plainSubstrByWidth(line, w - font.width("…")) + "…";
+      g.drawCenteredString(font, line, cx, y + i * 9, color);
+    }
   }
 
   @Override
   protected void renderCanvas(GuiGraphics g, int mx, int my, float partial) {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), top = oy();
-    g.drawString(font, Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
+    // The title never runs under the header buttons (a season id can be long).
+    int room = w - 64 - (state.previousId().isEmpty() ? 1 : 2) * (GAP + 78) - GAP;
+    g.drawString(font, font.plainSubstrByWidth(Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), room), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
     drawProgress(g, x, top + PROG_Y, w);
     int py = top + PANEL_Y, pb = panelBottom();
     box(g, x, py, w, pb - py);
@@ -185,9 +191,11 @@ public final class PaseScreen extends ResponsiveScreen {
       int cx = x0 + i * (cw + GAP) + cw / 2;
       boolean hito = !extra && row.level() % 10 == 0, you = row.level() == curLevel && curLevel > 0;
       String h = extra ? Tr.s("zianutilities.pase.ui.hdr_extra", "Extra %s", row.level()) : Tr.s("zianutilities.pase.ui.hdr_level", "Nivel %s", row.level());
-      if (you) h += " " + Tr.s("zianutilities.pase.ui.hdr_you", "(tú)");
-      if (hito) h += " " + Tr.s("zianutilities.pase.ui.hdr_milestone", "· hito");
-      wrapped(g, h, cx, hy + 1, cw, you || hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, 2);
+      int color = you || hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, ly = hy + 1;
+      // The level, then (you) and milestone each on their own line so no word is split.
+      wrapped(g, h, cx, ly, cw, color, 1);
+      if (you) wrapped(g, Tr.s("zianutilities.pase.ui.hdr_you", "(tú)"), cx, ly += 9, cw, color, 1);
+      if (hito) wrapped(g, Tr.s("zianutilities.pase.ui.hdr_milestone", "hito"), cx, ly + 9, cw, color, 1);
     }
     int lx = left() + PAD + LABEL_W / 2, paidY = extra ? fy : sy;
     if (!extra) g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.row_free", "GRATIS"), lx, fy + CARD_H / 2 - 4, ZianTheme.GOLD);
