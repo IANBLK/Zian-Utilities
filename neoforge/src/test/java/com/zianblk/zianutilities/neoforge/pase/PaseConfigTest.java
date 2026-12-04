@@ -66,7 +66,7 @@ class PaseConfigTest {
     @Test void unknownKeysBadTypesAndNewerVersionsFailClosed() {
         rejects(o -> o.addProperty("surprise", 1), "Clave desconocida");
         rejects(o -> o.getAsJsonObject("xp").addProperty("dailyCapp", 5), "Clave desconocida");
-        rejects(o -> o.addProperty("formatVersion", 3), "formatVersion");
+        rejects(o -> o.addProperty("formatVersion", 4), "formatVersion");
         rejects(o -> o.remove("formatVersion"), "formatVersion");
         rejects(o -> o.addProperty("enabled", "yes"), "true o false");
         rejects(o -> o.getAsJsonObject("xp").addProperty("xpPerLevel", "lots"), "entero");
@@ -152,7 +152,7 @@ class PaseConfigTest {
         assertEquals(1000, c.rules().sourceCap("mission"));
         assertEquals("old backup", Files.readString(dir.resolve("zianutilities-pase.json.bak")));
         assertEquals(V1, Files.readString(dir.resolve("zianutilities-pase.json.bak2")));
-        assertEquals(2, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("formatVersion").getAsInt());
+        assertEquals(3, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("formatVersion").getAsInt());
         assertEquals(c.rules(), PaseConfig.load(file).rules());
     }
 
@@ -167,7 +167,7 @@ class PaseConfigTest {
 
     @Test void aFutureVersionIsRefusedAndNeverRewritten(@TempDir Path dir) throws Exception {
         Path file = dir.resolve("zianutilities-pase.json");
-        String future = PaseConfig.defaultJson().replace("\"formatVersion\": 2", "\"formatVersion\": 3");
+        String future = PaseConfig.defaultJson().replace("\"formatVersion\": 3", "\"formatVersion\": 4");
         Files.writeString(file, future);
         assertThrows(IllegalArgumentException.class, () -> PaseConfig.load(file));
         assertEquals(future, Files.readString(file));

@@ -16,8 +16,11 @@ public final class PaseScreenModel {
   /** Longest text of a reward (an item id, a species, a currency). */
   public static final int MAX_TEXT = 64;
 
-  /** NONE: no reward here. FUTURE: not reached. LOCKED: paid track the player does not own. AVAILABLE: claimable. CLAIMED. REVIEW: an admin must look. */
-  public enum CellState { NONE, FUTURE, LOCKED, AVAILABLE, CLAIMED, REVIEW }
+  /**
+   * NONE: no reward here. FUTURE: not reached. LOCKED: paid track the player does not own. AVAILABLE: claimable. CLAIMED. REVIEW: an admin must look.
+   * RETRY: a delivery was tried and could not be done (a full inventory, say): the player claims again. Only add at the end.
+   */
+  public enum CellState { NONE, FUTURE, LOCKED, AVAILABLE, CLAIMED, REVIEW, RETRY }
 
   /** ITEM (text = id, amount = count), COINS (currency, amount), POKEMON (species or empty for a random one, level), HIDDEN (a command or a loot roll: nothing is revealed). */
   public enum Kind { ITEM, COINS, POKEMON, HIDDEN }
@@ -33,6 +36,18 @@ public final class PaseScreenModel {
   /** {@code available} is false when the season has no valid rewards file: the cells are then empty and the screen says so. */
   public record Page(int index, int pages, boolean extra, boolean available, List<Row> rows) {}
 
+  /** Filler entries a roulette carries for the animation at most. */
+  public static final int MAX_FILLERS = 24;
+
+  /**
+   * What the roulette of an extra-level prize shows. The server already decided the prize (the planner drew it and the journal holds it) and
+   * delivered it before this exists: it is only a picture. {@code fillers} are other entries of the loot table for the spinning strip, empty
+   * when there is nothing to animate (the option is off, or a retry).
+   */
+  public record Roulette(int level, boolean delivered, Reward result, List<Reward> fillers) {
+    public Roulette { fillers = List.copyOf(fillers); }
+  }
+
   private PaseScreenModel() {}
 
   public static int normalPages(PaseRules rules) { return Math.ceilDiv(rules.levels(), PAGE_SIZE); }
@@ -45,6 +60,68 @@ public final class PaseScreenModel {
   /** The page that holds the level the player is working on. */
   public static int pageOfLevel(PaseRules rules, int level) {
     return Math.max(0, Math.min(normalPages(rules) - 1, (Math.max(1, level) - 1) / PAGE_SIZE));
+  }
+
+  /**
+   * The page of the level the player is on: the page that holds it, or, once every normal level is done, the extra page of the extra level in
+   * progress (the current season only).
+   */
+  public static int myPage(PaseRules rules, int level, int extraLevels, boolean current) {
+    if (!current || level < rules.levels() || rules.maxExtraLevels() == 0) return pageOfLevel(rules, level);
+    int extra = Math.max(1, Math.min(rules.maxExtraLevels(), extraLevels));
+    return normalPages(rules) + (extra - 1) / PAGE_SIZE;
+  }
+
+  /** The first page, in page order, with a prize waiting for this player in that season; -1 when there is none. */
+  public static int firstClaimablePage(PlayerPase p, PaseRules rules, String seasonId, boolean current) {
+    int best = -1, pages = pages(rules, current);
+    for (Prize z : p.prizes.values()) {
+      if (!z.seasonId.equals(seasonId) || z.state != Prize.State.PENDING) continue;
+      int page = (z.track == Prize.Track.EXTRA ? normalPages(rules) : 0) + (Math.max(1, z.level) - 1) / PAGE_SIZE;
+      if (page < pages && (best < 0 || page < best)) best = page;
+    }
+    return best;
+  }
+
+  /**
+   * XP still missing to reach {@code row} (a normal level, or an extra level when {@code extra}), counted from where the player is: the whole
+   * rest of the normal levels comes first for an extra one. Never negative.
+   */
+  public static long xpMissing(int levels, int xpPerLevel, int extraLevelXp, boolean extra, int row, int level, long xpInto, int extraLevels, long extraInto) {
+    long normal = Math.max(0, (long) (extra ? levels : row) * xpPerLevel - ((long) level * xpPerLevel + xpInto));
+    if (!extra) return normal;
+    return normal + Math.max(0, (long) row * extraLevelXp - ((long) extraLevels * extraLevelXp + extraInto));
+  }
+
+  /** Prizes this player has tried to deliver and could not (they wait for another claim). */
+  public static long blocked(PlayerPase p) {
+    return p.prizes.values().stream().filter(PaseScreenModel::isBlocked).count();
+  }
+
+  /** Pending after a delivery that was tried and refused (not a restart resume or an admin reopening). */
+  static boolean isBlocked(Prize z) {
+    return z.refused();
+  }
+
+  /**
+   * The roulette of a claim, or null. The first extra-level prize this claim delivered; if there is none, the first extra prize that stayed
+   * pending (so the player sees it waits). {@code spin} false (option off) sends no fillers: the screen shows the prize at once.
+   */
+  public static Roulette roulette(PrizeClaimer.Report report, SeasonRewards rewards, boolean spin) {
+    Prize pick = null;
+    boolean delivered = true;
+    for (Prize z : report.delivered()) if (z.track == Prize.Track.EXTRA) { pick = z; break; }
+    if (pick == null) {
+      delivered = false;
+      for (Prize z : report.blocked()) if (z.track == Prize.Track.EXTRA && z.state == Prize.State.PENDING) { pick = z; break; }
+    }
+    if (pick == null) return null;
+    List<Reward> fillers = new ArrayList<>();
+    if (spin && delivered && rewards != null && !rewards.loot().isEmpty()) {
+      var random = new java.util.SplittableRandom(pick.id.hashCode() * 31L + 7);
+      for (int i = 0; i < MAX_FILLERS; i++) fillers.add(reward(rewards.loot().get(random.nextInt(rewards.loot().size())).reward()));
+    }
+    return new Roulette(pick.level, delivered, reward(pick.reward), fillers);
   }
 
   /** A page asked by the client: anything outside the range is refused, never clamped silently. */
@@ -95,21 +172,27 @@ public final class PaseScreenModel {
       review |= z.state == Prize.State.UNCERTAIN || z.state == Prize.State.DELIVERING;
       delivered &= z.state == Prize.State.DELIVERED;
     }
-    return new Cell(pending ? CellState.AVAILABLE : review ? CellState.REVIEW : delivered ? CellState.CLAIMED : CellState.AVAILABLE, rewards);
+    boolean retry = prizes.stream().anyMatch(PaseScreenModel::isBlocked);
+    return new Cell(pending ? (retry ? CellState.RETRY : CellState.AVAILABLE) : review ? CellState.REVIEW : delivered ? CellState.CLAIMED : CellState.AVAILABLE, rewards);
   }
 
   private static List<Reward> compact(List<PaseReward> list) {
     List<Reward> out = new ArrayList<>();
     for (PaseReward r : list) {
       if (out.size() >= MAX_REWARDS) break;
-      out.add(switch (r.kind()) {
-        case ITEM -> new Reward(Kind.ITEM, cut(r.item()), r.count());
-        case COINS -> new Reward(Kind.COINS, cut(r.currency()), r.amount());
-        case POKEMON -> new Reward(Kind.POKEMON, r.pokemon().species() == null ? "" : cut(r.pokemon().species()), r.pokemon().level());
-        case COMMAND -> new Reward(Kind.HIDDEN, "", 0);
-      });
+      out.add(reward(r));
     }
     return out;
+  }
+
+  /** One reward as the screen gets it: a command is never revealed. */
+  public static Reward reward(PaseReward r) {
+    return switch (r.kind()) {
+      case ITEM -> new Reward(Kind.ITEM, cut(r.item()), r.count());
+      case COINS -> new Reward(Kind.COINS, cut(r.currency()), r.amount());
+      case POKEMON -> new Reward(Kind.POKEMON, r.pokemon().species() == null ? "" : cut(r.pokemon().species()), r.pokemon().level());
+      case COMMAND -> new Reward(Kind.HIDDEN, "", 0);
+    };
   }
 
   private static String cut(String s) { return s.length() > MAX_TEXT ? s.substring(0, MAX_TEXT) : s; }
@@ -119,6 +202,14 @@ public final class PaseScreenModel {
     var zoned = now.atZone(rules.zone());
     var next = zoned.toLocalDate().atTime(rules.resetTime()).atZone(rules.zone());
     if (!next.toInstant().isAfter(now)) next = zoned.toLocalDate().plusDays(1).atTime(rules.resetTime()).atZone(rules.zone());
+    return Math.max(0, next.toInstant().getEpochSecond() - now.getEpochSecond());
+  }
+
+  /** Seconds until the next weekly reset: the next time the reset day comes at the reset hour in the pass zone. */
+  public static long secondsToWeeklyReset(PaseRules rules, Instant now) {
+    var zoned = now.atZone(rules.zone());
+    var next = zoned.toLocalDate().atTime(rules.resetTime()).atZone(rules.zone()).with(java.time.temporal.TemporalAdjusters.nextOrSame(rules.weekly().resetDay()));
+    if (!next.toInstant().isAfter(now)) next = next.plusWeeks(1);
     return Math.max(0, next.toInstant().getEpochSecond() - now.getEpochSecond());
   }
 

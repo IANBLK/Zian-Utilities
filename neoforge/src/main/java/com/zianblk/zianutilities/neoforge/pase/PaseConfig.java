@@ -25,24 +25,27 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * config/zianutilities-pase.json. formatVersion 2 (a version 1 file is migrated on load, keeping a .bak), disabled by default. Any problem (unknown key, bad value, newer
+ * config/zianutilities-pase.json. formatVersion 3 (a version 1 or 2 file is migrated on load, keeping a .bak), disabled by default. Any problem (unknown key, bad value, newer
  * formatVersion, broken JSON) throws and the module stays off: it never runs on a half-understood file. The XP values
  * are a starting point to calibrate on the server (see the PaseSim simulator).
  */
-public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, int afkSeconds, Map<String, Source> sources) {
-  public static final int FORMAT_VERSION = 2;
+public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, int afkSeconds, Map<String, Source> sources, boolean rouletteEnabled) {
+  public static final int FORMAT_VERSION = 3;
 
   /** XP and daily cap (base XP) of a non-mission source. */
   public record Source(boolean enabled, int xp, int dailyCap) {}
 
   static final String BOSS = "boss", RAID = "raid", WEEKLY_RAID = "weeklyRaid";
-  private static final Set<String> TOP = Set.of("formatVersion", "enabled", "xp", "season", "daily", "streak", "afk", "missions", BOSS, RAID, WEEKLY_RAID);
+  private static final Set<String> TOP = Set.of("formatVersion", "enabled", "xp", "season", "daily", "streak", "afk", "missions", "weekly", "ui", BOSS, RAID, WEEKLY_RAID);
+  private static final Set<String> TOP_V2 = Set.of("formatVersion", "enabled", "xp", "season", "daily", "streak", "afk", "missions", BOSS, RAID, WEEKLY_RAID);
   private static final Set<String> XP = Set.of("levels", "xpPerLevel", "dailyCap", "boostCap", "boostFactor", "boostDays", "extraLevelXp", "maxExtraLevels");
   private static final Set<String> SEASON = Set.of("months", "firstStart");
   private static final Set<String> DAILY = Set.of("resetTime", "zone");
   private static final Set<String> STREAK = Set.of("enabled");
   private static final Set<String> AFK = Set.of("seconds");
   private static final Set<String> MISSIONS = Set.of("dailyCap", "perDay", "unlockedDimensions", "pool");
+  private static final Set<String> WEEKLY = Set.of("perWeek", "weeklyCap", "resetDay", "pool");
+  private static final Set<String> UI = Set.of("rouletteEnabled");
   private static final Set<String> MISSION_V1 = Set.of("enabled", "target", "xp");
   private static final Set<String> MISSIONS_V1 = Set.of("dailyCap", "perDay", "types");
   private static final Set<String> POOL = Set.of("id", "type", "filter", "target", "xp", "weight", "enabled", "requiresDimension", "name");
@@ -90,8 +93,9 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
       throw new IllegalArgumentException("JSON inválido: " + broken.getMessage(), broken);
     }
     if (!root.has("formatVersion") || !root.get("formatVersion").isJsonPrimitive() || root.get("formatVersion").getAsInt() < 1 || root.get("formatVersion").getAsInt() > FORMAT_VERSION)
-      throw new IllegalArgumentException("formatVersion no soportado (se esperaba 1 o " + FORMAT_VERSION + ")");
+      throw new IllegalArgumentException("formatVersion no soportado (se esperaba 1, 2 o " + FORMAT_VERSION + ")");
     if (root.get("formatVersion").getAsInt() == 1) root = migrateV1(root);
+    if (root.get("formatVersion").getAsInt() == 2) root = migrateV2(root);
     unknown(root, TOP, "raíz");
     PaseRules d = PaseRules.defaults();
     boolean enabled = bool(root, "enabled", false);
@@ -132,21 +136,22 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     } else unlocked.add(MissionDef.OVERWORLD);
     List<MissionDef> pool = new ArrayList<>();
     if (!missions.has("pool")) pool.addAll(d.missions());
-    else {
-      if (!missions.get("pool").isJsonArray()) throw new IllegalArgumentException("missions.pool debe ser una lista");
-      Set<String> ids = new java.util.HashSet<>();
-      for (JsonElement e : missions.getAsJsonArray("pool")) {
-        if (!e.isJsonObject()) throw new IllegalArgumentException("cada misión de missions.pool debe ser un objeto");
-        JsonObject o = e.getAsJsonObject();
-        unknown(o, POOL, "missions.pool");
-        String id = text(o, "id", null);
-        if (!ids.add(id)) throw new IllegalArgumentException("id de misión repetido: " + id);
-        MissionDef def = new MissionDef(id, typeOf(text(o, "type", null)), strings(o, "filter"), integer(o, "target", 1, 1, 1_000_000), integer(o, "xp", 0, 0, dailyCap),
-            integer(o, "weight", 10, 0, MissionDef.MAX_WEIGHT), MissionDef.dimensionId(text(o, "requiresDimension", "")), text(o, "name", ""));
-        if (!o.has("target")) throw new IllegalArgumentException("a la misión " + id + " le falta target");
-        if (bool(o, "enabled", true)) pool.add(def);
+    else pool.addAll(pool(missions.get("pool"), "missions.pool", dailyCap));
+
+    JsonObject weeklyJson = section(root, "weekly", WEEKLY);
+    PaseRules.Weekly dw = d.weekly();
+    int weeklyCap = integer(weeklyJson, "weeklyCap", dw.weeklyCap(), 0, 10_000_000);
+    java.time.DayOfWeek resetDay = dw.resetDay();
+    if (weeklyJson.has("resetDay")) {
+      try {
+        resetDay = java.time.DayOfWeek.valueOf(text(weeklyJson, "resetDay", null).trim().toUpperCase(java.util.Locale.ROOT));
+      } catch (IllegalArgumentException bad) {
+        throw new IllegalArgumentException("weekly.resetDay debe ser un día de la semana en inglés (MONDAY...SUNDAY)");
       }
     }
+    PaseRules.Weekly weekly = new PaseRules.Weekly(integer(weeklyJson, "perWeek", dw.perWeek(), 0, PaseRules.MAX_PER_DAY), weeklyCap, resetDay,
+        weeklyJson.has("pool") ? pool(weeklyJson.get("pool"), "weekly.pool", weeklyCap) : dw.pool());
+    boolean roulette = bool(section(root, "ui", UI), "rouletteEnabled", true);
 
     Map<String, Source> sources = new LinkedHashMap<>();
     sources.put(BOSS, source(root, BOSS, 400, 1600, dailyCap));
@@ -158,8 +163,27 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     PaseRules rules = new PaseRules(
         integer(xp, "levels", d.levels(), 1, 10_000), integer(xp, "xpPerLevel", d.xpPerLevel(), 1, 10_000_000), dailyCap, boostCap, boostFactor,
         integer(xp, "boostDays", d.boostDays(), 0, 365), integer(xp, "extraLevelXp", d.extraLevelXp(), 1, 10_000_000),
-        integer(xp, "maxExtraLevels", d.maxExtraLevels(), 0, 100_000), reset, zone, integer(season, "months", d.seasonMonths(), 1, 24), streak, caps, perDay, pool, unlocked);
-    return new PaseConfig(enabled, rules, first, afk, Map.copyOf(sources));
+        integer(xp, "maxExtraLevels", d.maxExtraLevels(), 0, 100_000), reset, zone, integer(season, "months", d.seasonMonths(), 1, 24), streak, caps, perDay, pool, unlocked, weekly);
+    return new PaseConfig(enabled, rules, first, afk, Map.copyOf(sources), roulette);
+  }
+
+  /** A pool of missions (daily or weekly): the same entries, the same checks. {@code maxXp} bounds the XP of one entry. */
+  private static List<MissionDef> pool(JsonElement element, String where, int maxXp) {
+    if (!element.isJsonArray()) throw new IllegalArgumentException(where + " debe ser una lista");
+    List<MissionDef> pool = new ArrayList<>();
+    Set<String> ids = new java.util.HashSet<>();
+    for (JsonElement e : element.getAsJsonArray()) {
+      if (!e.isJsonObject()) throw new IllegalArgumentException("cada misión de " + where + " debe ser un objeto");
+      JsonObject o = e.getAsJsonObject();
+      unknown(o, POOL, where);
+      String id = text(o, "id", null);
+      if (!ids.add(id)) throw new IllegalArgumentException("id de misión repetido: " + id);
+      MissionDef def = new MissionDef(id, typeOf(text(o, "type", null)), strings(o, "filter"), integer(o, "target", 1, 1, 1_000_000), integer(o, "xp", 0, 0, maxXp),
+          integer(o, "weight", 10, 0, MissionDef.MAX_WEIGHT), MissionDef.dimensionId(text(o, "requiresDimension", "")), text(o, "name", ""));
+      if (!o.has("target")) throw new IllegalArgumentException("a la misión " + id + " le falta target");
+      if (bool(o, "enabled", true)) pool.add(def);
+    }
+    return pool;
   }
 
   private static Source source(JsonObject root, String name, int xp, int cap, int dailyCap) {
@@ -246,8 +270,24 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     missions.put("dailyCap", d.sourceCaps().get(PaseRules.MISSION));
     missions.put("perDay", d.missionsPerDay());
     missions.put("unlockedDimensions", d.unlockedDimensions());
-    var pool = new java.util.ArrayList<Object>();
-    for (MissionDef m : d.missions()) {
+    missions.put("pool", poolJson(d.missions()));
+    root.put("missions", missions);
+    var weekly = new LinkedHashMap<String, Object>();
+    weekly.put("perWeek", d.weekly().perWeek());
+    weekly.put("weeklyCap", d.weekly().weeklyCap());
+    weekly.put("resetDay", d.weekly().resetDay().name());
+    weekly.put("pool", poolJson(d.weekly().pool()));
+    root.put("weekly", weekly);
+    root.put("ui", Map.of("rouletteEnabled", true));
+    root.put(BOSS, sourceJson(400, 1600));
+    root.put(RAID, sourceJson(500, 1500));
+    root.put(WEEKLY_RAID, sourceJson(1500, 1500));
+    return new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
+  }
+
+  private static List<Object> poolJson(List<MissionDef> defs) {
+    var pool = new ArrayList<Object>();
+    for (MissionDef m : defs) {
       var e = new LinkedHashMap<String, Object>();
       e.put("id", m.id());
       e.put("type", key(m.type()));
@@ -259,12 +299,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
       e.put("requiresDimension", m.dimension());
       pool.add(e);
     }
-    missions.put("pool", pool);
-    root.put("missions", missions);
-    root.put(BOSS, sourceJson(400, 1600));
-    root.put(RAID, sourceJson(500, 1500));
-    root.put(WEEKLY_RAID, sourceJson(1500, 1500));
-    return new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
+    return pool;
   }
 
   private static Map<String, Object> sourceJson(int xp, int cap) {
@@ -278,7 +313,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
   /** The version 1 per-kind missions are validated and then replaced by the default pool; perDay, dailyCap and the rest of the settings are kept. */
   private static JsonObject migrateV1(JsonObject v1) {
     JsonObject root = v1.deepCopy();
-    root.addProperty("formatVersion", FORMAT_VERSION);
+    root.addProperty("formatVersion", 2);
     if (!root.has("missions")) return root;
     if (!root.get("missions").isJsonObject()) throw new IllegalArgumentException("missions debe ser un objeto");
     JsonObject missions = root.getAsJsonObject("missions");
@@ -304,19 +339,34 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     return root;
   }
 
-  /** The text of a version 1 file as version 2. Throws if the old file is not valid or the result does not parse. */
-  static String migratedText(String v1) {
-    JsonObject root = migrateV1(JsonParser.parseString(v1).getAsJsonObject());
+  /** Version 2 to 3: adds the weekly challenges and the ui section with their defaults. A version 2 file never had them, so one that already does is not understood. */
+  private static JsonObject migrateV2(JsonObject v2) {
+    JsonObject root = v2.deepCopy();
+    unknown(root, TOP_V2, "raíz");
+    JsonObject defaults = JsonParser.parseString(defaultJson()).getAsJsonObject();
+    root.addProperty("formatVersion", FORMAT_VERSION);
+    root.add("weekly", defaults.get("weekly"));
+    root.add("ui", defaults.get("ui"));
+    PaseModule.LOG.info("Pase: la config v2 pasa a v3 con los retos semanales por defecto; el original queda en el .bak");
+    return root;
+  }
+
+  /** The text of a version 1 or 2 file as the current version. Throws if the old file is not valid or the result does not parse. */
+  static String migratedText(String old) {
+    JsonObject root = JsonParser.parseString(old).getAsJsonObject();
+    if (root.get("formatVersion").getAsInt() == 1) root = migrateV1(root);
+    root = migrateV2(root);
     String text = new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
     parse(text);
     return text;
   }
 
-  private static boolean isV1(String text) {
+  private static boolean isOld(String text) {
     try {
       JsonElement e = JsonParser.parseString(text);
-      return e.isJsonObject() && e.getAsJsonObject().has("formatVersion") && e.getAsJsonObject().get("formatVersion").isJsonPrimitive()
-          && e.getAsJsonObject().get("formatVersion").getAsString().equals("1");
+      if (!e.isJsonObject() || !e.getAsJsonObject().has("formatVersion") || !e.getAsJsonObject().get("formatVersion").isJsonPrimitive()) return false;
+      String v = e.getAsJsonObject().get("formatVersion").getAsString();
+      return v.equals("1") || v.equals("2");
     } catch (JsonParseException broken) {
       return false;
     }
@@ -333,13 +383,13 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     }
   }
 
-  /** Version 1 to 2 on disk: parse everything first, keep the original in the first free .bak, write the new file atomically and read it back. */
+  /** Version 1 or 2 to 3 on disk: parse everything first, keep the original in the first free .bak, write the new file atomically and read it back. */
   private static String migrateFile(Path path, String original) throws IOException {
-    String v2 = migratedText(original);
+    String migrated = migratedText(original);
     Path bak = path.resolveSibling(path.getFileName() + ".bak");
     for (int n = 2; StorageFiles.exists(bak); n++) bak = path.resolveSibling(path.getFileName() + ".bak" + n);
     writeAtomic(bak, original);
-    writeAtomic(path, v2);
+    writeAtomic(path, migrated);
     String back = StorageFiles.readString(path);
     parse(back);
     return back;
@@ -362,7 +412,9 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
   /** Risks the admin should know about that do not stop the config: a delivery that asks for ingots, blocks or nuggets (other mods may duplicate them). */
   public static List<String> warnings(PaseRules rules) {
     List<String> out = new ArrayList<>();
-    for (MissionDef m : rules.missions())
+    List<MissionDef> all = new ArrayList<>(rules.missions());
+    all.addAll(rules.weekly().pool());
+    for (MissionDef m : all)
       if (m.type() == MissionType.DELIVER_ITEMS)
         for (String f : m.filter())
           if (f.contains("ingot") || f.contains("block") || f.contains("nugget"))
@@ -374,7 +426,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
   public static PaseConfig load(Path path) throws IOException {
     if (!StorageFiles.exists(path)) writeAtomic(path, defaultJson());
     String text = StorageFiles.readString(path);
-    if (isV1(text)) text = migrateFile(path, text);
+    if (isOld(text)) text = migrateFile(path, text);
     return parse(text);
   }
 }

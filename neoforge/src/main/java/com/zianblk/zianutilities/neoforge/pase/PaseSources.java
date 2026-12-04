@@ -231,6 +231,8 @@ public final class PaseSources {
     MissionDef def = null;
     var view = PaseModule.engine.view(p.getUUID());
     if (view != null) for (var line : view.missions()) if (line.def().id().equals(missionId)) def = line.def();
+    var weekly = PaseModule.engine.weekly(p.getUUID());
+    if (def == null && weekly != null) for (var line : weekly.lines()) if (line.def().id().equals(missionId)) def = line.def();
     if (def == null || def.type() != MissionType.DELIVER_ITEMS) {
       p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));
       return;
@@ -254,6 +256,7 @@ public final class PaseSources {
       }
       case NOTHING -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNothing(PaseMessages.missionTitle(def))));
       case CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverCap()));
+      case WEEK_CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverWeekCap()));
       case SAVE_FAILED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverSaveFailed()));
       case LOCKED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverConfigLocked()));
       default -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));

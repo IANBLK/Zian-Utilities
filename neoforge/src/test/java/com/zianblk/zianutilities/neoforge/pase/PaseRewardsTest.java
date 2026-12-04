@@ -380,9 +380,9 @@ class PaseRewardsTest {
     assertTrue(p.prizes.isEmpty());
     assertEquals(rewardsUpTo(7, false), sync(p));
     String written = PaseStateJson.writePlayer(p);
-    assertTrue(written.contains("\"formatVersion\": 2"));
+    assertTrue(written.contains("\"formatVersion\": 3"));
     assertEquals(p.prizes.size(), PaseStateJson.readPlayer(written, id).prizes.size());
-    assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(written.replace("\"formatVersion\": 2", "\"formatVersion\": 3"), id));
+    assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(written.replace("\"formatVersion\": 3", "\"formatVersion\": 4"), id));
   }
 
   @Test void theJournalRoundTripsEveryStateAndRefusesACorruptOne() {

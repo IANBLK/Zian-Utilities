@@ -48,7 +48,8 @@ public final class PaseNetwork {
   /** {@code previousId} is empty when the previous season is not offered; {@code season} is 0 (current) or 1 (previous). */
   public record State(boolean open, String session, int season, String seasonId, String previousId, int level, long xpInto, int xpPerLevel, int maxLevel,
       int extra, int maxExtra, long extraInto, int extraXp, boolean premium, boolean boost, long today, long capTotal, long daysLeft, long resetSeconds,
-      long claimable, PaseScreenModel.Page page, List<Mission> missions) implements CustomPacketPayload {
+      long claimable, PaseScreenModel.Page page, List<Mission> missions, List<Mission> weekly, long weekResetSeconds, long weeklyXp, long weeklyCap, int myPage,
+      int firstClaimPage, long blocked, List<PaseScreenModel.Roulette> roulette) implements CustomPacketPayload {
     public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
@@ -93,6 +94,30 @@ public final class PaseNetwork {
         b.writeVarInt(m.xp);
         b.writeBoolean(m.done);
       }
+      b.writeVarInt(s.weekly.size());
+      for (Mission m : s.weekly) {
+        b.writeUtf(m.id, ID_MAX);
+        b.writeVarInt(m.type.ordinal());
+        ComponentSerialization.STREAM_CODEC.encode(b, m.name);
+        b.writeVarInt(m.progress);
+        b.writeVarInt(m.target);
+        b.writeVarInt(m.xp);
+        b.writeBoolean(m.done);
+      }
+      b.writeVarLong(s.weekResetSeconds);
+      b.writeVarLong(s.weeklyXp);
+      b.writeVarLong(s.weeklyCap);
+      b.writeVarInt(s.myPage);
+      b.writeVarInt(s.firstClaimPage + 1);
+      b.writeVarLong(s.blocked);
+      b.writeVarInt(s.roulette.size());
+      for (PaseScreenModel.Roulette r : s.roulette) {
+        b.writeVarInt(r.level());
+        b.writeBoolean(r.delivered());
+        writeReward(b, r.result());
+        b.writeVarInt(r.fillers().size());
+        for (Reward f : r.fillers()) writeReward(b, f);
+      }
     }
 
     private static State read(RegistryFriendlyByteBuf b) {
@@ -116,26 +141,54 @@ public final class PaseNetwork {
       int m = bounded(b.readVarInt(), MAX_MISSIONS);
       MissionType[] types = MissionType.values();
       List<Mission> missions = new ArrayList<>();
-      for (int i = 0; i < m; i++) missions.add(new Mission(b.readUtf(ID_MAX), types[bounded(b.readVarInt(), types.length - 1)], ComponentSerialization.STREAM_CODEC.decode(b), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean()));
+      for (int i = 0; i < m; i++) missions.add(readMission(b, types));
+      int w = bounded(b.readVarInt(), MAX_MISSIONS);
+      List<Mission> weekly = new ArrayList<>();
+      for (int i = 0; i < w; i++) weekly.add(readMission(b, types));
+      long weekReset = b.readVarLong(), weeklyXp = b.readVarLong(), weeklyCap = b.readVarLong();
+      int myPage = b.readVarInt(), firstClaim = b.readVarInt() - 1;
+      long blocked = b.readVarLong();
+      int rn = bounded(b.readVarInt(), 1);
+      List<PaseScreenModel.Roulette> roulette = new ArrayList<>();
+      for (int i = 0; i < rn; i++) {
+        int rl = b.readVarInt();
+        boolean rd = b.readBoolean();
+        Reward result = readReward(b);
+        int fn = bounded(b.readVarInt(), PaseScreenModel.MAX_FILLERS);
+        List<Reward> fillers = new ArrayList<>();
+        for (int k = 0; k < fn; k++) fillers.add(readReward(b));
+        roulette.add(new PaseScreenModel.Roulette(rl, rd, result, fillers));
+      }
       return new State(open, session, season, seasonId, previousId, level, xpInto, xpPerLevel, maxLevel, extra, maxExtra, extraInto, extraXp, premium, boost,
-          today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, available, List.copyOf(rows)), List.copyOf(missions));
+          today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, available, List.copyOf(rows)), List.copyOf(missions),
+          List.copyOf(weekly), weekReset, weeklyXp, weeklyCap, myPage, firstClaim, blocked, List.copyOf(roulette));
+    }
+
+    private static Mission readMission(RegistryFriendlyByteBuf b, MissionType[] types) {
+      return new Mission(b.readUtf(ID_MAX), types[bounded(b.readVarInt(), types.length - 1)], ComponentSerialization.STREAM_CODEC.decode(b), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean());
+    }
+
+    private static void writeReward(RegistryFriendlyByteBuf b, Reward r) {
+      b.writeVarInt(r.kind().ordinal());
+      b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
+      b.writeVarLong(r.amount());
+    }
+
+    private static Reward readReward(RegistryFriendlyByteBuf b) {
+      return new Reward(Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)], b.readUtf(PaseScreenModel.MAX_TEXT), b.readVarLong());
     }
 
     private static void writeCell(RegistryFriendlyByteBuf b, Cell c) {
       b.writeVarInt(c.state().ordinal());
       b.writeVarInt(c.rewards().size());
-      for (Reward r : c.rewards()) {
-        b.writeVarInt(r.kind().ordinal());
-        b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
-        b.writeVarLong(r.amount());
-      }
+      for (Reward r : c.rewards()) writeReward(b, r);
     }
 
     private static Cell readCell(RegistryFriendlyByteBuf b) {
       CellState state = CellState.values()[bounded(b.readVarInt(), CellState.values().length - 1)];
       int n = bounded(b.readVarInt(), PaseScreenModel.MAX_REWARDS);
       List<Reward> rewards = new ArrayList<>();
-      for (int i = 0; i < n; i++) rewards.add(new Reward(Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)], b.readUtf(PaseScreenModel.MAX_TEXT), b.readVarLong()));
+      for (int i = 0; i < n; i++) rewards.add(readReward(b));
       return new Cell(state, rewards);
     }
 
@@ -168,7 +221,7 @@ public final class PaseNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-ui-2").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-ui-3").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseScreen.receive(state));
     r.playToServer(Action.TYPE, Action.CODEC, PaseNetwork::handle);
   }
@@ -200,7 +253,7 @@ public final class PaseNetwork {
       var s = new PaseSession(System.currentTimeMillis());
       sessions.put(p.getUUID(), s);
       p.closeContainer();
-      PacketDistributor.sendToPlayer(p, view(p, s, true, 0, 0));
+      PacketDistributor.sendToPlayer(p, view(p, s, true, 0, 0, null));
     } catch (RuntimeException failure) {
       PaseModule.LOG.error("No se pudo abrir el pase para {}", p.getGameProfile().getName(), failure);
       p.sendSystemMessage(Messages.format(PaseMessages.failed(String.valueOf(failure.getMessage()))));
@@ -226,13 +279,18 @@ public final class PaseNetwork {
         sessions.remove(p.getUUID());
         return;
       }
+      PaseScreenModel.Roulette roulette = null;
       switch (a.kind) {
         case KIND_PAGE -> {}
-        case KIND_CLAIM -> PaseCommands.claimFor(p, failure -> p.sendSystemMessage(Messages.format(failure)));
+        case KIND_CLAIM -> {
+          var report = PaseCommands.claimReport(p, failure -> p.sendSystemMessage(Messages.format(failure)));
+          /* The prizes are already delivered or kept pending by the journal: the roulette only shows what the server decided. */
+          if (report != null) roulette = PaseScreenModel.roulette(report, PaseRewards.rewardsOf(PaseModule.seasons.current().id()), PaseModule.config.rouletteEnabled());
+        }
         case KIND_DELIVER -> PaseSources.deliver(p, a.mission);
         default -> throw new IllegalArgumentException("kind " + a.kind);
       }
-      PacketDistributor.sendToPlayer(p, view(p, s, false, a.season, a.page));
+      PacketDistributor.sendToPlayer(p, view(p, s, false, a.season, a.page, roulette));
     } catch (RuntimeException invalid) {
       // A season or page the screen could never ask for: drop the session, the player reopens it.
       sessions.remove(p.getUUID());
@@ -241,7 +299,7 @@ public final class PaseNetwork {
   }
 
   /** The state of one page. On open the page is the one of the level the player is on; afterwards it is the page the client asked for. Runs on the server thread. */
-  static State view(ServerPlayer p, PaseSession s, boolean open, int season, int page) {
+  static State view(ServerPlayer p, PaseSession s, boolean open, int season, int page, PaseScreenModel.Roulette roulette) {
     if (season != 0 && season != 1) throw new IllegalArgumentException("season " + season);
     var rules = PaseModule.config.rules();
     var v = PaseModule.engine.view(p.getUUID());
@@ -259,8 +317,14 @@ public final class PaseNetwork {
     var model = PaseScreenModel.page(pp, rules, PaseRewards.rewardsOf(id), id, current, shownPage);
     List<Mission> missions = new ArrayList<>();
     for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    List<Mission> weekly = new ArrayList<>();
+    var wv = PaseModule.engine.weekly(p.getUUID());
+    if (wv != null) for (var m : wv.lines()) if (weekly.size() < MAX_MISSIONS) weekly.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    var now = PaseModule.CLOCK.instant();
     return new State(open, s.token.toString(), season, id, offered ? prev.id() : "", level, current ? v.xpIntoLevel() : xp % rules.xpPerLevel(), rules.xpPerLevel(), rules.levels(),
         current ? v.extraLevels() : 0, current ? rules.maxExtraLevels() : 0, current ? v.extraIntoLevel() : 0, rules.extraLevelXp(), pp.premium.contains(id), v.boost(),
-        v.capTotal() - v.capLeft(), v.capTotal(), v.daysLeft(), PaseScreenModel.secondsToReset(rules, PaseModule.CLOCK.instant()), PaseScreenModel.claimable(pp), model, List.copyOf(missions));
+        v.capTotal() - v.capLeft(), v.capTotal(), v.daysLeft(), PaseScreenModel.secondsToReset(rules, PaseModule.CLOCK.instant()), PaseScreenModel.claimable(pp), model, List.copyOf(missions),
+        List.copyOf(weekly), PaseScreenModel.secondsToWeeklyReset(rules, now), wv == null ? 0 : wv.xp(), wv == null ? 0 : wv.cap(), PaseScreenModel.myPage(rules, level, current ? v.extraLevels() : 0, current),
+        PaseScreenModel.firstClaimablePage(pp, rules, id, current), PaseScreenModel.blocked(pp), roulette == null ? List.of() : List.of(roulette));
   }
 }

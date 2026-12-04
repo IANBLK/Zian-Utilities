@@ -15,7 +15,7 @@ public record PaseRules(
     int levels, int xpPerLevel, int dailyCap, int boostCap, int boostFactor, int boostDays,
     int extraLevelXp, int maxExtraLevels, LocalTime resetTime, ZoneId zone, int seasonMonths,
     boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, List<MissionDef> missions,
-    List<String> unlockedDimensions
+    List<String> unlockedDimensions, Weekly weekly
 ) {
   /** Missions may bring at most this share of the daily cap. */
   public static final double MISSION_SHARE = 0.35;
@@ -24,11 +24,35 @@ public record PaseRules(
   /** The screen packet carries this many missions at most. */
   public static final int MAX_PER_DAY = 8;
 
+  /**
+   * The weekly challenges: a pool of their own (same shape as the daily one), how many are drawn each week, the XP cap of the week
+   * (apart from the daily cap and the mission cap) and the day of the week they reset, at the daily reset hour.
+   */
+  public record Weekly(int perWeek, int weeklyCap, java.time.DayOfWeek resetDay, List<MissionDef> pool) {
+    public Weekly {
+      if (perWeek < 0 || perWeek > MAX_PER_DAY) throw new IllegalArgumentException("weekly.perWeek entre 0 y " + MAX_PER_DAY);
+      if (weeklyCap < 0 || weeklyCap > 10_000_000) throw new IllegalArgumentException("weekly.weeklyCap entre 0 y 10.000.000");
+      if (resetDay == null) throw new IllegalArgumentException("weekly.resetDay desconocido");
+      pool = List.copyOf(pool);
+      var ids = new HashSet<String>();
+      for (MissionDef d : pool) if (!ids.add(d.id())) throw new IllegalArgumentException("id de reto semanal repetido: " + d.id());
+    }
+
+    public static Weekly defaults() { return new Weekly(3, 3000, java.time.DayOfWeek.MONDAY, defaultWeeklyPool()); }
+  }
+
   /** Same rules with only the overworld open. */
   public PaseRules(int levels, int xpPerLevel, int dailyCap, int boostCap, int boostFactor, int boostDays, int extraLevelXp, int maxExtraLevels,
       LocalTime resetTime, ZoneId zone, int seasonMonths, boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, List<MissionDef> missions) {
     this(levels, xpPerLevel, dailyCap, boostCap, boostFactor, boostDays, extraLevelXp, maxExtraLevels, resetTime, zone, seasonMonths, streakEnabled, sourceCaps,
         missionsPerDay, missions, List.of(MissionDef.OVERWORLD));
+  }
+
+  public PaseRules(int levels, int xpPerLevel, int dailyCap, int boostCap, int boostFactor, int boostDays, int extraLevelXp, int maxExtraLevels,
+      LocalTime resetTime, ZoneId zone, int seasonMonths, boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, List<MissionDef> missions,
+      List<String> unlockedDimensions) {
+    this(levels, xpPerLevel, dailyCap, boostCap, boostFactor, boostDays, extraLevelXp, maxExtraLevels, resetTime, zone, seasonMonths, streakEnabled, sourceCaps,
+        missionsPerDay, missions, unlockedDimensions, Weekly.defaults());
   }
 
   public PaseRules {
@@ -41,6 +65,8 @@ public record PaseRules(
     unlockedDimensions = List.copyOf(unlockedDimensions);
     var ids = new HashSet<String>();
     for (MissionDef d : missions) if (!ids.add(d.id())) throw new IllegalArgumentException("id de misión repetido: " + d.id());
+    /* A delivery only carries the id, so a daily and a weekly challenge can never share one. */
+    for (MissionDef d : weekly.pool()) if (!ids.add(d.id())) throw new IllegalArgumentException("id repetido entre las misiones diarias y los retos semanales: " + d.id());
   }
 
   public static PaseRules defaults() {
@@ -89,6 +115,31 @@ public record PaseRules(
         MissionDef.inDim(END, "give-ender-pearl", give, 32, 350, 10, "minecraft:ender_pearl"),
         MissionDef.inDim(END, "kill-endermen", MissionType.KILL_MOBS, 30, 400, 10, "minecraft:enderman"),
         MissionDef.inDim(END, "explore-end", MissionType.EXPLORE, 2, 400, 10));
+  }
+
+  /**
+   * The weekly pool, for 1 to 2 hours each and about 1000 XP. Overworld and raw materials only (the Nether and the End ones only come up once the
+   * admin opens the dimension). Same antifarm as the daily missions. Ids start with "w-": they never collide with a daily one.
+   */
+  public static List<MissionDef> defaultWeeklyPool() {
+    MissionType mine = MissionType.BREAK_BLOCKS, give = MissionType.DELIVER_ITEMS;
+    return List.of(
+        MissionDef.of("w-mine-iron", mine, 96, 1000, 10, "#minecraft:iron_ores"),
+        MissionDef.of("w-mine-coal", mine, 256, 1000, 10, "#minecraft:coal_ores"),
+        MissionDef.of("w-mine-diamond", mine, 24, 1000, 3, "#minecraft:diamond_ores"),
+        MissionDef.of("w-give-redstone", give, 256, 1000, 10, "minecraft:redstone"),
+        MissionDef.of("w-give-lapis", give, 192, 1000, 10, "minecraft:lapis_lazuli"),
+        MissionDef.of("w-fish", MissionType.FISH, 96, 1000, 10),
+        MissionDef.of("w-kill-hostiles", MissionType.KILL_MOBS, 150, 1000, 10),
+        MissionDef.of("w-breed-animals", MissionType.BREED_ANIMALS, 30, 1000, 10),
+        MissionDef.of("w-trade", MissionType.TRADE, 24, 1000, 10),
+        MissionDef.of("w-explore", MissionType.EXPLORE, 8, 1000, 10),
+        MissionDef.inDim(NETHER, "w-mine-quartz", mine, 192, 1000, 10, "minecraft:nether_quartz_ore"),
+        MissionDef.inDim(NETHER, "w-mine-ancient-debris", mine, 12, 1000, 3, "minecraft:ancient_debris"),
+        MissionDef.inDim(NETHER, "w-kill-nether", MissionType.KILL_MOBS, 80, 1000, 10),
+        MissionDef.inDim(NETHER, "w-explore-nether", MissionType.EXPLORE, 4, 1000, 10),
+        MissionDef.inDim(END, "w-kill-endermen", MissionType.KILL_MOBS, 60, 1000, 10, "minecraft:enderman"),
+        MissionDef.inDim(END, "w-explore-end", MissionType.EXPLORE, 3, 1000, 10));
   }
 
   public long totalXp() { return (long) levels * xpPerLevel; }
