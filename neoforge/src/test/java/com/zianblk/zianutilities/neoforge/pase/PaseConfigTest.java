@@ -133,17 +133,12 @@ class PaseConfigTest {
 
     private static final String V1 = "{\"formatVersion\":1,\"enabled\":true,\"missions\":{\"perDay\":6,\"dailyCap\":1000,\"types\":{\"fish\":{\"target\":7,\"xp\":111,\"enabled\":false},\"trade\":{\"target\":5}}}}";
 
-    @Test void aVersionOneFileMigratesKeepingItsNumbers() {
+    @Test void aVersionOneFileMigratesToTheDefaultPoolKeepingItsSettings() {
         PaseConfig c = PaseConfig.parse(V1);
         assertTrue(c.enabled());
         assertEquals(6, c.rules().missionsPerDay());
         assertEquals(1000, c.rules().sourceCap("mission"));
-        assertEquals(6, c.rules().missions().size());
-        var trade = c.rules().missions().stream().filter(m -> m.id().equals("trade")).findFirst().orElseThrow();
-        assertEquals(5, trade.target());
-        assertEquals(300, trade.xp());
-        assertEquals(150, c.rules().missions().stream().filter(m -> m.id().equals("breakBlocks")).findFirst().orElseThrow().target());
-        assertTrue(c.rules().missions().stream().noneMatch(m -> m.id().equals("fish")));
+        assertEquals(PaseRules.defaultPool(), c.rules().missions());
         assertEquals(java.util.List.of("minecraft:overworld"), c.rules().unlockedDimensions());
     }
 
@@ -152,7 +147,9 @@ class PaseConfigTest {
         Files.writeString(file, V1);
         Files.writeString(dir.resolve("zianutilities-pase.json.bak"), "old backup");
         PaseConfig c = PaseConfig.load(file);
-        assertEquals(6, c.rules().missions().size());
+        assertEquals(PaseRules.defaultPool(), c.rules().missions());
+        assertEquals(6, c.rules().missionsPerDay());
+        assertEquals(1000, c.rules().sourceCap("mission"));
         assertEquals("old backup", Files.readString(dir.resolve("zianutilities-pase.json.bak")));
         assertEquals(V1, Files.readString(dir.resolve("zianutilities-pase.json.bak2")));
         assertEquals(2, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("formatVersion").getAsInt());

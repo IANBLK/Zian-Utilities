@@ -275,7 +275,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     return m;
   }
 
-  /** The version 1 files had one fixed mission per kind; each becomes a pool entry with its kind as id, weight 10 and no filter. */
+  /** The version 1 per-kind missions are validated and then replaced by the default pool; perDay, dailyCap and the rest of the settings are kept. */
   private static JsonObject migrateV1(JsonObject v1) {
     JsonObject root = v1.deepCopy();
     root.addProperty("formatVersion", FORMAT_VERSION);
@@ -288,28 +288,19 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     Set<String> known = new java.util.HashSet<>();
     for (MissionType t : MissionType.values()) if (t != MissionType.DELIVER_ITEMS) known.add(key(t));
     unknown(types, known, "missions.types");
-    int[][] old = {{150, 350}, {80, 300}, {25, 350}, {3, 250}, {3, 300}, {2, 400}, {10, 300}};
-    JsonArray pool = new JsonArray();
-    for (MissionType t : MissionType.values()) {
-      if (t == MissionType.DELIVER_ITEMS) continue;
-      if (types.has(key(t)) && !types.get(key(t)).isJsonObject()) throw new IllegalArgumentException("missions.types." + key(t) + " debe ser un objeto");
-      JsonObject o = types.has(key(t)) ? types.getAsJsonObject(key(t)) : new JsonObject();
-      unknown(o, MISSION_V1, "missions.types." + key(t));
-      JsonObject e = new JsonObject();
-      e.addProperty("id", key(t));
-      e.addProperty("type", key(t));
-      e.add("filter", new JsonArray());
-      e.add("target", o.has("target") ? o.get("target") : new com.google.gson.JsonPrimitive(old[t.ordinal()][0]));
-      e.add("xp", o.has("xp") ? o.get("xp") : new com.google.gson.JsonPrimitive(old[t.ordinal()][1]));
-      e.addProperty("weight", 10);
-      e.add("enabled", o.has("enabled") ? o.get("enabled") : new com.google.gson.JsonPrimitive(true));
-      e.addProperty("requiresDimension", MissionDef.OVERWORLD);
-      pool.add(e);
+    for (String k : types.keySet()) {
+      if (!types.get(k).isJsonObject()) throw new IllegalArgumentException("missions.types." + k + " debe ser un objeto");
+      JsonObject o = types.getAsJsonObject(k);
+      unknown(o, MISSION_V1, "missions.types." + k);
+      for (String n : List.of("target", "xp"))
+        if (o.has(n) && !(o.get(n).isJsonPrimitive() && o.get(n).getAsJsonPrimitive().isNumber())) throw new IllegalArgumentException("missions.types." + k + "." + n + " debe ser un número");
+      bool(o, "enabled", true);
     }
+    JsonObject defaults = JsonParser.parseString(defaultJson()).getAsJsonObject().getAsJsonObject("missions");
     missions.remove("types");
-    missions.add("pool", pool);
-    missions.add("unlockedDimensions", new JsonArray());
-    missions.getAsJsonArray("unlockedDimensions").add(MissionDef.OVERWORLD);
+    missions.add("pool", defaults.get("pool"));
+    missions.add("unlockedDimensions", defaults.get("unlockedDimensions"));
+    PaseModule.LOG.info("Pase: las misiones de la config v1 se sustituyeron por el pool por defecto; el original queda en el .bak");
     return root;
   }
 
