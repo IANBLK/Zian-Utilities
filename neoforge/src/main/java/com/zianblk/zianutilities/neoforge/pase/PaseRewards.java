@@ -64,12 +64,12 @@ final class PaseRewards {
     transactions = null;
   }
 
-  private static void writeNew(Path file, String text) throws IOException {
+  static void writeNew(Path file, String text) throws IOException {
     StorageFiles.createDirectories(file.getParent());
     Path temp = StorageFiles.createTempFile(file.getParent(), "zianutilities-pase-", ".tmp");
     try {
       StorageFiles.writeString(temp, text);
-      StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+      StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);
     }
@@ -158,6 +158,15 @@ final class PaseRewards {
       }
     }
     return problem;
+  }
+
+  /**
+   * Reads one season again without copying it to the history (the editor already made its own copy, and a second one would
+   * become the "last" copy that undo restores). Returns why it is not usable, or null.
+   */
+  static Throwable reloadSeason(String seasonId) {
+    reset();
+    return rewardsOf(seasonId) != null ? null : FAILED.get(seasonId);
   }
 
   static List<String> seasonIds() {
