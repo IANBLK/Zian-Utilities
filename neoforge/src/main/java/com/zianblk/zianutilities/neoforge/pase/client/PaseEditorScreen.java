@@ -29,7 +29,7 @@ import net.minecraft.world.item.Items;
  * any more is marked as not valid. Layout: 520x352 canvas, 6 px side margin, every button 18 px high, lists scroll.
  */
 public final class PaseEditorScreen extends ResponsiveScreen {
-  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 9, NUM_W = 60, ACTIVE_W = 60;
+  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 8, NUM_W = 60, ACTIVE_W = 60;
   private static final int RED = 0xFFFF6B6B, GREEN = 0xFF88D5AD;
   private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
   /** Test benches only: lets the command button be pressed without OP 4, to check that the server refuses it. */
@@ -41,7 +41,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private int tab, level = 1, levelScroll, rowScroll, resultScroll;
   private Mode mode = Mode.NONE;
   private String query = "", command = "", localNotice;
-  private EditBox box;
+  private EditBox box, gotoBox, numBox;
+  /** The row whose number is being typed (-1 = none) and whether it is the weight (else the quantity). */
+  private int editRow = -1;
+  private boolean editWeight;
   private final List<AbstractButton> results = new ArrayList<>();
   private List<ResourceLocation> matches = List.of();
 
@@ -57,6 +60,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       if (mc.screen instanceof PaseEditorScreen old && old.state.session().equals(state.session())) {
         old.state = state;
         old.localNotice = null;
+        old.editRow = -1;
         old.rebuildWidgets();
       } else mc.setScreen(new PaseEditorScreen(state));
     });
@@ -159,6 +163,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       int t = i;
       add(new Btn(x + i * (tw + GAP), ty, tw, tabs[i], tab == i, true, () -> {
         tab = t;
+        editRow = -1;
         mode = Mode.NONE;
         rowScroll = 0;
         rebuildWidgets();
@@ -196,6 +201,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       int n = levelScroll + i + 1, c = count(n);
       add(new Btn(x, y + BTN_H + GAP + i * LEVEL_STEP, SIDE_W, Tr.s("zianutilities.pase.editor.level", "Nivel %s", n) + (c > 0 ? " · " + c : ""), n == level, true, () -> {
         level = n;
+        editRow = -1;
         rowScroll = 0;
         mode = Mode.NONE;
         rebuildWidgets();
@@ -205,6 +211,53 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       levelScroll = Math.min(max, levelScroll + VISIBLE_LEVELS);
       rebuildWidgets();
     }, null));
+    gotoBox = new EditBox(font, x, y + 2 * (BTN_H + GAP) + VISIBLE_LEVELS * LEVEL_STEP, SIDE_W, BTN_H, Component.literal(""));
+    gotoBox.setMaxLength(4);
+    gotoBox.setFilter(t -> t.chars().allMatch(Character::isDigit));
+    gotoBox.setHint(Component.literal(Tr.s("zianutilities.pase.editor.goto", "Ir al nivel…")));
+    addRenderableWidget(gotoBox);
+    setInitialFocus(gotoBox);
+  }
+
+  /** Enter in the level box: shows that level, scrolling the column to it. */
+  private void goTo() {
+    String text = gotoBox == null ? "" : gotoBox.getValue().trim();
+    int n = text.isEmpty() ? 0 : Integer.parseInt(text);
+    if (n < 1 || n > state.levelCap()) {
+      localNotice = Tr.s("zianutilities.pase.editor.number_range", "Escribe un número entre %s y %s", num(1), num(state.levelCap()));
+      return;
+    }
+    level = n;
+    levelScroll = Math.max(0, Math.min(state.levelCap() - VISIBLE_LEVELS, n - 1 - VISIBLE_LEVELS / 2));
+    rowScroll = 0;
+    mode = Mode.NONE;
+    editRow = -1;
+    localNotice = null;
+    rebuildWidgets();
+  }
+
+  private void startEdit(int idx, boolean weight) {
+    editRow = idx;
+    editWeight = weight;
+    localNotice = null;
+    rebuildWidgets();
+  }
+
+  /** Enter in the number box: checks the range here (the server checks it again) and sends the value. */
+  private void commitNumber() {
+    List<RowView> rows = rows();
+    if (editRow < 0 || editRow >= rows.size()) return;
+    RowView r = rows.get(editRow);
+    long lo = 1, hi = editWeight || r.kind() == PaseEditorNetwork.COINS ? 1_000_000 : 6400;
+    String text = numBox == null ? "" : numBox.getValue().trim();
+    long v = text.isEmpty() ? -1 : Long.parseLong(text);
+    if (v < lo || v > hi) {
+      localNotice = Tr.s("zianutilities.pase.editor.number_range", "Escribe un número entre %s y %s", num(lo), num(hi));
+      return;
+    }
+    int idx = editRow;
+    editRow = -1;
+    act(editWeight ? PaseEditorNetwork.WEIGHT : PaseEditorNetwork.QUANTITY, idx, v, "");
   }
 
   private void rowButtons() {
@@ -219,16 +272,30 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       add(new Btn(geo.down, by, 18, "▼", false, i + 1 < rows.size(), () -> act(PaseEditorNetwork.MOVE, idx, 1, ""), null));
       add(new Btn(geo.up, by, 18, "▲", false, i > 0, () -> act(PaseEditorNetwork.MOVE, idx, -1, ""), null));
       if (geo.quantity) {
+        if (editRow == idx && !editWeight) numBox = numField(geo.qBox, by);
+        else add(new Btn(geo.qBox, by, NUM_W, "x" + num(r.quantity()), false, true, () -> startEdit(idx, false), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")))));
         add(new Btn(geo.qPlus, by, 18, "+", false, true, () -> act(PaseEditorNetwork.QUANTITY, idx, r.quantity() + stepNow(r), ""), null));
         add(new Btn(geo.qMinus, by, 18, "-", false, r.quantity() > 1, () -> act(PaseEditorNetwork.QUANTITY, idx, Math.max(1, r.quantity() - stepNow(r)), ""), null));
       }
       if (loot()) {
+        if (editRow == idx && editWeight) numBox = numField(geo.wBox, by);
+        else add(new Btn(geo.wBox, by, NUM_W, Tr.s("zianutilities.pase.editor.weight", "Peso %s", num(r.weight())), false, true, () -> startEdit(idx, true), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")))));
         add(new Btn(geo.wPlus, by, 18, "+", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() + (hasShiftDown() ? 10 : 1), ""), null));
         add(new Btn(geo.wMinus, by, 18, "-", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() - (hasShiftDown() ? 10 : 1), ""), null));
         add(new Btn(geo.toggle, by, ACTIVE_W, r.active() ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva"), r.active(), true,
             () -> act(PaseEditorNetwork.ACTIVE, idx, r.active() ? 0 : 1, ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.active_tip", "Una entrada inactiva se queda en el archivo pero no sale en el sorteo")))));
       }
     }
+  }
+
+  private EditBox numField(int x, int y) {
+    EditBox b = new EditBox(font, x, y, NUM_W, BTN_H, Component.literal(""));
+    b.setMaxLength(7);
+    b.setFilter(t -> t.chars().allMatch(Character::isDigit));
+    b.setValue(Long.toString(editWeight ? rows().get(editRow).weight() : rows().get(editRow).quantity()));
+    addRenderableWidget(b);
+    setInitialFocus(b);
+    return b;
   }
 
   private static long stepNow(RowView r) { return (r.kind() == PaseEditorNetwork.COINS ? 10 : 1) * (hasShiftDown() ? 10 : 1); }
@@ -382,6 +449,22 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   @Override
   public boolean keyPressed(int key, int scan, int modifiers) {
+    if (key == 256 && editRow >= 0) {
+      editRow = -1;
+      localNotice = null;
+      rebuildWidgets();
+      return true;
+    }
+    if ((key == 257 || key == 335) && getFocused() != null) {
+      if (editRow >= 0 && getFocused() == numBox) {
+        commitNumber();
+        return true;
+      }
+      if (getFocused() == gotoBox && gotoBox != null) {
+        goTo();
+        return true;
+      }
+    }
     if (key == 256 && mode != Mode.NONE) {
       open(Mode.NONE);
       return true;
@@ -477,9 +560,6 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         if (!icon.isEmpty()) g.renderItem(icon, px + 4, ry + (ROW_H - 16) / 2);
         String name = rowName(r);
         str(g, ellipsize(name, geo.nameRight - GAP - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, geo.nameRight - GAP + 2, ry + ROW_H});
-        int ty = ry + (ROW_H - 8) / 2;
-        if (geo.quantity) drawNumber(g, "x" + num(r.quantity()), geo.qBox, ry, ty, ZianTheme.GOLD_TEXT);
-        if (loot()) drawNumber(g, Tr.s("zianutilities.pase.editor.weight", "Peso %s", num(r.weight())), geo.wBox, ry, ty, r.weight() <= 0 ? RED : ZianTheme.TEXT);
         if (mx >= px && mx < geo.nameRight && my >= ry && my < ry + ROW_H) {
           if (bad) tip = List.of(Tr.dec(r.problem()), Component.literal(r.text()).withStyle(net.minecraft.ChatFormatting.GRAY));
           else if (!r.stack().isEmpty()) tipStack = r.stack();
@@ -504,11 +584,6 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       case PaseEditorNetwork.COMMAND -> Tr.s("zianutilities.pase.editor.command_row", "Comando: /%s", r.text());
       default -> r.text().isEmpty() ? Tr.s("zianutilities.pase.editor.pokemon_any", "Pokémon aleatorio") : Tr.s("zianutilities.pase.editor.pokemon_row", "Pokémon: %s", r.text());
     };
-  }
-
-  private void drawNumber(GuiGraphics g, String text, int bx, int ry, int ty, int color) {
-    String shown = ellipsize(text, NUM_W - 8);
-    str(g, shown, bx + (NUM_W - font.width(shown)) / 2, ty, color, new int[] {bx, ry, bx + NUM_W, ry + ROW_H});
   }
 
   private void drawPanelHead(GuiGraphics g, int px, int py, int pw) {
