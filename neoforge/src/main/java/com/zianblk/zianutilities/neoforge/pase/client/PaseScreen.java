@@ -28,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 330, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
-  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 29, CARD_H = 88;
+  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
 
@@ -160,7 +160,7 @@ public final class PaseScreen extends ResponsiveScreen {
     // Right: two lines, right aligned.
     int rw = 200, rr = x + w - 8;
     String days = Tr.s("zianutilities.pase.ui.days_left", "Quedan %s días", state.daysLeft()) + " · ";
-    String prem = state.premium() ? Tr.s("zianutilities.pase.ui.premium_on", "Premium activo") : Tr.s("zianutilities.pase.ui.premium_off", "Sin premium");
+    String prem = state.premium() ? Tr.s("zianutilities.pase.ui.premium_on", "Premium activo") : Tr.s("zianutilities.pase.ui.premium_off", "Tienda");
     int pw = font.width(prem);
     g.drawString(font, prem, rr - pw, cy - 10, state.premium() ? LILAC : ZianTheme.TEXT_MUTED);
     g.drawString(font, days, rr - pw - font.width(days), cy - 10, ZianTheme.TEXT);
@@ -183,9 +183,14 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
     boolean extra = state.page().extra();
-    int cw = cardW(), x0 = cardsX(), hy = py + PAD, fy = hy + HDR_H + GAP, sy = fy + CARD_H + GAP;
+    int cw = cardW(), x0 = cardsX();
     int curLevel = extra ? state.extra() : state.level();
     List<Row> rows = state.page().rows();
+    /* The header is as tall as its tallest column (level, "(tú)", "hito"), plus a small gap; the block is centered in the panel. */
+    int hdrLines = 1;
+    for (Row r : rows) hdrLines = Math.max(hdrLines, 1 + (r.level() == curLevel && curLevel > 0 ? 1 : 0) + (!extra && r.level() % 10 == 0 ? 1 : 0));
+    int hdrH = hdrLines * 9, block = hdrH + 5 + CARD_H + (extra ? 0 : GAP + CARD_H);
+    int hy = py + Math.max(PAD, (panelBottom() - py - block) / 2), fy = hy + hdrH + 5, sy = fy + CARD_H + GAP;
     for (int i = 0; i < rows.size(); i++) {
       Row row = rows.get(i);
       int cx = x0 + i * (cw + GAP) + cw / 2;

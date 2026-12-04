@@ -896,7 +896,7 @@
   "zianutilities.pase.ui.xp_extra": "%s / %s XP to extra %s",
   "zianutilities.pase.ui.days_left": "%s days left",
   "zianutilities.pase.ui.premium_on": "Premium active",
-  "zianutilities.pase.ui.premium_off": "No premium",
+  "zianutilities.pase.ui.premium_off": "Store",
   "zianutilities.pase.ui.today_xp": "XP today: %s / %s",
   "zianutilities.pase.ui.boost_on": "x2 active",
   "zianutilities.pase.ui.boost_off": "x2 inactive",
