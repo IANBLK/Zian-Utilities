@@ -789,7 +789,7 @@
   "zianutilities.pase.reason.no_species": "no species available",
   "zianutilities.pase.reason.command_not_allowed": "command not allowed",
   "zianutilities.pase.reason.command_rejected": "command rejected",
-  "zianutilities.pase.reason.bad_item": "invalid item",
+  "zianutilities.pase.reason.bad_item": "item not available",
   "zianutilities.pase.reason.bad_player_name": "invalid player name",
   "zianutilities.pase.reason.other": "unknown reason: %s",
   "zianutilities.pase.admin.premium_given": "Premium of %s given to %s (transaction %s).",
@@ -1070,5 +1070,9 @@
   "zianutilities.editor.err.command_op4": "The command «%s» needs OP level 4",
   "zianutilities.editor.err.command_list": "The command «%s» is not in the whitelist (it can only be changed in the file)",
   "zianutilities.pase.editor.title": "Rewards editor",
-  "zianutilities.pase.editor.pokemon_any": "Random Pokémon"
+  "zianutilities.pase.editor.pokemon_any": "Random Pokémon",
+  "zianutilities.pase.editor.goto": "Go to level…",
+  "zianutilities.pase.editor.number_range": "Type a number between %s and %s",
+  "zianutilities.pase.editor.number_tip": "Click to type the number",
+  "zianutilities.pase.admin.items_unavailable": "[Pass] Some reward items are not available (%s). Those rewards stay pending until the item is back or you change it in the editor; the rest of the pass works."
 }

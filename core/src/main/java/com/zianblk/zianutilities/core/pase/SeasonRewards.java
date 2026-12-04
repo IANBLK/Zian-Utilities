@@ -19,5 +19,12 @@ public record SeasonRewards(int levelCap, Map<Integer, Level> levels, int extraE
     loot = List.copyOf(loot);
   }
 
+  /** The same season with the loot entries {@code unavailable} says cannot be given (a removed mod) switched off, so they never come out of the roll. */
+  public SeasonRewards withUnavailableLootOff(java.util.function.Predicate<PaseReward> unavailable) {
+    List<LootTable.Entry> out = new java.util.ArrayList<>();
+    for (LootTable.Entry e : loot) out.add(unavailable.test(e.reward()) ? new LootTable.Entry(e.weight(), e.reward(), false) : e);
+    return new SeasonRewards(levelCap, levels, extraEvery, out);
+  }
+
   public Level level(int n) { return levels.get(n); }
 }

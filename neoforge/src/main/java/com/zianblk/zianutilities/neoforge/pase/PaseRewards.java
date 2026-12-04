@@ -39,6 +39,8 @@ final class PaseRewards {
   static final String FIRST_SEASON = "temporada-1";
   private static final Map<String, SeasonRewards> LOADED = new HashMap<>();
   private static final Map<String, Throwable> FAILED = new LinkedHashMap<>();
+  /** Items a season names that this server does not have (a removed mod): the season works, those prizes wait, and the OPs are told. */
+  private static final Map<String, List<String>> UNAVAILABLE = new LinkedHashMap<>();
   private static Set<String> commands;
   private static Throwable commandsProblem;
   private static AvecoinsEconomyPort port;
@@ -57,6 +59,7 @@ final class PaseRewards {
   static void reset() {
     LOADED.clear();
     FAILED.clear();
+    UNAVAILABLE.clear();
     commands = null;
     commandsProblem = null;
     port = null;
@@ -105,8 +108,14 @@ final class PaseRewards {
         PaseModule.LOG.info("Creada la temporada de ejemplo {}", file.getFileName());
       }
       SeasonRewards parsed = PaseRewardJson.parseSeason(StorageFiles.readString(file), PaseModule.config.rules().levels());
-      RuntimeException bad = validate(parsed);
+      List<String> missing = new ArrayList<>();
+      RuntimeException bad = validate(parsed, missing);
       if (bad != null) throw bad;
+      if (!missing.isEmpty()) {
+        UNAVAILABLE.put(seasonId, missing);
+        parsed = parsed.withUnavailableLootOff(PaseRewards::itemUnavailable);
+        PaseModule.LOG.warn("Premios de {} con ítems no disponibles (esos premios quedan pendientes, el resto funciona): {}", seasonId, String.join("; ", missing));
+      }
       LOADED.put(seasonId, parsed);
       return parsed;
     } catch (IOException | RuntimeException bad) {
@@ -133,14 +142,28 @@ final class PaseRewards {
   }
 
   /** Checks that every item, species and command named in the season exists or is allowed, so a typo is caught on load and not at claim time. */
-  private static RuntimeException validate(SeasonRewards s) {
+  private static RuntimeException validate(SeasonRewards s, List<String> missing) {
     var registries = PaseModule.server.registryAccess();
     for (var e : new java.util.TreeMap<>(s.levels()).entrySet()) {
-      for (PaseReward r : e.getValue().free()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "free", bad); }
-      for (PaseReward r : e.getValue().premium()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "premium", bad); }
+      for (PaseReward r : e.getValue().free()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) { if (r.kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "free", bad); missing.add("nivel " + e.getKey() + " gratis: " + r.item()); } }
+      for (PaseReward r : e.getValue().premium()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) { if (r.kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "premium", bad); missing.add("nivel " + e.getKey() + " premium: " + r.item()); } }
     }
-    for (var entry : s.loot()) { RuntimeException bad = PaseDelivery.validate(entry.reward(), registries, commands()); if (bad != null) return PaseRewardJson.bad("in_loot", "En extra.loot: %s", bad); }
+    for (var entry : s.loot()) { RuntimeException bad = PaseDelivery.validate(entry.reward(), registries, commands()); if (bad != null) { if (entry.reward().kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("in_loot", "En extra.loot: %s", bad); missing.add("sorteo: " + entry.reward().item()); } }
     return null;
+  }
+
+  /** An item reward whose item (or components) this server cannot build; it is never given and never drawn. */
+  static boolean itemUnavailable(PaseReward r) {
+    return r.kind() == PaseReward.Kind.ITEM && PaseDelivery.validate(r, PaseModule.server.registryAccess(), commands()) != null;
+  }
+
+  /** The items of the current and previous season that are not available, as short texts (empty when none). */
+  static List<String> unavailableItems() {
+    if (!PaseModule.active()) return List.of();
+    for (String id : seasonIds()) rewardsOf(id);
+    List<String> out = new ArrayList<>();
+    UNAVAILABLE.values().forEach(out::addAll);
+    return out;
   }
 
   /** The reload command: forgets what was loaded, reads the current and previous season again and copies good files to the history. */
@@ -241,6 +264,8 @@ final class PaseRewards {
         Throwable problem = problem();
         if (problem != null) player.sendSystemMessage(Messages.format(PaseMessages.rewardsInvalid(PaseMessages.problem(problem))));
         for (String w : PaseModule.warnings.subList(0, Math.min(3, PaseModule.warnings.size()))) player.sendSystemMessage(Messages.format(PaseMessages.configWarning(w)));
+        var missing = unavailableItems();
+        if (!missing.isEmpty()) player.sendSystemMessage(Messages.format(PaseMessages.itemsUnavailable(missing.size() <= 5 ? String.join(", ", missing) : String.join(", ", missing.subList(0, 5)) + " (+" + (missing.size() - 5) + ")")));
         var stuck = pendingTransactions();
         if (!stuck.isEmpty()) player.sendSystemMessage(Messages.format(PaseMessages.tebexPending(stuck.size() <= 5 ? String.join(", ", stuck) : String.join(", ", stuck.subList(0, 5)) + " (+" + (stuck.size() - 5) + ")")));
       }

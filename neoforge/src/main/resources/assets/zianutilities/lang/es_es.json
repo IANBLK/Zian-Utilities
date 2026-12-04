@@ -789,7 +789,7 @@
   "zianutilities.pase.reason.no_species": "no hay especie disponible",
   "zianutilities.pase.reason.command_not_allowed": "comando no permitido",
   "zianutilities.pase.reason.command_rejected": "comando rechazado",
-  "zianutilities.pase.reason.bad_item": "objeto no válido",
+  "zianutilities.pase.reason.bad_item": "ítem no disponible",
   "zianutilities.pase.reason.bad_player_name": "nombre de jugador no válido",
   "zianutilities.pase.reason.other": "motivo desconocido: %s",
   "zianutilities.pase.admin.premium_given": "Premium de %s dado a %s (transacción %s).",
@@ -1070,5 +1070,9 @@
   "zianutilities.editor.err.command_op4": "El comando «%s» exige OP de nivel 4",
   "zianutilities.editor.err.command_list": "El comando «%s» no está en la lista blanca (solo se cambia por archivo)",
   "zianutilities.pase.editor.title": "Editor de premios",
-  "zianutilities.pase.editor.pokemon_any": "Pokémon aleatorio"
+  "zianutilities.pase.editor.pokemon_any": "Pokémon aleatorio",
+  "zianutilities.pase.editor.goto": "Ir al nivel…",
+  "zianutilities.pase.editor.number_range": "Escribe un número entre %s y %s",
+  "zianutilities.pase.editor.number_tip": "Clic para escribir el número",
+  "zianutilities.pase.admin.items_unavailable": "[Pase] Hay ítems no disponibles en los premios (%s). Esos premios quedan pendientes hasta que el ítem vuelva o lo cambies en el editor; el resto del pase funciona."
 }
