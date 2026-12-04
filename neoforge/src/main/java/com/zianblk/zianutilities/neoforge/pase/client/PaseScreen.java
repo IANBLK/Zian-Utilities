@@ -36,7 +36,7 @@ public final class PaseScreen extends ResponsiveScreen {
 
   /** The roulette over the screen: the server already decided and delivered (or kept pending) the prize, this only shows it. */
   private static final long SPIN_NANOS = 3_000_000_000L;
-  private static final int ROULETTE_W = 440, ROULETTE_H = 176, STRIP_H = 70, SLOT_W = 58;
+  private static final int ROULETTE_W = 440, ROULETTE_SPIN_H = 108, ROULETTE_END_H = 132, STRIP_H = 52, SLOT_W = 58;
   private PaseScreenModel.Roulette roulette;
   private long rouletteStart;
   private boolean rouletteSkipped;
@@ -354,8 +354,8 @@ public final class PaseScreen extends ResponsiveScreen {
     else if (state.page().extra()) text = Tr.s("zianutilities.pase.ui.notice_extra", "Los niveles extra son solo del pase de pago");
     else if (!state.premium()) text = Tr.s("zianutilities.pase.ui.notice_buy", "La pista de pago se compra en la tienda del servidor");
     else return;
-    var lines = font.split(Component.literal(text), w - CLAIM_W - 2 * NAV_W - 4 * GAP);
-    int n = Math.min(2, lines.size()), ty = footY() + (FOOT_H - n * 9) / 2 + 1;
+    var lines = font.split(Component.literal(text), w - CLAIM_W - 2 * NAV_W - 4 * GAP - 8);
+    int n = Math.min(2, lines.size()), ty = footY() + (FOOT_H - (n * 9 - 1)) / 2;
     for (int i = 0; i < n; i++) {
       g.drawString(font, lines.get(i), x, ty + i * 9, ORANGE);
       track(text + "#" + i, x, ty + i * 9, font.width(lines.get(i)), 8, null);
@@ -436,12 +436,12 @@ public final class PaseScreen extends ResponsiveScreen {
   private String missingLabel(long missing, int w) {
     String full = Tr.s(missing == 1 ? "zianutilities.pase.ui.card_missing_full_one" : "zianutilities.pase.ui.card_missing_full_many", missing == 1 ? "Falta %s XP" : "Faltan %s XP", num(missing));
     if (font.width(full) <= w) return full;
-    String plain = Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", num(missing));
-    if (font.width(plain) <= w) return plain;
+    String shortForm = Tr.s("zianutilities.pase.ui.card_missing_short", "Faltan %s", num(missing));
+    if (font.width(shortForm) <= w) return shortForm;
     String compact = missing >= 1_000_000 ? String.format(Locale.ROOT, "%.1fM", missing / 1_000_000.0) : String.format(Locale.ROOT, "%.1fk", missing / 1000.0);
     String lang = Minecraft.getInstance().options.languageCode;
     if (lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es")) compact = compact.replace('.', ',');
-    return ellipsize(Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", compact), w);
+    return ellipsize(Tr.s("zianutilities.pase.ui.card_missing_short", "Faltan %s", compact), w);
   }
 
   private static String shortName(Reward r, ItemStack stack) {
@@ -572,7 +572,7 @@ public final class PaseScreen extends ResponsiveScreen {
     if (geo.maxScroll() > 0) {
       int trackH = geo.viewBottom() - geo.viewTop(), thumb = Math.max(12, trackH * trackH / (trackH + geo.maxScroll()));
       int ty = geo.viewTop() + (trackH - thumb) * scroll / geo.maxScroll();
-      g.fill(x + w + 1, ty, x + w + 3, ty + thumb, ZianTheme.GOLD_DARK);
+      g.fill(x + w + 3, ty, x + w + 5, ty + thumb, ZianTheme.GOLD_DARK);
     }
   }
 
@@ -621,11 +621,13 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private int rouletteX() { return (width - ROULETTE_W) / 2; }
 
-  private int rouletteY() { return oy() + (VIEW_H - ROULETTE_H) / 2; }
+  private int rouletteH() { return spinning() ? ROULETTE_SPIN_H : ROULETTE_END_H; }
+
+  private int rouletteY() { return oy() + (VIEW_H - rouletteH()) / 2; }
 
   /** {close x, retry x or -1, y, close w, retry w}: the buttons under the result, centered together. */
   private int[] rouletteButtons() {
-    int closeW = 90, retryW = 150, y = rouletteY() + ROULETTE_H - 28;
+    int closeW = 90, retryW = 150, y = rouletteY() + rouletteH() - 28;
     boolean retry = !roulette.delivered();
     int total = closeW + (retry ? GAP * 2 + retryW : 0), x = width / 2 - total / 2;
     return new int[] {x, retry ? x + closeW + GAP * 2 : -1, y, closeW, retryW};
@@ -643,16 +645,16 @@ public final class PaseScreen extends ResponsiveScreen {
     g.renderOutline(x + 1, y, w - 2, STRIP_H, ZianTheme.BUTTON_DISABLED);
     ItemStack stack = r.kind() == Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
     int cx = x + w / 2;
-    if (!stack.isEmpty()) g.renderItem(stack, cx - 8, y + 8);
-    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, y + 12, ZianTheme.GOLD);
-    List<String> names = wrapLines(shortName(r, stack), w - 6, 3);
-    for (int i = 0; i < names.size(); i++) g.drawCenteredString(font, names.get(i), cx, y + 30 + i * 10, ZianTheme.TEXT);
+    if (!stack.isEmpty()) g.renderItem(stack, cx - 8, y + 6);
+    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, y + 10, ZianTheme.GOLD);
+    List<String> names = wrapLines(shortName(r, stack), w - 6, 2);
+    for (int i = 0; i < names.size(); i++) g.drawCenteredString(font, names.get(i), cx, y + 27 + i * 10, ZianTheme.TEXT);
   }
 
   private void drawRoulette(GuiGraphics g, int mx, int my) {
     g.fill(0, 0, width, height, 0xCC000000);
     int bx = rouletteX(), by = rouletteY(), cx = width / 2, sy = by + 24;
-    box(g, bx, by, ROULETTE_W, ROULETTE_H);
+    box(g, bx, by, ROULETTE_W, rouletteH());
     cstr(g, Tr.s("zianutilities.pase.ui.roulette_title", "Ruleta de premios · Nivel extra %s", roulette.level()), cx, by + 8, ZianTheme.GOLD);
     if (spinning()) {
       double t = Math.min(1.0, (System.nanoTime() - rouletteStart) / (double) SPIN_NANOS), eased = 1 - Math.pow(1 - t, 3);
@@ -669,7 +671,7 @@ public final class PaseScreen extends ResponsiveScreen {
       }
       g.disableScissor();
       g.fill(cx - 1, sy - 4, cx + 1, sy + STRIP_H + 4, ZianTheme.GOLD);
-      cstr(g, Tr.s("zianutilities.pase.ui.roulette_skip", "Haz clic o pulsa Esc para saltar"), cx, by + ROULETTE_H - 22, ZianTheme.TEXT_MUTED);
+      cstr(g, Tr.s("zianutilities.pase.ui.roulette_skip", "Haz clic o pulsa Esc para saltar"), cx, by + rouletteH() - 20, ZianTheme.TEXT_MUTED);
       return;
     }
     Reward r = roulette.result();

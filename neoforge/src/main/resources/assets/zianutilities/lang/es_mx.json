@@ -998,5 +998,6 @@
   "zianutilities.pase.ui.weekly_xp": "XP de la semana: %s / %s",
   "zianutilities.pase.ui.card_missing_full_one": "Falta %s XP",
   "zianutilities.pase.ui.card_missing_full_many": "Faltan %s XP",
+  "zianutilities.pase.ui.card_missing_short": "Faltan %s",
   "zianutilities.pase.ui.card_store": "Tienda"
 }
