@@ -130,6 +130,22 @@ public final class PaseScreen extends ResponsiveScreen {
 
   /** Text wrapped to {@code w} and centered on {@code cx}, at most {@code lines} lines; a longer text ends in an ellipsis. */
   private void wrapped(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
+    /* A single word wider than the card (a currency name) is drawn smaller instead of being cut in the middle. */
+    float scale = 1f;
+    for (String word : text.split(" ")) scale = Math.min(scale, (float) w / Math.max(1, font.width(word)));
+    if (scale >= 1f) {
+      wrappedPlain(g, text, cx, y, w, color, lines);
+      return;
+    }
+    scale = Math.max(0.6f, scale);
+    g.pose().pushPose();
+    g.pose().translate(cx, y, 0);
+    g.pose().scale(scale, scale, 1f);
+    wrappedPlain(g, text, 0, 0, (int) (w / scale), color, lines);
+    g.pose().popPose();
+  }
+
+  private void wrappedPlain(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
     var parts = font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY);
     for (int i = 0; i < Math.min(lines, parts.size()); i++) {
       String line = parts.get(i).getString();
