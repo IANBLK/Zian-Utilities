@@ -167,6 +167,8 @@ final class PaseEditor {
         if (r == null) return Notice.fail("zianutilities.pase.editor.bad_reward", "La recompensa no es válida");
         Problem bad = check(p, s, r);
         if (bad != null) return Notice.fail(bad);
+        /* A reward added now is not owed to players who already reached that level (rule 7): the planner compares this with the level event. */
+        if (track != Track.LOOT) r = r.withAddedAt(System.currentTimeMillis());
         int weight = track == Track.LOOT ? (int) Math.max(1, Math.min(1_000_000, a.value())) : 1;
         return d.add(track, lv, r, weight) ? Notice.ok("zianutilities.pase.editor.added", "Recompensa añadida (sin guardar todavía)")
             : Notice.fail("zianutilities.pase.editor.list_full", "No caben más recompensas en esa lista");

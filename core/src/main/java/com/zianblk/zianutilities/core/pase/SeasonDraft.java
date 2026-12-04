@@ -118,8 +118,8 @@ public final class SeasonDraft {
     if (quantity < 1 || quantity > Integer.MAX_VALUE) return false;
     try {
       PaseReward next = switch (r.kind()) {
-        case ITEM -> PaseReward.item(r.item(), (int) quantity, r.components()).withId(r.id());
-        case COINS -> PaseReward.coins(r.currency(), quantity).withId(r.id());
+        case ITEM -> PaseReward.item(r.item(), (int) quantity, r.components()).withId(r.id()).withAddedAt(r.addedAt());
+        case COINS -> PaseReward.coins(r.currency(), quantity).withId(r.id()).withAddedAt(r.addedAt());
         default -> null;
       };
       if (next == null) return false;

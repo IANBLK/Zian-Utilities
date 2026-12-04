@@ -36,10 +36,10 @@ final class PaseRewardJson {
   private static final Set<String> LEVEL = Set.of("free", "premium");
   private static final Set<String> EXTRA = Set.of("every", "loot");
   private static final Set<String> LOOT = Set.of("weight", "reward", "enabled");
-  private static final Set<String> ITEM = Set.of("type", "id", "item", "count", "components");
-  private static final Set<String> COINS = Set.of("type", "id", "currency", "amount");
-  private static final Set<String> COMMAND = Set.of("type", "id", "command");
-  private static final Set<String> POKEMON = Set.of("type", "id", "species", "pool", "legendary", "level", "ivs", "min_perfect_ivs", "alpha", "shiny", "ignore_generation", "ignore_level_cap");
+  private static final Set<String> ITEM = Set.of("type", "id", "item", "count", "components", "addedAt");
+  private static final Set<String> COINS = Set.of("type", "id", "currency", "amount", "addedAt");
+  private static final Set<String> COMMAND = Set.of("type", "id", "command", "addedAt");
+  private static final Set<String> POKEMON = Set.of("type", "id", "species", "pool", "legendary", "level", "ivs", "min_perfect_ivs", "alpha", "shiny", "ignore_generation", "ignore_level_cap", "addedAt");
 
   private PaseRewardJson() {}
 
@@ -92,7 +92,7 @@ final class PaseRewardJson {
         }
         default -> throw bad("reward_type", "Tipo de premio desconocido: %s", type);
       };
-      return r;
+      return o.has("addedAt") ? r.withAddedAt(integerLong(o, "addedAt")) : r;
     } catch (PaseDataException e) {
       throw bad(e);
     } catch (IllegalStateException | UnsupportedOperationException | ClassCastException | NumberFormatException e) {
@@ -143,6 +143,7 @@ final class PaseRewardJson {
         o.addProperty("ignore_level_cap", s.ignoreLevelCap());
       }
     }
+    if (r.addedAt() > 0) o.addProperty("addedAt", r.addedAt());
     return o;
   }
 

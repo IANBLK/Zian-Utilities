@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.zianblk.zianutilities.core.config.WeightedList;
 import com.zianblk.zianutilities.core.config.WeightedList.Problem;
 import com.zianblk.zianutilities.core.config.WeightedList.Row;
+import com.zianblk.zianutilities.core.pase.LevelEvent;
 import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.pase.PaseReward;
 import com.zianblk.zianutilities.core.pase.PaseRules;
@@ -158,6 +159,48 @@ class SeasonDraftTest {
     Prize later = player.prizes.values().stream().filter(z -> z.level == 5 && z.track == Prize.Track.FREE).findFirst().orElseThrow();
     assertEquals(edited.level(5).free().get(0), later.reward, "what is earned from now on uses the edited rewards");
     assertNotEquals(example.level(1).free(), edited.level(1).free());
+  }
+
+  private int newPrizesAt(long addedAt, Long eventAt) {
+    var rules = PaseRules.defaults();
+    var player = new PlayerPase(UUID.randomUUID());
+    String season = "temporada-2";
+    player.progress(season).xp = 3L * rules.xpPerLevel();
+    if (eventAt != null) player.events.add(new LevelEvent(season, 2, false, eventAt));
+    var d = SeasonDraft.of(example);
+    var added = PaseReward.item("minecraft:bedrock", 1, null).withAddedAt(addedAt);
+    d.add(Track.FREE, 2, added, 1);
+    String id = d.list(Track.FREE, 2).get(d.list(Track.FREE, 2).size() - 1).payload().id();
+    var edited = d.toRewards();
+    PrizePlanner.sync(player, rules, List.of(season), s -> edited, 5L);
+    return player.prizes.containsKey(Prize.idOf(season, Prize.Track.FREE, 2, id)) ? 1 : 0;
+  }
+
+  @Test void aRewardAddedLaterIsNotGivenForLevelsReachedBefore() {
+    assertEquals(0, newPrizesAt(1000, 500L), "level reached before the reward was added");
+    assertEquals(1, newPrizesAt(1000, 2000L), "level reached after it was added");
+    assertEquals(0, newPrizesAt(1000, null), "no level event left: it was reached long ago");
+    assertEquals(1, newPrizesAt(0, null), "a reward without addedAt behaves as always");
+  }
+
+  @Test void addedAtSurvivesTheFileAndOldFilesHaveNone() {
+    var d = SeasonDraft.of(example);
+    d.add(Track.FREE, 2, PaseReward.item("minecraft:apple", 1, null).withAddedAt(1234), 1);
+    String json = PaseRewardJson.toJson(d.toRewards());
+    assertTrue(json.contains("\"addedAt\": 1234"));
+    var back = PaseRewardJson.parseSeason(json, 200);
+    assertEquals(1234, back.level(2).free().get(back.level(2).free().size() - 1).addedAt());
+    assertFalse(PaseRewardJson.toJson(example).contains("addedAt"));
+    assertEquals(0, PaseRewardJson.parseSeason(PaseRewardJson.toJson(example), 200).level(2).free().get(0).addedAt());
+    assertTrue(d.setQuantity(Track.FREE, 2, d.list(Track.FREE, 2).size() - 1, 5));
+    assertEquals(1234, d.list(Track.FREE, 2).get(d.list(Track.FREE, 2).size() - 1).payload().addedAt(), "editing the quantity keeps addedAt");
+  }
+
+  @Test void unavailableLootEntriesNeverComeOutOfTheRoll() {
+    var gone = PaseReward.item("ghostmod:ruby", 1, null);
+    var ok = PaseReward.item("minecraft:dirt", 1, null);
+    var season = new SeasonRewards(10, java.util.Map.of(), 5, List.of(new LootTable.Entry(50, gone), new LootTable.Entry(1, ok))).withUnavailableLootOff(r -> r.equals(gone));
+    for (long seed = 0; seed < 100; seed++) assertEquals(ok, LootTable.draw(season.loot(), seed));
   }
 
   @Test void modelTextsAreInTheLanguageFiles() throws Exception {

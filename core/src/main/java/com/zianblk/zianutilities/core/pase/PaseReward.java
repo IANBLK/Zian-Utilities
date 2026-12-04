@@ -3,7 +3,7 @@ package com.zianblk.zianutilities.core.pase;
 import java.util.List;
 
 /** One reward as the admin wrote it. Plain data: the Minecraft side turns it into a real item, coins, Pokemon or command. */
-public record PaseReward(Kind kind, String item, int count, String components, String currency, long amount, String command, PokemonSpec pokemon, String id) {
+public record PaseReward(Kind kind, String item, int count, String components, String currency, long amount, String command, PokemonSpec pokemon, String id, long addedAt) {
   public enum Kind { ITEM, COINS, POKEMON, COMMAND }
 
   /** Filter of a random species: any, only legendary ones, or none of them. */
@@ -26,7 +26,13 @@ public record PaseReward(Kind kind, String item, int count, String components, S
     }
   }
 
+  /** The first eight fields and no {@code addedAt}: how every reward written before the editor existed reads. */
+  public PaseReward(Kind kind, String item, int count, String components, String currency, long amount, String command, PokemonSpec pokemon, String id) {
+    this(kind, item, count, components, currency, amount, command, pokemon, id, 0);
+  }
+
   public PaseReward {
+    if (addedAt < 0) throw PaseDataException.range("addedAt", 0, Long.MAX_VALUE);
     switch (kind) {
       case ITEM -> {
         if (item == null || item.isBlank()) throw PaseDataException.missing("id");
@@ -46,7 +52,10 @@ public record PaseReward(Kind kind, String item, int count, String components, S
   }
 
   /** The id this reward has inside its level and track (null for loot-table entries); it is what makes the prize id stable. */
-  public PaseReward withId(String newId) { return new PaseReward(kind, item, count, components, currency, amount, command, pokemon, newId); }
+  public PaseReward withId(String newId) { return new PaseReward(kind, item, count, components, currency, amount, command, pokemon, newId, addedAt); }
+
+  /** When the editor added it (epoch ms); 0 = it was always there. A reward added later is not given for levels reached before that moment. */
+  public PaseReward withAddedAt(long millis) { return new PaseReward(kind, item, count, components, currency, amount, command, pokemon, id, millis); }
 
   public static PaseReward item(String id, int count, String components) { return new PaseReward(Kind.ITEM, id, count, components, null, 0, null, null, null); }
 
