@@ -9,10 +9,13 @@ import java.util.UUID;
 
 /** The weighted roll of the extra levels. The same seed always gives the same entry, so claiming twice cannot change the result. */
 public final class LootTable {
-  public record Entry(int weight, PaseReward reward) {
+  /** {@code enabled} false keeps the entry in the file but out of the roll (the in-game editor switches it). */
+  public record Entry(int weight, PaseReward reward, boolean enabled) {
     public Entry {
       if (weight < 1 || weight > 1_000_000) throw PaseDataException.range("weight", 1, 1_000_000);
     }
+
+    public Entry(int weight, PaseReward reward) { this(weight, reward, true); }
   }
 
   private LootTable() {}
@@ -20,10 +23,11 @@ public final class LootTable {
   /** null when the table is empty. */
   public static PaseReward draw(List<Entry> entries, long seed) {
     long total = 0;
-    for (Entry e : entries) total += e.weight();
+    for (Entry e : entries) if (e.enabled()) total += e.weight();
     if (total <= 0) return null;
     long roll = new SplittableRandom(seed).nextLong(total);
     for (Entry e : entries) {
+      if (!e.enabled()) continue;
       roll -= e.weight();
       if (roll < 0) return e.reward();
     }

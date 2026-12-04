@@ -35,7 +35,7 @@ final class PaseRewardJson {
   private static final Set<String> SEASON = Set.of("formatVersion", "levelCap", "levels", "extra");
   private static final Set<String> LEVEL = Set.of("free", "premium");
   private static final Set<String> EXTRA = Set.of("every", "loot");
-  private static final Set<String> LOOT = Set.of("weight", "reward");
+  private static final Set<String> LOOT = Set.of("weight", "reward", "enabled");
   private static final Set<String> ITEM = Set.of("type", "id", "item", "count", "components");
   private static final Set<String> COINS = Set.of("type", "id", "currency", "amount");
   private static final Set<String> COMMAND = Set.of("type", "id", "command");
@@ -181,7 +181,7 @@ final class PaseRewardJson {
               if (!el.isJsonObject()) throw bad("type_object", "«%s» debe ser un objeto", "extra.loot");
               JsonObject entry = el.getAsJsonObject();
               unknown(entry, LOOT, "extra.loot");
-              loot.add(new LootTable.Entry(integer(entry, "weight"), reward(object(entry, "reward"))));
+              loot.add(new LootTable.Entry(integer(entry, "weight"), reward(object(entry, "reward")), !entry.has("enabled") || bool(entry, "enabled")));
             } catch (PaseDataException wrong) {
               throw bad("in_loot", "En extra.loot: %s", bad(wrong));
             } catch (LocalizedException.Argument wrong) {
@@ -236,6 +236,7 @@ final class PaseRewardJson {
     for (LootTable.Entry e : s.loot()) {
       JsonObject o = new JsonObject();
       o.addProperty("weight", e.weight());
+      if (!e.enabled()) o.addProperty("enabled", false);
       o.add("reward", toJson(e.reward()));
       loot.add(o);
     }
