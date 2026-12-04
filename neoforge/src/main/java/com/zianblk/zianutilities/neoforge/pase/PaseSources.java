@@ -231,6 +231,8 @@ public final class PaseSources {
     MissionDef def = null;
     var view = PaseModule.engine.view(p.getUUID());
     if (view != null) for (var line : view.missions()) if (line.def().id().equals(missionId)) def = line.def();
+    var weekly = PaseModule.engine.weekly(p.getUUID());
+    if (def == null && weekly != null) for (var line : weekly.lines()) if (line.def().id().equals(missionId)) def = line.def();
     if (def == null || def.type() != MissionType.DELIVER_ITEMS) {
       p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));
       return;

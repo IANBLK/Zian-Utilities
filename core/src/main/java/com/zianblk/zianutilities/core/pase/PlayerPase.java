@@ -45,6 +45,15 @@ public final class PlayerPase {
   /** Caps the player was already told about today ("day" or a source name). */
   public final Set<String> warned = new HashSet<>();
 
+  /** The first day (ISO date) of the week the weekly counters below belong to; any other week wipes them. */
+  public String weekStart = "";
+  /** Weekly challenge XP earned this week (counts against the weekly cap only). */
+  public long weeklyXp;
+  public final Map<String, Integer> weeklyProgress = new HashMap<>();
+  public final Set<String> weeklyDone = new HashSet<>();
+  /** This week's distinct trades, "challenge:villager:level" (the daily set is wiped every day, this one is not). */
+  public final Set<String> weeklyTrades = new HashSet<>();
+
   /** Set when the stored file could not be read: the engine then leaves the player alone and the file is never overwritten. */
   public boolean locked;
   public boolean dirty;
@@ -60,16 +69,20 @@ public final class PlayerPase {
 
   /** What a mission delivery can change (counters, XP, level events); {@link #restore} undoes it when the delivery cannot be saved. */
   public static final class Snapshot {
-    private final long baseToday, finalToday;
+    private final long baseToday, finalToday, weeklyXp;
     private final boolean dirty;
-    private final Map<String, Integer> perSource, missionProgress;
-    private final Set<String> missionDone, trades, warned;
+    private final Map<String, Integer> perSource, missionProgress, weeklyProgress;
+    private final Set<String> missionDone, trades, warned, weeklyDone, weeklyTrades;
     private final Map<String, long[]> xp = new LinkedHashMap<>();
     private final List<LevelEvent> events;
 
     private Snapshot(PlayerPase p) {
       baseToday = p.baseToday;
       finalToday = p.finalToday;
+      weeklyXp = p.weeklyXp;
+      weeklyProgress = new HashMap<>(p.weeklyProgress);
+      weeklyDone = new HashSet<>(p.weeklyDone);
+      weeklyTrades = new HashSet<>(p.weeklyTrades);
       dirty = p.dirty;
       perSource = new HashMap<>(p.perSource);
       missionProgress = new HashMap<>(p.missionProgress);
@@ -86,6 +99,13 @@ public final class PlayerPase {
   public void restore(Snapshot s) {
     baseToday = s.baseToday;
     finalToday = s.finalToday;
+    weeklyXp = s.weeklyXp;
+    weeklyProgress.clear();
+    weeklyProgress.putAll(s.weeklyProgress);
+    weeklyDone.clear();
+    weeklyDone.addAll(s.weeklyDone);
+    weeklyTrades.clear();
+    weeklyTrades.addAll(s.weeklyTrades);
     dirty = s.dirty;
     perSource.clear();
     perSource.putAll(s.perSource);
@@ -106,6 +126,13 @@ public final class PlayerPase {
       pr.extraXp = v[1];
       seasons.put(k, pr);
     });
+  }
+
+  public void clearWeekly() {
+    weeklyXp = 0;
+    weeklyProgress.clear();
+    weeklyDone.clear();
+    weeklyTrades.clear();
   }
 
   public void clearDaily() {

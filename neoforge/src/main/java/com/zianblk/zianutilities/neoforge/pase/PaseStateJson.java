@@ -89,6 +89,12 @@ final class PaseStateJson {
     if (o.has("missionDone")) for (JsonElement e : o.getAsJsonArray("missionDone")) p.missionDone.add(missionId(e.getAsString()));
     if (o.has("trades")) for (JsonElement e : o.getAsJsonArray("trades")) p.trades.add(missionId(e.getAsString()));
     if (o.has("warned")) for (JsonElement e : o.getAsJsonArray("warned")) p.warned.add(e.getAsString());
+    /* Weekly challenges (added with the config version 3): optional, a file written before has none. */
+    if (o.has("weekStart")) p.weekStart = o.get("weekStart").getAsString();
+    if (o.has("weeklyXp")) p.weeklyXp = nonNegative(o, "weeklyXp");
+    if (o.has("weeklyProgress")) for (var e : o.getAsJsonObject("weeklyProgress").entrySet()) p.weeklyProgress.put(e.getKey(), e.getValue().getAsInt());
+    if (o.has("weeklyDone")) for (JsonElement e : o.getAsJsonArray("weeklyDone")) p.weeklyDone.add(e.getAsString());
+    if (o.has("weeklyTrades")) for (JsonElement e : o.getAsJsonArray("weeklyTrades")) p.weeklyTrades.add(e.getAsString());
     return p;
   }
 
@@ -162,6 +168,11 @@ final class PaseStateJson {
     o.add("missionDone", strings(p.missionDone));
     o.add("trades", strings(p.trades));
     o.add("warned", strings(p.warned));
+    o.addProperty("weekStart", p.weekStart);
+    o.addProperty("weeklyXp", p.weeklyXp);
+    o.add("weeklyProgress", ints(p.weeklyProgress));
+    o.add("weeklyDone", strings(p.weeklyDone));
+    o.add("weeklyTrades", strings(p.weeklyTrades));
     return new GsonBuilder().setPrettyPrinting().create().toJson(o) + "\n";
   }
 

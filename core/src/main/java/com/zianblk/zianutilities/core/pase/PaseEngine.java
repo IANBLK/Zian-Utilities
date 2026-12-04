@@ -22,13 +22,19 @@ public final class PaseEngine {
     PlayerPase get(UUID id);
   }
 
-  public record MissionResult(MissionDef def, int progress, int target, boolean completed, GrantResult grant) {
+  /** {@code weekly}: a weekly challenge (its XP comes from the weekly cap, not the daily one). */
+  public record MissionResult(MissionDef def, int progress, int target, boolean completed, GrantResult grant, boolean weekly) {
+    public MissionResult(MissionDef def, int progress, int target, boolean completed, GrantResult grant) { this(def, progress, target, completed, grant, false); }
+
     public MissionType type() { return def.type(); }
   }
 
   public record MissionLine(MissionDef def, int progress, int target, int xp, boolean done) {
     public MissionType type() { return def.type(); }
   }
+
+  /** The weekly challenges of a player: the lines, the XP earned this week and the weekly cap. */
+  public record WeeklyView(List<MissionLine> lines, long xp, long cap) {}
 
   /** NOT_OPEN: not on today's board or already done. NOTHING: the player has none of it. CAP: today's mission XP is used up, so nothing is taken. */
   public enum DeliverStatus { DELIVERED, NOT_OPEN, NOTHING, CAP, SAVE_FAILED, LOCKED }
@@ -71,6 +77,11 @@ public final class PaseEngine {
     return local.minusHours(rules.resetTime().getHour()).minusMinutes(rules.resetTime().getMinute()).toLocalDate();
   }
 
+  /** The first day of the game week of an instant: the last reset day (Monday by default) on or before its game day, which already counts the reset hour. */
+  public LocalDate weekOf(Instant instant) {
+    return dayOf(instant).with(java.time.temporal.TemporalAdjusters.previousOrSame(rules.weekly().resetDay()));
+  }
+
   /** Moves to the next season if the current one has ended. True if it changed. */
   public boolean rollSeason() {
     return seasons.rollTo(clock.instant(), rules.seasonMonths(), rules.zone());
@@ -99,6 +110,13 @@ public final class PaseEngine {
       p.dirty = true;
       Set<String> keep = Set.of(seasons.current().id(), seasons.previous() == null ? "" : seasons.previous().id());
       p.explored.keySet().removeIf(k -> !keep.contains(k));
+    }
+    /* Only a later week wipes the weekly counters: a clock that went back never erases a week that counted. */
+    String week = weekOf(now).toString();
+    if (p.weekStart.isEmpty() || week.compareTo(p.weekStart) > 0) {
+      p.clearWeekly();
+      p.weekStart = week;
+      p.dirty = true;
     }
     return p;
   }
@@ -224,6 +242,14 @@ public final class PaseEngine {
     return out;
   }
 
+  /** This week's challenges, plus any pool challenge this player already started or finished this week (a reload may have changed the draw). */
+  private List<MissionDef> weekBoard(PlayerPase p) {
+    List<MissionDef> out = new ArrayList<>(MissionBoard.forWeek(LocalDate.parse(p.weekStart), rules));
+    for (MissionDef d : rules.weekly().pool())
+      if (!out.contains(d) && (p.weeklyProgress.containsKey(d.id()) || p.weeklyDone.contains(d.id()))) out.add(d);
+    return out;
+  }
+
   /** True if today's set has a mission of this type the player has not finished. */
   public boolean missionOpen(UUID id, MissionType type) { return missionOpen(id, type, d -> true); }
 
@@ -231,6 +257,7 @@ public final class PaseEngine {
     PlayerPase p = open(id, clock.instant());
     if (p == null) return false;
     for (MissionDef d : board(p)) if (d.type() == type && !p.missionDone.contains(d.id()) && matches.test(d)) return true;
+    for (MissionDef d : weekBoard(p)) if (d.type() == type && !p.weeklyDone.contains(d.id()) && matches.test(d)) return true;
     return false;
   }
 
@@ -242,6 +269,11 @@ public final class PaseEngine {
     for (MissionDef def : board(p)) {
       if (def.type() != type || !matches.test(def)) continue;
       MissionResult r = advance(p, def, amount, distinctKey);
+      if (r != null) out.add(r);
+    }
+    for (MissionDef def : weekBoard(p)) {
+      if (def.type() != type || !matches.test(def)) continue;
+      MissionResult r = advanceWeekly(p, def, amount, distinctKey);
       if (r != null) out.add(r);
     }
     return out;
@@ -265,6 +297,33 @@ public final class PaseEngine {
     return new MissionResult(def, now, def.target(), true, grant(p.id, PaseRules.MISSION, def.xp()));
   }
 
+  private MissionResult advanceWeekly(PlayerPase p, MissionDef def, int amount, String distinctKey) {
+    String k = def.id();
+    if (p.weeklyDone.contains(k)) return null;
+    if (distinctKey != null && !p.weeklyTrades.add(k + ":" + distinctKey)) return null;
+    int now = Math.min(def.target(), p.weeklyProgress.getOrDefault(k, 0) + amount);
+    p.weeklyProgress.put(k, now);
+    p.dirty = true;
+    if (now < def.target()) return new MissionResult(def, now, def.target(), false, GrantResult.NOTHING, true);
+    p.weeklyDone.add(k);
+    return new MissionResult(def, now, def.target(), true, grantWeekly(p, def.xp()), true);
+  }
+
+  /**
+   * XP of a weekly challenge: outside the daily cap and the mission cap, with its own cap per week. No x2 (the boost belongs to the daily XP),
+   * previous season first like every other source.
+   */
+  private GrantResult grantWeekly(PlayerPase p, int xp) {
+    long take = Math.min(xp, Math.max(0, rules.weekly().weeklyCap() - p.weeklyXp));
+    if (take <= 0) return new GrantResult(0, GrantResult.Limit.SOURCE, List.of());
+    p.weeklyXp += take;
+    p.dirty = true;
+    List<LevelEvent> events = new ArrayList<>();
+    long applied = distribute(p, take, 1, true, clock.instant(), events);
+    addEvents(p, events);
+    return new GrantResult(applied, take < xp ? GrantResult.Limit.SOURCE : GrantResult.Limit.NONE, List.copyOf(events));
+  }
+
   /**
    * Hands in items for a delivery mission. {@code have} is how many matching items the player carries. It takes at most what is
    * missing, records the progress, saves, and only then tells the caller to remove {@code taken} items. If the save fails the
@@ -275,6 +334,9 @@ public final class PaseEngine {
     if (p == null) return new Delivery(DeliverStatus.LOCKED, 0, null);
     MissionDef def = null;
     for (MissionDef d : board(p)) if (d.id().equals(missionId) && d.type() == MissionType.DELIVER_ITEMS && !p.missionDone.contains(d.id())) def = d;
+    MissionDef weeklyDef = null;
+    if (def == null) for (MissionDef d : weekBoard(p)) if (d.id().equals(missionId) && d.type() == MissionType.DELIVER_ITEMS && !p.weeklyDone.contains(d.id())) weeklyDef = d;
+    if (def == null && weeklyDef != null) return deliverWeekly(p, weeklyDef, have, saver);
     if (def == null) return new Delivery(DeliverStatus.NOT_OPEN, 0, null);
     int n = Math.min(have, def.target() - p.missionProgress.getOrDefault(def.id(), 0));
     if (n <= 0) return new Delivery(DeliverStatus.NOTHING, 0, null);
@@ -289,6 +351,22 @@ public final class PaseEngine {
     } catch (IOException | RuntimeException failure) {
       p.restore(before);
       warn.accept("No se pudo guardar la entrega de " + id + " (" + def.id() + "): " + failure);
+      return new Delivery(DeliverStatus.SAVE_FAILED, 0, null);
+    }
+    return new Delivery(DeliverStatus.DELIVERED, n, r);
+  }
+
+  private Delivery deliverWeekly(PlayerPase p, MissionDef def, int have, PrizeClaimer.Saver saver) {
+    int n = Math.min(have, def.target() - p.weeklyProgress.getOrDefault(def.id(), 0));
+    if (n <= 0) return new Delivery(DeliverStatus.NOTHING, 0, null);
+    if (p.weeklyXp >= rules.weekly().weeklyCap()) return new Delivery(DeliverStatus.CAP, 0, null);
+    PlayerPase.Snapshot before = p.snapshot();
+    MissionResult r = advanceWeekly(p, def, n, null);
+    try {
+      saver.save(p);
+    } catch (IOException | RuntimeException failure) {
+      p.restore(before);
+      warn.accept("No se pudo guardar la entrega semanal de " + p.id + " (" + def.id() + "): " + failure);
       return new Delivery(DeliverStatus.SAVE_FAILED, 0, null);
     }
     return new Delivery(DeliverStatus.DELIVERED, n, r);
@@ -328,6 +406,16 @@ public final class PaseEngine {
     return new View(cur.id(), (int) (pr.xp / per), pr.xp % per, per, rules.levels(), (int) (pr.extraXp / rules.extraLevelXp()), rules.maxExtraLevels(),
         pr.extraXp % rules.extraLevelXp(), prev == null ? null : prev.id(), (int) (prevXp / per), prevXp >= rules.totalXp(), boost, capTotal, capLeft, days,
         p.premium.contains(cur.id()), List.copyOf(lines));
+  }
+
+  /** The weekly challenges of a player right now, or null if the player's file is locked. */
+  public WeeklyView weekly(UUID id) {
+    PlayerPase p = open(id, clock.instant());
+    if (p == null) return null;
+    List<MissionLine> lines = new ArrayList<>();
+    for (MissionDef d : weekBoard(p))
+      lines.add(new MissionLine(d, p.weeklyProgress.getOrDefault(d.id(), 0), d.target(), d.xp(), p.weeklyDone.contains(d.id())));
+    return new WeeklyView(List.copyOf(lines), p.weeklyXp, rules.weekly().weeklyCap());
   }
 
   /** Marks the paid track of a season. P2 calls this from the Tebex command. */
