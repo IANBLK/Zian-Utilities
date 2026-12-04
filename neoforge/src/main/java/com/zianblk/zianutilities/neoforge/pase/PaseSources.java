@@ -256,6 +256,7 @@ public final class PaseSources {
       }
       case NOTHING -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNothing(PaseMessages.missionTitle(def))));
       case CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverCap()));
+      case WEEK_CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverWeekCap()));
       case SAVE_FAILED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverSaveFailed()));
       case LOCKED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverConfigLocked()));
       default -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));

@@ -137,6 +137,10 @@ final class PaseMessages {
     return Tr.c("zianutilities.pase.deliver.cap", "Hoy ya has cobrado todo el XP de misiones: no se entrega nada, vuelve mañana.").withStyle(ChatFormatting.YELLOW);
   }
 
+  static Component deliverWeekCap() {
+    return Tr.c("zianutilities.pase.deliver.week_cap", "Esta semana ya has cobrado todo el XP de los retos semanales: no se entrega nada, vuelve cuando se reinicien.").withStyle(ChatFormatting.YELLOW);
+  }
+
   static Component deliverSaveFailed() {
     return Tr.c("zianutilities.pase.deliver.save_failed", "No se pudo guardar la entrega: no se ha quitado nada de tu inventario. Inténtalo de nuevo.").withStyle(ChatFormatting.RED);
   }
@@ -173,6 +177,7 @@ final class PaseMessages {
 
   /** "day" is the daily total; anything else is the name of a source. */
   static Component capReached(String cap, String resetTime) {
+    if ("week".equals(cap)) return Tr.c("zianutilities.pase.msg.cap_week", "Has alcanzado el tope semanal de XP de los retos de la semana.").withStyle(ChatFormatting.YELLOW);
     return "day".equals(cap)
         ? Tr.c("zianutilities.pase.msg.cap_day", "Has alcanzado el tope diario de XP del pase. Vuelve mañana a las %s.", resetTime).withStyle(ChatFormatting.YELLOW)
         : Tr.c("zianutilities.pase.msg.cap_source", "Has alcanzado el tope diario de XP de %s.", sourceName(cap)).withStyle(ChatFormatting.YELLOW);
