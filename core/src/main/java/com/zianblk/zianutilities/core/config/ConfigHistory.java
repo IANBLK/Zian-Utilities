@@ -53,6 +53,13 @@ public final class ConfigHistory {
         return target;
     }
 
+    /** Like {@link #backup()}, but does nothing (returns null) when the newest copy already has exactly the content of the file. */
+    public Path backupIfChanged() throws IOException {
+        List<Path> all = backups();
+        if (!all.isEmpty() && StorageFiles.exists(file) && java.util.Arrays.equals(StorageFiles.readAllBytes(all.getLast()), StorageFiles.readAllBytes(file))) return null;
+        return backup();
+    }
+
     /** Drops a copy returned by {@link #backup()} when the write it protected failed. */
     public void discard(Path backup) throws IOException {
         if (backup != null) StorageFiles.deleteIfExists(backup);

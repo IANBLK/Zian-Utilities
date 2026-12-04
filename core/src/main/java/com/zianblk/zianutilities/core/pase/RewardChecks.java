@@ -33,6 +33,9 @@ public final class RewardChecks {
     return null;
   }
 
+  /** A row being added: it never gets the exception for commands already in the file (it would let an OP 2 duplicate one). */
+  public static Problem checkForAdd(PaseReward r, boolean op4, Set<String> whitelist) { return check(r, op4, whitelist, Set.of()); }
+
   /** Every translatable text of the editor model, so a test can compare them with the language files. */
   public static final List<String[]> TEXTS = List.of(
       new String[] {com.zianblk.zianutilities.core.config.WeightedList.ERR_WEIGHT, com.zianblk.zianutilities.core.config.WeightedList.ES_WEIGHT},

@@ -438,6 +438,8 @@ public final class PaseEngine {
     PlayerPase p = open(id, clock.instant());
     if (p == null) return false;
     boolean changed = value ? p.premium.add(seasonId) : p.premium.remove(seasonId);
+    if (value) p.premiumSince.putIfAbsent(seasonId, clock.millis());
+    else p.premiumSince.remove(seasonId);
     p.dirty |= changed;
     return changed;
   }

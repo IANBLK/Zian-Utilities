@@ -28,7 +28,8 @@ public final class PrizePlanner {
         if (entry == null) continue;
         long reached = reachedAt(p, season, level);
         added += add(p, season, Prize.Track.FREE, level, entry.free(), now, reached);
-        if (premium) added += add(p, season, Prize.Track.PREMIUM, level, entry.premium(), now, reached);
+        /* The paid reward is earned when both things are true, the level reached and the premium bought: the later of the two counts. */
+        if (premium) added += add(p, season, Prize.Track.PREMIUM, level, entry.premium(), now, Math.max(reached, p.premiumSince.getOrDefault(season, 0L)));
       }
       if (!premium) continue;
       long extra = pr.extraXp / rules.extraLevelXp();
