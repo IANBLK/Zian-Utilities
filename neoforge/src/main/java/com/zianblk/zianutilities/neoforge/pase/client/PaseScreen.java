@@ -316,7 +316,7 @@ public final class PaseScreen extends ResponsiveScreen {
   private String shortName(Reward r, ItemStack stack) {
     return switch (r.kind()) {
       case ITEM -> (stack.isEmpty() ? nice(r.text()) : stack.getHoverName().getString()) + (r.amount() > 1 ? " ×" + r.amount() : "");
-      case COINS -> num(r.amount()) + " " + nice(r.text());
+      case COINS -> num(r.amount()) + " " + itemName(r.text());
       case POKEMON -> r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text());
       case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
     };
@@ -333,10 +333,16 @@ public final class PaseScreen extends ResponsiveScreen {
         ItemStack s = item(r.text());
         yield (r.amount() > 1 ? r.amount() + "x " : "") + (s.isEmpty() ? nice(r.text()) : s.getHoverName().getString());
       }
-      case COINS -> num(r.amount()) + " " + nice(r.text());
+      case COINS -> num(r.amount()) + " " + itemName(r.text());
       case POKEMON -> (r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text())) + " " + Tr.s("zianutilities.pase.ui.pokemon_level", "(nivel %s)", r.amount());
       case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
     };
+  }
+
+  /** The client's translated item name (AveCoins: "Moneda de Cobre"), or the id made readable if the item is unknown. */
+  private static String itemName(String id) {
+    ItemStack s = item(id);
+    return s.isEmpty() ? nice(id) : s.getHoverName().getString();
   }
 
   private static String nice(String id) {
