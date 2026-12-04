@@ -982,8 +982,6 @@
   "zianutilities.pase.ui.go_first_claim_tip": "Goes to the page of the first claimable reward",
   "zianutilities.pase.ui.retry_delivery": "Retry delivery (%s)",
   "zianutilities.pase.ui.retry_delivery_btn": "Retry delivery",
-  "zianutilities.pase.ui.card_missing_one": "Needs",
-  "zianutilities.pase.ui.card_missing_many": "Needs",
   "zianutilities.pase.ui.card_missing_xp": "%s XP",
   "zianutilities.pase.ui.tip_missing_one": "%s XP left to reach: %s",
   "zianutilities.pase.ui.tip_missing_many": "%s XP left to reach: %s",
@@ -997,5 +995,8 @@
   "zianutilities.pase.ui.roulette_pending": "Pending: it could not be delivered. Free some inventory space and press Retry delivery.",
   "zianutilities.pase.ui.weekly_title": "This week's challenges",
   "zianutilities.pase.ui.weekly_reset": "Resets in %s",
-  "zianutilities.pase.ui.weekly_xp": "Week XP: %s / %s"
+  "zianutilities.pase.ui.weekly_xp": "Week XP: %s / %s",
+  "zianutilities.pase.ui.card_missing_full_one": "%s XP left",
+  "zianutilities.pase.ui.card_missing_full_many": "%s XP left",
+  "zianutilities.pase.ui.card_store": "Store"
 }

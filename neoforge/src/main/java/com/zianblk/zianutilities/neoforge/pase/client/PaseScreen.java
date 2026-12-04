@@ -30,7 +30,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 16, NAVBAR = 22, NAV_BTN_H = 18;
-  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
+  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
 
@@ -153,30 +153,83 @@ public final class PaseScreen extends ResponsiveScreen {
     g.renderOutline(x, y, w, h, ZianTheme.BUTTON_DISABLED);
   }
 
-  /** Text wrapped to {@code w} and centered on {@code cx}, at most {@code lines} lines; a longer text ends in an ellipsis. */
-  private void wrapped(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
-    /* A single word wider than the card (a currency name) is drawn smaller instead of being cut in the middle. */
-    float scale = 1f;
-    for (String word : text.split(" ")) scale = Math.min(scale, (float) w / Math.max(1, font.width(word)));
-    if (scale >= 1f) {
-      wrappedPlain(g, text, cx, y, w, color, lines);
-      return;
-    }
-    scale = Math.max(0.6f, scale);
-    g.pose().pushPose();
-    g.pose().translate(cx, y, 0);
-    g.pose().scale(scale, scale, 1f);
-    wrappedPlain(g, text, 0, 0, (int) (w / scale), color, lines);
-    g.pose().popPose();
+  // ---------------------------------------------------------------- text helpers
+
+  /** -Dzian.gui.debugLayout=true: every text drawn through these helpers is recorded, and each frame logs ZIAN-LAYOUT-OVERLAP when two overlap or one leaves its box. */
+  private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
+  private record TextRect(String text, int x, int y, int w, int h, int[] box) {}
+  private final List<TextRect> rects = new ArrayList<>();
+  private final java.util.Set<String> reported = new java.util.HashSet<>();
+
+  private void track(String text, int x, int y, int w, int h, int[] box) {
+    if (DEBUG_LAYOUT && !text.isBlank()) rects.add(new TextRect(text, x, y, w, h, box));
   }
 
-  private void wrappedPlain(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
-    var parts = font.getSplitter().splitLines(text, w, net.minecraft.network.chat.Style.EMPTY);
-    for (int i = 0; i < Math.min(lines, parts.size()); i++) {
-      String line = parts.get(i).getString();
-      if (i == lines - 1 && parts.size() > lines) line = font.plainSubstrByWidth(line, w - font.width("…")) + "…";
-      g.drawCenteredString(font, line, cx, y + i * 9, color);
+  private void str(GuiGraphics g, String text, int x, int y, int color) {
+    str(g, text, x, y, color);
+    track(text, x, y, font.width(text), 8, null);
+  }
+
+  private void cstr(GuiGraphics g, String text, int cx, int y, int color) { cstr(g, text, cx, y, color, null); }
+
+  private void cstr(GuiGraphics g, String text, int cx, int y, int color, int[] box) {
+    cstr(g, text, cx, y, color);
+    track(text, cx - font.width(text) / 2, y, font.width(text), 8, box);
+  }
+
+  private void checkLayout() {
+    if (!DEBUG_LAYOUT) return;
+    for (int i = 0; i < rects.size(); i++) {
+      TextRect a = rects.get(i);
+      int[] box = a.box() == null ? new int[] {0, 0, width, height} : a.box();
+      if (a.x() < box[0] || a.y() < box[1] || a.x() + a.w() > box[2] || a.y() + a.h() > box[3]) report("fuera de su caja", a, null);
+      for (int j = i + 1; j < rects.size(); j++) {
+        TextRect b = rects.get(j);
+        if (a.x() < b.x() + b.w() && b.x() < a.x() + a.w() && a.y() < b.y() + b.h() && b.y() < a.y() + a.h()) report("solapado", a, b);
+      }
     }
+    rects.clear();
+  }
+
+  private void report(String why, TextRect a, TextRect b) {
+    String key = why + "|" + a.text() + "|" + (b == null ? "" : b.text());
+    if (reported.add(key)) org.slf4j.LoggerFactory.getLogger("ZianUtilities/PaseScreen").error("ZIAN-LAYOUT-OVERLAP {} '{}' [{},{} {}x{}]{}", why, a.text(), a.x(), a.y(), a.w(), a.h(),
+        b == null ? "" : " con '" + b.text() + "' [" + b.x() + "," + b.y() + " " + b.w() + "x" + b.h() + "]");
+  }
+
+  private String ellipsize(String text, int w) {
+    if (font.width(text) <= w) return text;
+    return font.plainSubstrByWidth(text, Math.max(1, w - font.width("…"))) + "…";
+  }
+
+  /** One centered line, one size: a text that does not fit ends in an ellipsis (the tooltip has the whole text). */
+  private void line(GuiGraphics g, String text, int cx, int y, int w, int color, int[] box) {
+    cstr(g, ellipsize(text, w), cx, y, color, box);
+  }
+
+  /** Words packed in lines of at most {@code w}; a word wider than that is cut with an ellipsis, and the last line ends in one when more text follows. */
+  private List<String> wrapLines(String text, int w, int max) {
+    List<String> all = new ArrayList<>();
+    String cur = "";
+    for (String word : text.split(" ")) {
+      word = ellipsize(word, w);
+      String t = cur.isEmpty() ? word : cur + " " + word;
+      if (font.width(t) <= w) cur = t;
+      else {
+        all.add(cur);
+        cur = word;
+      }
+    }
+    all.add(cur);
+    if (all.size() <= max) return all;
+    List<String> out = new ArrayList<>(all.subList(0, max));
+    out.set(max - 1, ellipsize(out.get(max - 1) + "…", w));
+    return out;
+  }
+
+  private void nameLines(GuiGraphics g, String text, int cx, int y, int w, int color, int max, int[] box) {
+    List<String> lines = wrapLines(text, w, max);
+    for (int i = 0; i < lines.size(); i++) cstr(g, lines.get(i), cx, y + i * 10, color, box);
   }
 
   @Override
@@ -185,7 +238,7 @@ public final class PaseScreen extends ResponsiveScreen {
     int x = left(), w = cw(), top = oy();
     // The title never runs under the header buttons (a season id can be long).
     int room = w - 64 - (state.previousId().isEmpty() ? 1 : 2) * (GAP + 78) - GAP;
-    g.drawString(font, font.plainSubstrByWidth(Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), room), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
+    str(g, font.plainSubstrByWidth(Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), room), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
     drawProgress(g, x, top + PROG_Y, w);
     int py = panelTop(), pb = panelBottom();
     box(g, x, py, w, pb - py);
@@ -195,9 +248,15 @@ public final class PaseScreen extends ResponsiveScreen {
     super.renderCanvas(g, mx, my, partial);
     if (tab == 0) drawNotice(g, x, w);
     if (roulette != null) {
+      rects.clear();
+      g.pose().pushPose();
+      g.pose().translate(0, 0, 300);
       drawRoulette(g, mx, my);
+      g.pose().popPose();
+      checkLayout();
       return;
     }
+    checkLayout();
     for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) tip = b.tip;
     if (!tip.isEmpty()) queueTooltip(tip);
   }
@@ -212,19 +271,20 @@ public final class PaseScreen extends ResponsiveScreen {
     g.pose().translate(ix, cy - 8, 0);
     g.pose().scale(2f, 2f, 1f);
     g.drawString(font, lvl, 0, 0, ZianTheme.GOLD);
+    track(lvl, ix, cy - 8, font.width(lvl) * 2, 16, null);
     g.pose().popPose();
     // Right: two lines, right aligned.
     int rw = 200, rr = x + w - 8;
     String days = Tr.s("zianutilities.pase.ui.days_left", "Quedan %s días", state.daysLeft()) + " · ";
     String prem = state.premium() ? Tr.s("zianutilities.pase.ui.premium_on", "Premium activo") : Tr.s("zianutilities.pase.ui.premium_off", "Tienda");
     int pw = font.width(prem);
-    g.drawString(font, prem, rr - pw, cy - 10, state.premium() ? LILAC : ZianTheme.TEXT_MUTED);
-    g.drawString(font, days, rr - pw - font.width(days), cy - 10, ZianTheme.TEXT);
+    str(g, prem, rr - pw, cy - 10, state.premium() ? LILAC : ZianTheme.TEXT_MUTED);
+    str(g, days, rr - pw - font.width(days), cy - 10, ZianTheme.TEXT);
     String today = Tr.s("zianutilities.pase.ui.today_xp", "XP de hoy: %s / %s", num(state.today()), num(state.capTotal())) + " · ";
     String boost = state.boost() ? Tr.s("zianutilities.pase.ui.boost_on", "x2 activo") : Tr.s("zianutilities.pase.ui.boost_off", "x2 inactivo");
     int bw = font.width(boost);
-    g.drawString(font, boost, rr - bw, cy + 2, state.boost() ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED);
-    g.drawString(font, today, rr - bw - font.width(today), cy + 2, ZianTheme.TEXT);
+    str(g, boost, rr - bw, cy + 2, state.boost() ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED);
+    str(g, today, rr - bw - font.width(today), cy + 2, ZianTheme.TEXT);
     // Center: bar with the XP text under it.
     int bx = ix + 8 + font.width(lvl) * 2, bwid = rr - rw - 8 - bx, by = cy - 9;
     long into = complete ? state.extraInto() : state.xpInto(), per = complete ? state.extraXp() : state.xpPerLevel();
@@ -234,7 +294,7 @@ public final class PaseScreen extends ResponsiveScreen {
     String xp = complete
         ? Tr.s("zianutilities.pase.ui.xp_extra", "%s / %s XP para el extra %s", num(into), num(per), state.extra() + 1)
         : Tr.s("zianutilities.pase.ui.xp_next", "%s / %s XP para el nivel %s", num(into), num(per), state.level() + 1);
-    g.drawCenteredString(font, xp, bx + bwid / 2, by + 14, ZianTheme.TEXT);
+    cstr(g, xp, bx + bwid / 2, by + 14, ZianTheme.TEXT);
   }
 
   private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
@@ -245,8 +305,8 @@ public final class PaseScreen extends ResponsiveScreen {
     /* The header is as tall as its tallest column (level, "(tú)", "hito"), plus a small gap; the block is centered in the panel. */
     int hdrLines = 1;
     for (Row r : rows) hdrLines = Math.max(hdrLines, 1 + (r.level() == curLevel && curLevel > 0 ? 1 : 0) + (!extra && r.level() % 10 == 0 ? 1 : 0));
-    int hdrH = hdrLines * 9, block = hdrH + 5 + CARD_H + (extra ? 0 : GAP + CARD_H);
-    int hy = py + Math.max(PAD, (panelBottom() - py - block) / 2), fy = hy + hdrH + 5, sy = fy + CARD_H + GAP;
+    int hdrH = hdrLines * 9, block = hdrH + HDR_GAP + CARD_H + (extra ? 0 : GAP + CARD_H);
+    int hy = py + Math.max(PAD, (panelBottom() - py - block) / 2), fy = hy + hdrH + HDR_GAP, sy = fy + CARD_H + GAP;
     for (int i = 0; i < rows.size(); i++) {
       Row row = rows.get(i);
       int cx = x0 + i * (cw + GAP) + cw / 2;
@@ -254,13 +314,13 @@ public final class PaseScreen extends ResponsiveScreen {
       String h = extra ? Tr.s("zianutilities.pase.ui.hdr_extra", "Extra %s", row.level()) : Tr.s("zianutilities.pase.ui.hdr_level", "Nivel %s", row.level());
       int color = you || hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, ly = hy + 1;
       // The level, then (you) and milestone each on their own line so no word is split.
-      wrapped(g, h, cx, ly, cw, color, 1);
-      if (you) wrapped(g, Tr.s("zianutilities.pase.ui.hdr_you", "(tú)"), cx, ly += 9, cw, color, 1);
-      if (hito) wrapped(g, Tr.s("zianutilities.pase.ui.hdr_milestone", "hito"), cx, ly + 9, cw, color, 1);
+      line(g, h, cx, ly, cw, color, null);
+      if (you) line(g, Tr.s("zianutilities.pase.ui.hdr_you", "(tú)"), cx, ly += 9, cw, color, null);
+      if (hito) line(g, Tr.s("zianutilities.pase.ui.hdr_milestone", "hito"), cx, ly + 9, cw, color, null);
     }
     int lx = left() + PAD + LABEL_W / 2, paidY = extra ? fy : sy;
-    if (!extra) g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.row_free", "GRATIS"), lx, fy + CARD_H / 2 - 4, ZianTheme.GOLD);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.row_premium", "PREMIUM"), lx, paidY + CARD_H / 2 - 4, LILAC);
+    if (!extra) cstr(g, Tr.s("zianutilities.pase.ui.row_free", "GRATIS"), lx, fy + CARD_H / 2 - 4, ZianTheme.GOLD);
+    cstr(g, Tr.s("zianutilities.pase.ui.row_premium", "PREMIUM"), lx, paidY + CARD_H / 2 - 4, LILAC);
     List<Component> tip = List.of();
     for (int i = 0; i < rows.size(); i++) {
       Row row = rows.get(i);
@@ -287,7 +347,10 @@ public final class PaseScreen extends ResponsiveScreen {
     else return;
     var lines = font.split(Component.literal(text), w - CLAIM_W - 2 * NAV_W - 4 * GAP);
     int n = Math.min(2, lines.size()), ty = footY() + (FOOT_H - n * 9) / 2 + 1;
-    for (int i = 0; i < n; i++) g.drawString(font, lines.get(i), x, ty + i * 9, ORANGE);
+    for (int i = 0; i < n; i++) {
+      g.drawString(font, lines.get(i), x, ty + i * 9, ORANGE);
+      track(text + "#" + i, x, ty + i * 9, font.width(lines.get(i)), 8, null);
+    }
   }
 
   private static List<Component> merge(List<Component> a, List<Component> b) { return b.isEmpty() ? a : b; }
@@ -310,17 +373,19 @@ public final class PaseScreen extends ResponsiveScreen {
     if (hito) g.renderOutline(x + 1, y + 1, w - 2, h - 2, border);
     g.fill(x, y, x + w, y + 3, track);
     int cx = x + w / 2, inner = w - 6;
+    int[] box = {x, y, x + w, y + h};
     boolean dim = st == CellState.CLAIMED || st == CellState.FUTURE || st == CellState.LOCKED;
-    g.drawCenteredString(font, String.valueOf(level), cx, y + 5, hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED);
+    /* Fixed zones that never touch: number, icon, name (2 lines at most), status (1 line). */
+    cstr(g, String.valueOf(level), cx, y + 5, hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, box);
     int bx = cx - 10, by = y + 15;
     g.fill(bx, by, bx + 20, by + 20, ZianTheme.PANEL);
     g.renderOutline(bx, by, 20, 20, ZianTheme.BUTTON_DISABLED);
     Reward first = c.rewards().get(0);
     ItemStack stack = first.kind() == Kind.ITEM ? item(first.text()) : ItemStack.EMPTY;
     if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
-    else g.drawCenteredString(font, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD);
+    else cstr(g, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD, box);
     String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
-    wrapped(g, name, cx, y + 38, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 3);
+    nameLines(g, name, cx, y + 40, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 2, box);
     if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, CLAIMED_SCRIM);
     int sc = switch (st) {
       case CLAIMED -> GREEN;
@@ -333,17 +398,11 @@ public final class PaseScreen extends ResponsiveScreen {
       case CLAIMED -> Tr.s("zianutilities.pase.ui.card_claimed", "Reclamada");
       case AVAILABLE -> Tr.s("zianutilities.pase.ui.card_available", "Disponible");
       case REVIEW, RETRY -> Tr.s("zianutilities.pase.ui.card_pending", "Pendiente");
-      case LOCKED -> Tr.s("zianutilities.pase.ui.card_shop", "Bloqueado · tienda");
+      case LOCKED -> Tr.s("zianutilities.pase.ui.card_store", "Tienda");
       default -> Tr.s("zianutilities.pase.ui.card_locked", "Bloqueada");
     };
-    if (missing > 0) {
-      /* "Faltan" and the number on two lines of their own: a long figure is shrunk, never split. */
-      fitLine(g, Tr.s(missing == 1 ? "zianutilities.pase.ui.card_missing_one" : "zianutilities.pase.ui.card_missing_many", missing == 1 ? "Falta" : "Faltan"), cx, y + h - 21, inner, sc);
-      fitLine(g, Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", num(missing)), cx, y + h - 12, inner, sc);
-    } else {
-      int lines = Math.min(2, font.split(Component.literal(label), inner).size());
-      wrapped(g, label, cx, y + h - 3 - lines * 9, inner, sc, 2);
-    }
+    if (missing > 0) label = missingLabel(missing, inner);
+    line(g, label, cx, y + h - 13, inner, sc, box);
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
     List<Component> tip = new ArrayList<>();
     for (Reward r : c.rewards()) tip.add(Component.literal(describe(r)));
@@ -364,14 +423,16 @@ public final class PaseScreen extends ResponsiveScreen {
     return PaseScreenModel.xpMissing(state.maxLevel(), state.xpPerLevel(), state.extraXp(), extra, level, state.level(), state.xpInto(), state.extra(), state.extraInto());
   }
 
-  /** One centered line that is shrunk (down to 60 %) when it does not fit, never cut or wrapped. */
-  private void fitLine(GuiGraphics g, String text, int cx, int y, int w, int color) {
-    float scale = Math.max(0.6f, Math.min(1f, (float) w / Math.max(1, font.width(text))));
-    g.pose().pushPose();
-    g.pose().translate(cx, y + (1 - scale) * 4, 0);
-    g.pose().scale(scale, scale, 1f);
-    g.drawCenteredString(font, text, 0, 0, color);
-    g.pose().popPose();
+  /** "Faltan 1.200 XP" when it fits the card, else "1.200 XP", else "1,2k XP": one size, one line (the tooltip has the exact figure). */
+  private String missingLabel(long missing, int w) {
+    String full = Tr.s(missing == 1 ? "zianutilities.pase.ui.card_missing_full_one" : "zianutilities.pase.ui.card_missing_full_many", missing == 1 ? "Falta %s XP" : "Faltan %s XP", num(missing));
+    if (font.width(full) <= w) return full;
+    String plain = Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", num(missing));
+    if (font.width(plain) <= w) return plain;
+    String compact = missing >= 1_000_000 ? String.format(Locale.ROOT, "%.1fM", missing / 1_000_000.0) : String.format(Locale.ROOT, "%.1fk", missing / 1000.0);
+    String lang = Minecraft.getInstance().options.languageCode;
+    if (lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es")) compact = compact.replace('.', ',');
+    return ellipsize(Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", compact), w);
   }
 
   private static String shortName(Reward r, ItemStack stack) {
@@ -463,15 +524,15 @@ public final class PaseScreen extends ResponsiveScreen {
     long since = (System.nanoTime() - received) / 1_000_000_000L;
     Geo geo = geo();
     int y = missionsTop();
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), width / 2, y, ZianTheme.GOLD);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", clock(Math.max(0, state.resetSeconds() - since))), width / 2, y + 11, ZianTheme.TEXT_MUTED);
-    if (state.missions().isEmpty()) g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, geo.dailyY() + 6, ZianTheme.TEXT_MUTED);
+    cstr(g, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), width / 2, y, ZianTheme.GOLD);
+    cstr(g, Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", clock(Math.max(0, state.resetSeconds() - since))), width / 2, y + 11, ZianTheme.TEXT_MUTED);
+    if (state.missions().isEmpty()) cstr(g, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, geo.dailyY() + 6, ZianTheme.TEXT_MUTED);
     missionRows(g, x, w, geo.dailyY(), geo.step(), state.missions());
     if (state.weekly().isEmpty()) return;
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.weekly_title", "Retos de la semana"), width / 2, geo.weeklyHeadY(), ZianTheme.GOLD);
+    cstr(g, Tr.s("zianutilities.pase.ui.weekly_title", "Retos de la semana"), width / 2, geo.weeklyHeadY(), ZianTheme.GOLD);
     String reset = Tr.s("zianutilities.pase.ui.weekly_reset", "Se reinicia en %s", clock(Math.max(0, state.weekResetSeconds() - since)));
     String earned = Tr.s("zianutilities.pase.ui.weekly_xp", "XP de la semana: %s / %s", num(state.weeklyXp()), num(state.weeklyCap()));
-    g.drawCenteredString(font, reset + " · " + earned, width / 2, geo.weeklyHeadY() + 11, ZianTheme.TEXT_MUTED);
+    cstr(g, reset + " · " + earned, width / 2, geo.weeklyHeadY() + 11, ZianTheme.TEXT_MUTED);
     missionRows(g, x, w, geo.weeklyY(), geo.step(), state.weekly());
   }
 
@@ -487,12 +548,12 @@ public final class PaseScreen extends ResponsiveScreen {
       int nameRoom = barX - (m.type() == MissionType.DELIVER_ITEMS && !m.done() ? GAP + DELIVER_W : 0) - GAP - (x + 6);
       String name = m.name().getString();
       if (font.width(name) > nameRoom) name = font.plainSubstrByWidth(name, Math.max(1, nameRoom - font.width("…"))) + "…";
-      g.drawString(font, name, x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
+      str(g, name, x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
       g.fill(barX, y + h / 2 - 4, barX + barW, y + h / 2 + 4, ZianTheme.PANEL);
       g.fill(barX, y + h / 2 - 4, barX + barW * Math.min(m.progress(), m.target()) / Math.max(1, m.target()), y + h / 2 + 4, ZianTheme.GOLD_DARK);
       String prog = m.done() ? "✔" : num(m.progress()) + "/" + num(m.target());
-      g.drawCenteredString(font, prog, barX + barW / 2, y + h / 2 - 4, ZianTheme.TEXT);
-      g.drawString(font, xp, x + w - 6 - xpW, ty, ZianTheme.GOLD);
+      cstr(g, prog, barX + barW / 2, y + h / 2 - 4, ZianTheme.TEXT);
+      str(g, xp, x + w - 6 - xpW, ty, ZianTheme.GOLD);
       y += step;
     }
   }
@@ -521,7 +582,7 @@ public final class PaseScreen extends ResponsiveScreen {
     boolean hot = mx >= x && mx < x + w && my >= y && my < y + NAV_BTN_H;
     g.fill(x, y, x + w, y + NAV_BTN_H, gold ? (hot ? ZianTheme.BUTTON_GOLD_HOVER : ZianTheme.BUTTON_GOLD) : (hot ? ZianTheme.BUTTON_HOVER : ZianTheme.BUTTON));
     g.renderOutline(x, y, w, NAV_BTN_H, gold || hot ? ZianTheme.GOLD : ZianTheme.GOLD_DARK);
-    g.drawCenteredString(font, label, x + w / 2, y + (NAV_BTN_H - 8) / 2, ZianTheme.TEXT);
+    cstr(g, label, x + w / 2, y + (NAV_BTN_H - 8) / 2, ZianTheme.TEXT);
   }
 
   private void slot(GuiGraphics g, Reward r, int x, int y, int w) {
@@ -531,14 +592,15 @@ public final class PaseScreen extends ResponsiveScreen {
     int cx = x + w / 2;
     if (!stack.isEmpty()) g.renderItem(stack, cx - 8, y + 8);
     else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, y + 12, ZianTheme.GOLD);
-    wrapped(g, shortName(r, stack), cx, y + 30, w - 6, ZianTheme.TEXT, 3);
+    List<String> names = wrapLines(shortName(r, stack), w - 6, 3);
+    for (int i = 0; i < names.size(); i++) g.drawCenteredString(font, names.get(i), cx, y + 30 + i * 10, ZianTheme.TEXT);
   }
 
   private void drawRoulette(GuiGraphics g, int mx, int my) {
     g.fill(0, 0, width, height, 0xCC000000);
     int bx = rouletteX(), by = rouletteY(), cx = width / 2, sy = by + 24;
     box(g, bx, by, ROULETTE_W, ROULETTE_H);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.roulette_title", "Ruleta de premios · Nivel extra %s", roulette.level()), cx, by + 8, ZianTheme.GOLD);
+    cstr(g, Tr.s("zianutilities.pase.ui.roulette_title", "Ruleta de premios · Nivel extra %s", roulette.level()), cx, by + 8, ZianTheme.GOLD);
     if (spinning()) {
       double t = Math.min(1.0, (System.nanoTime() - rouletteStart) / (double) SPIN_NANOS), eased = 1 - Math.pow(1 - t, 3);
       List<Reward> strip = new ArrayList<>(roulette.fillers());
@@ -554,7 +616,7 @@ public final class PaseScreen extends ResponsiveScreen {
       }
       g.disableScissor();
       g.fill(cx - 1, sy - 4, cx + 1, sy + STRIP_H + 4, ZianTheme.GOLD);
-      g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.roulette_skip", "Haz clic o pulsa Esc para saltar"), cx, by + ROULETTE_H - 22, ZianTheme.TEXT_MUTED);
+      cstr(g, Tr.s("zianutilities.pase.ui.roulette_skip", "Haz clic o pulsa Esc para saltar"), cx, by + ROULETTE_H - 22, ZianTheme.TEXT_MUTED);
       return;
     }
     Reward r = roulette.result();
@@ -563,13 +625,16 @@ public final class PaseScreen extends ResponsiveScreen {
     g.pose().translate(cx - 16, sy + 2, 0);
     g.pose().scale(2f, 2f, 1f);
     if (!stack.isEmpty()) g.renderItem(stack, 0, 0);
-    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, 8, 4, ZianTheme.GOLD);
+    else cstr(g, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, 8, 4, ZianTheme.GOLD);
     g.pose().popPose();
     String name = describe(r);
-    g.drawCenteredString(font, font.plainSubstrByWidth(name, ROULETTE_W - 24), cx, sy + 40, ZianTheme.TEXT);
+    cstr(g, font.plainSubstrByWidth(name, ROULETTE_W - 24), cx, sy + 40, ZianTheme.TEXT);
     String status = roulette.delivered() ? Tr.s("zianutilities.pase.ui.roulette_delivered", "Entregado") : Tr.s("zianutilities.pase.ui.roulette_pending", "Pendiente: no se pudo entregar. Libera espacio en el inventario y pulsa Reintentar entrega.");
     var lines = font.split(Component.literal(status), ROULETTE_W - 24);
-    for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawCenteredString(font, lines.get(i), cx, sy + 54 + i * 10, roulette.delivered() ? GREEN : ORANGE);
+    for (int i = 0; i < Math.min(2, lines.size()); i++) {
+      g.drawCenteredString(font, lines.get(i), cx, sy + 54 + i * 10, roulette.delivered() ? GREEN : ORANGE);
+      track(status + "#" + i, cx - font.width(lines.get(i)) / 2, sy + 54 + i * 10, font.width(lines.get(i)), 8, null);
+    }
     int[] b = rouletteButtons();
     button(g, b[0], b[2], b[3], Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, mx, my);
     if (b[1] >= 0) button(g, b[1], b[2], b[4], Tr.s("zianutilities.pase.ui.retry_delivery_btn", "Reintentar entrega"), true, mx, my);
