@@ -93,8 +93,8 @@ final class PaseStateJson {
   }
 
   /**
-   * Progress used to be keyed by mission type ("FISH", "TRADE:villager:level"); it is keyed by mission id now, and the missions a
-   * version 1 config migrates to have the id of their type (fish, trade...), so today's progress carries over.
+   * Progress used to be keyed by mission type ("FISH", "TRADE:villager:level"); it is keyed by mission id now. Old keys map to the
+   * type's id (fish, trade...); a migrated config uses the default pool, so such progress is simply ignored (it is daily anyway).
    */
   static String missionId(String key) {
     for (var t : com.zianblk.zianutilities.core.pase.MissionType.values()) {
