@@ -23,7 +23,7 @@ import java.util.UUID;
  * (so levels reached before the rewards existed become pending prizes); fields added later are optional.
  */
 final class PaseStateJson {
-  static final int FORMAT_VERSION = 2;
+  static final int FORMAT_VERSION = 3;
 
   private PaseStateJson() {}
 
@@ -90,11 +90,11 @@ final class PaseStateJson {
     if (o.has("trades")) for (JsonElement e : o.getAsJsonArray("trades")) p.trades.add(missionId(e.getAsString()));
     if (o.has("warned")) for (JsonElement e : o.getAsJsonArray("warned")) p.warned.add(e.getAsString());
     /* Weekly challenges (added with the config version 3): optional, a file written before has none. */
-    if (o.has("weekStart")) p.weekStart = o.get("weekStart").getAsString();
+    if (o.has("weekStart")) p.weekStart = weekStart(o.get("weekStart").getAsString());
     if (o.has("weeklyXp")) p.weeklyXp = nonNegative(o, "weeklyXp");
-    if (o.has("weeklyProgress")) for (var e : o.getAsJsonObject("weeklyProgress").entrySet()) p.weeklyProgress.put(e.getKey(), e.getValue().getAsInt());
-    if (o.has("weeklyDone")) for (JsonElement e : o.getAsJsonArray("weeklyDone")) p.weeklyDone.add(e.getAsString());
-    if (o.has("weeklyTrades")) for (JsonElement e : o.getAsJsonArray("weeklyTrades")) p.weeklyTrades.add(e.getAsString());
+    if (o.has("weeklyProgress")) for (var e : o.getAsJsonObject("weeklyProgress").entrySet()) p.weeklyProgress.put(missionId(e.getKey()), (int) nonNegative(e.getValue().getAsLong()));
+    if (o.has("weeklyDone")) for (JsonElement e : o.getAsJsonArray("weeklyDone")) p.weeklyDone.add(missionId(e.getAsString()));
+    if (o.has("weeklyTrades")) for (JsonElement e : o.getAsJsonArray("weeklyTrades")) p.weeklyTrades.add(missionId(e.getAsString()));
     return p;
   }
 
@@ -108,6 +108,21 @@ final class PaseStateJson {
       if (key.startsWith(t.name() + ":")) return PaseConfig.key(t) + key.substring(t.name().length());
     }
     return key;
+  }
+
+  /** "" (never set) or an ISO date; anything else is a corrupt file (the player stays locked, never rewritten). */
+  private static String weekStart(String text) {
+    if (text.isEmpty()) return "";
+    try {
+      return java.time.LocalDate.parse(text).toString();
+    } catch (java.time.DateTimeException e) {
+      throw new IllegalArgumentException("weekStart no es una fecha: " + text);
+    }
+  }
+
+  private static long nonNegative(long v) {
+    if (v < 0 || v > Integer.MAX_VALUE) throw new IllegalArgumentException("contador fuera de rango: " + v);
+    return v;
   }
 
   private static long nonNegative(JsonObject o, String key) {

@@ -435,4 +435,69 @@ class PaseExtrasTest {
     assertTrue(empty.weeklyProgress.isEmpty() && empty.weeklyDone.isEmpty() && empty.weeklyTrades.isEmpty());
     assertNotEquals(0, p.weeklyXp);
   }
+  @Test void aBadWeeklyFieldInThePlayerFileFailsClosed() {
+    PlayerPase p = new PlayerPase(id);
+    p.weekStart = "2026-12-07";
+    p.weeklyProgress.put("w-kill", 4);
+    JsonObject base = JsonParser.parseString(PaseStateJson.writePlayer(p)).getAsJsonObject();
+    JsonObject badDate = base.deepCopy();
+    badDate.addProperty("weekStart", "la semana que viene");
+    assertThrows(RuntimeException.class, () -> PaseStateJson.readPlayer(badDate.toString(), id));
+    JsonObject negative = base.deepCopy();
+    negative.getAsJsonObject("weeklyProgress").addProperty("w-kill", -3);
+    assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(negative.toString(), id));
+    JsonObject legacyKey = base.deepCopy();
+    legacyKey.getAsJsonObject("weeklyProgress").addProperty("FISH", 5);
+    assertEquals(5, PaseStateJson.readPlayer(legacyKey.toString(), id).weeklyProgress.get("fish"), "the ids go through the same mapping as the daily ones");
+  }
+
+  @Test void thePlayerFileIsVersionThreeReadsVersionTwoAndRefusesNewerWithoutRewriting() {
+    PlayerPase p = new PlayerPase(id);
+    assertEquals(3, JsonParser.parseString(PaseStateJson.writePlayer(p)).getAsJsonObject().get("formatVersion").getAsInt());
+    JsonObject v2 = JsonParser.parseString(PaseStateJson.writePlayer(p)).getAsJsonObject();
+    v2.addProperty("formatVersion", 2);
+    for (String k : List.of("weekStart", "weeklyXp", "weeklyProgress", "weeklyDone", "weeklyTrades")) v2.remove(k);
+    assertEquals("", PaseStateJson.readPlayer(v2.toString(), id).weekStart);
+    JsonObject future = JsonParser.parseString(PaseStateJson.writePlayer(p)).getAsJsonObject();
+    future.addProperty("formatVersion", 4);
+    assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(future.toString(), id));
+  }
+
+  @Test void aSavedWeekAheadOfTheCurrentOneCountsAsTheCurrentAndDoesNotFreezeTheReset() {
+    PaseRules r = config(o -> weekly(o, 1, 3000, mission("w-kill", "killMobs", 10, 1000, null))).rules();
+    Rig rig = new Rig(r, "2026-12-09T12:00:00Z");
+    PlayerPase p = rig.player();
+    rig.engine.progressAll(id, MissionType.KILL_MOBS, 3, null, d -> true);
+    p.weekStart = "2099-01-05";
+    assertEquals(3, rig.engine.weekly(id).lines().get(0).progress(), "the counters are kept");
+    assertEquals("2026-12-07", p.weekStart);
+    rig.now.set(Instant.parse("2026-12-14T04:00:00Z"));
+    assertEquals(0, rig.engine.weekly(id).lines().get(0).progress(), "and the next week still resets them");
+  }
+
+  @Test void theWeeklyCapHasItsOwnMessageAndAFullCapRefusesADeliveryWithoutTakingAnything() {
+    PaseRules r = config(o -> weekly(o, 2, 1000, mission("w-kill", "killMobs", 5, 1000, null), mission("w-give", "deliverItems", 64, 1000, null))).rules();
+    Rig rig = new Rig(r, "2026-12-09T12:00:00Z");
+    PlayerPase p = rig.player();
+    var done = rig.engine.progressAll(id, MissionType.KILL_MOBS, 5, null, d -> true);
+    assertEquals(List.of(), done.stream().filter(PaseEngine.MissionResult::weekly).findFirst().orElseThrow().grant().caps(), "exactly the cap is not yet over it");
+    var refused = rig.engine.deliver(id, "w-give", 64, pl -> { throw new AssertionError("nothing must be saved"); });
+    assertEquals(PaseEngine.DeliverStatus.WEEK_CAP, refused.status());
+    assertEquals(0, refused.taken());
+    assertTrue(p.weeklyProgress.getOrDefault("w-give", 0) == 0);
+    assertEquals(1000, p.weeklyXp);
+    assertTrue(PaseMessages.capReached("week", "04:00").getString().contains("semanal"));
+    assertNotEquals(PaseMessages.deliverCap().getString(), PaseMessages.deliverWeekCap().getString());
+  }
+
+  @Test void aPrizeOnlyCountsAsRefusedAfterARealRefusalNotAResumeOrAnAdminReopening() {
+    Prize z = new Prize("temporada-1", Prize.Track.EXTRA, 5, "0", PaseReward.item("minecraft:elytra", 1, null));
+    z.attempts = 1;
+    z.reason = "INVENTORY_FULL";
+    assertTrue(z.refused());
+    z.reason = Prize.RESUME;
+    assertFalse(z.refused());
+    z.reason = Prize.ADMIN_REDELIVER;
+    assertFalse(z.refused());
+  }
 }

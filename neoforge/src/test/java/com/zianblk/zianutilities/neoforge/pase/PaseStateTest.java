@@ -67,12 +67,12 @@ class PaseStateTest {
     }
 
     @Test void aFutureOrMissingFormatVersionIsRefusedAndNeverHalfRead() {
-        String future = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 2", "\"formatVersion\": 3");
+        String future = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 3", "\"formatVersion\": 4");
         var e = assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(future, id));
         assertTrue(e.getMessage().contains("más nueva"), e.getMessage());
-        String missing = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 2,", "");
+        String missing = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 3,", "");
         assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(missing, id));
-        String zero = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 2", "\"formatVersion\": 0");
+        String zero = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 3", "\"formatVersion\": 0");
         assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readPlayer(zero, id));
         assertThrows(IllegalArgumentException.class, () -> PaseStateJson.readSeasons("{\"formatVersion\":9,\"current\":{}}"));
     }
@@ -117,7 +117,7 @@ class PaseStateTest {
         var store = new PaseStore(dir, LoggerFactory.getLogger("test"));
         Path file = store.playerFile(id);
         Files.createDirectories(file.getParent());
-        String future = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 2", "\"formatVersion\": 5");
+        String future = PaseStateJson.writePlayer(sample()).replace("\"formatVersion\": 3", "\"formatVersion\": 5");
         Files.writeString(file, future);
         PlayerPase p = store.get(id);
         assertTrue(p.locked);
@@ -135,7 +135,7 @@ class PaseStateTest {
     @Test void anUnreadableSeasonsFileThrowsInsteadOfStartingFresh(@TempDir Path dir) throws Exception {
         var store = new PaseStore(dir, LoggerFactory.getLogger("test"));
         assertEquals(null, store.loadSeasons());
-        Files.writeString(store.seasonsFile(), "{\"formatVersion\":3,\"current\":{}}");
+        Files.writeString(store.seasonsFile(), "{\"formatVersion\":4,\"current\":{}}");
         assertThrows(java.io.IOException.class, store::loadSeasons);
     }
 }

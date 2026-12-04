@@ -37,7 +37,7 @@ public final class PaseEngine {
   public record WeeklyView(List<MissionLine> lines, long xp, long cap) {}
 
   /** NOT_OPEN: not on today's board or already done. NOTHING: the player has none of it. CAP: today's mission XP is used up, so nothing is taken. */
-  public enum DeliverStatus { DELIVERED, NOT_OPEN, NOTHING, CAP, SAVE_FAILED, LOCKED }
+  public enum DeliverStatus { DELIVERED, NOT_OPEN, NOTHING, CAP, WEEK_CAP, SAVE_FAILED, LOCKED }
 
   /** {@code taken} is how many items the caller must now remove; it is 0 unless the status is DELIVERED. */
   public record Delivery(DeliverStatus status, int taken, MissionResult result) {}
@@ -113,6 +113,12 @@ public final class PaseEngine {
     }
     /* Only a later week wipes the weekly counters: a clock that went back never erases a week that counted. */
     String week = weekOf(now).toString();
+    if (!p.weekStart.isEmpty() && week.compareTo(p.weekStart) < 0) {
+      /* A saved week ahead of the current one (a clock that jumped, a hand-edited file) must not freeze the reset: it counts as the current week. */
+      warn.accept("La semana guardada del pase de " + id + " (" + p.weekStart + ") va por delante de la actual (" + week + "); se trata como la actual");
+      p.weekStart = week;
+      p.dirty = true;
+    }
     if (p.weekStart.isEmpty() || week.compareTo(p.weekStart) > 0) {
       p.clearWeekly();
       p.weekStart = week;
@@ -243,8 +249,16 @@ public final class PaseEngine {
   }
 
   /** This week's challenges, plus any pool challenge this player already started or finished this week (a reload may have changed the draw). */
+  /** The last week start parsed (the draw itself is cached in {@link MissionBoard#forWeek}), so the date is not parsed on every event. */
+  private String weekText = "";
+  private LocalDate weekDate;
+
   private List<MissionDef> weekBoard(PlayerPase p) {
-    List<MissionDef> out = new ArrayList<>(MissionBoard.forWeek(LocalDate.parse(p.weekStart), rules));
+    if (!p.weekStart.equals(weekText)) {
+      weekDate = LocalDate.parse(p.weekStart);
+      weekText = p.weekStart;
+    }
+    List<MissionDef> out = new ArrayList<>(MissionBoard.forWeek(weekDate, rules));
     for (MissionDef d : rules.weekly().pool())
       if (!out.contains(d) && (p.weeklyProgress.containsKey(d.id()) || p.weeklyDone.contains(d.id()))) out.add(d);
     return out;
@@ -310,18 +324,19 @@ public final class PaseEngine {
   }
 
   /**
-   * XP of a weekly challenge: outside the daily cap and the mission cap, with its own cap per week. No x2 (the boost belongs to the daily XP),
-   * previous season first like every other source.
+   * XP of a weekly challenge: outside the daily cap and the mission cap, with its own cap per week. No x2: it is a decision (the boost belongs
+   * to the daily XP, and a x2 on 1,000 XP challenges would double the weekly cap's worth); change it here if that ever turns around.
+   * Previous season first like every other source. Reaching the weekly cap tells the player once per grant ("week").
    */
   private GrantResult grantWeekly(PlayerPase p, int xp) {
     long take = Math.min(xp, Math.max(0, rules.weekly().weeklyCap() - p.weeklyXp));
-    if (take <= 0) return new GrantResult(0, GrantResult.Limit.SOURCE, List.of());
+    if (take <= 0) return new GrantResult(0, GrantResult.Limit.SOURCE, List.of(), List.of("week"));
     p.weeklyXp += take;
     p.dirty = true;
     List<LevelEvent> events = new ArrayList<>();
     long applied = distribute(p, take, 1, true, clock.instant(), events);
     addEvents(p, events);
-    return new GrantResult(applied, take < xp ? GrantResult.Limit.SOURCE : GrantResult.Limit.NONE, List.copyOf(events));
+    return new GrantResult(applied, take < xp ? GrantResult.Limit.SOURCE : GrantResult.Limit.NONE, List.copyOf(events), take < xp ? List.of("week") : List.of());
   }
 
   /**
@@ -359,7 +374,7 @@ public final class PaseEngine {
   private Delivery deliverWeekly(PlayerPase p, MissionDef def, int have, PrizeClaimer.Saver saver) {
     int n = Math.min(have, def.target() - p.weeklyProgress.getOrDefault(def.id(), 0));
     if (n <= 0) return new Delivery(DeliverStatus.NOTHING, 0, null);
-    if (p.weeklyXp >= rules.weekly().weeklyCap()) return new Delivery(DeliverStatus.CAP, 0, null);
+    if (p.weeklyXp >= rules.weekly().weeklyCap()) return new Delivery(DeliverStatus.WEEK_CAP, 0, null);
     PlayerPase.Snapshot before = p.snapshot();
     MissionResult r = advanceWeekly(p, def, n, null);
     try {
