@@ -28,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 320, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
-  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 20, CARD_H = 80;
+  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 20, CARD_H = 88;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
 
@@ -250,7 +250,7 @@ public final class PaseScreen extends ResponsiveScreen {
     if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
     else g.drawCenteredString(font, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD);
     String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
-    wrapped(g, name, cx, y + 38, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 2);
+    wrapped(g, name, cx, y + 38, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 3);
     if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, 0x66000000);
     int sc = switch (st) {
       case CLAIMED -> GREEN;
