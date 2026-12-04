@@ -137,12 +137,18 @@ final class PaseCommands {
 
   /** The one claim path: the command and the pass screen both end here. */
   static int claimFor(ServerPlayer player, java.util.function.Consumer<Component> fail) {
+    var report = claimReport(player, fail);
+    return report == null ? 0 : report.delivered().size();
+  }
+
+  /** The same claim, giving back what it did (null if it failed): the pass screen builds the roulette from it. */
+  static com.zianblk.zianutilities.core.pase.PrizeClaimer.Report claimReport(ServerPlayer player, java.util.function.Consumer<Component> fail) {
     try {
-      return PaseRewards.claim(player).delivered().size();
+      return PaseRewards.claim(player);
     } catch (RuntimeException failure) {
       PaseModule.LOG.error("Reclamar premios falló para {}", player.getGameProfile().getName(), failure);
       fail.accept(PaseMessages.failed(String.valueOf(failure.getMessage())));
-      return 0;
+      return null;
     }
   }
 

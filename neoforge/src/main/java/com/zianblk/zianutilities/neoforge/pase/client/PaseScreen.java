@@ -1,6 +1,7 @@
 package com.zianblk.zianutilities.neoforge.pase.client;
 
 import com.zianblk.zianutilities.core.pase.MissionType;
+import com.zianblk.zianutilities.core.pase.PaseScreenModel;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.Cell;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.CellState;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.Kind;
@@ -13,6 +14,7 @@ import com.zianblk.zianutilities.neoforge.pase.PaseNetwork;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -27,10 +29,17 @@ import net.minecraft.world.item.ItemStack;
  * draws what the server sent and asks for pages or a claim; every rule lives in PaseScreenModel and the server.
  */
 public final class PaseScreen extends ResponsiveScreen {
-  static final int VIEW_W = 520, VIEW_H = 330, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
-  private static final int CLAIM_W = 112, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
+  static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 16, NAVBAR = 22, NAV_BTN_H = 18;
+  private static final int NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
+
+  /** The roulette over the screen: the server already decided and delivered (or kept pending) the prize, this only shows it. */
+  private static final long SPIN_NANOS = 3_000_000_000L;
+  private static final int ROULETTE_W = 440, ROULETTE_H = 176, STRIP_H = 70, SLOT_W = 58;
+  private PaseScreenModel.Roulette roulette;
+  private long rouletteStart;
+  private boolean rouletteSkipped;
 
   private PaseNetwork.State state;
   private int tab; // 0 pass, 1 missions
@@ -50,12 +59,23 @@ public final class PaseScreen extends ResponsiveScreen {
       if (state.open()) mc.setScreen(new PaseScreen(state));
       else if (mc.screen instanceof PaseScreen old && old.state.session().equals(state.session())) {
         old.state = state;
+        if (!state.roulette().isEmpty()) old.showRoulette(state.roulette().get(0));
         old.lastPage[state.season()] = state.page().index();
         old.received = System.nanoTime();
         old.rebuildWidgets();
       }
     });
   }
+
+  /** A result arrives: it spins unless there is nothing to spin, or the player already saw this prize as pending (a retry only updates it). */
+  private void showRoulette(PaseScreenModel.Roulette next) {
+    boolean seen = roulette != null && roulette.level() == next.level();
+    roulette = next;
+    rouletteSkipped = seen || next.fillers().isEmpty();
+    rouletteStart = System.nanoTime();
+  }
+
+  private boolean spinning() { return roulette != null && !rouletteSkipped && System.nanoTime() - rouletteStart < SPIN_NANOS; }
 
   private int cw() { return VIEW_W - 2 * MARGIN; }
 
@@ -67,6 +87,9 @@ public final class PaseScreen extends ResponsiveScreen {
   private int footY() { return oy() + VIEW_H - MARGIN - FOOT_H; }
 
   private int panelBottom() { return footY() - MARGIN; }
+
+  /** The pass tab has a row of navigation buttons above its panel; the missions tab uses that room. */
+  private int panelTop() { return oy() + PANEL_Y + (tab == 0 ? NAVBAR : 0); }
 
   private int cardW() { return (cw() - 2 * PAD - LABEL_W - GAP - 6 * GAP) / 7; }
 
@@ -100,19 +123,21 @@ public final class PaseScreen extends ResponsiveScreen {
     int pages = state.page().pages(), idx = state.page().index(), fy = footY();
     long n = state.claimable();
     rx = x + w - CLAIM_W;
-    addRenderableWidget(new Btn(rx, fy, CLAIM_W, FOOT_H, n > 0 ? Tr.s("zianutilities.pase.ui.claim_all", "Reclamar todo (%s)", n) : Tr.s("zianutilities.pase.ui.claim_all_none", "Reclamar todo"), n > 0, n > 0,
-        () -> ask(PaseNetwork.KIND_CLAIM, state.season(), idx)));
+    String claimLabel = n <= 0 ? Tr.s("zianutilities.pase.ui.claim_all_none", "Reclamar todo")
+        : state.blocked() >= n ? Tr.s("zianutilities.pase.ui.retry_delivery", "Reintentar entrega (%s)", n) : Tr.s("zianutilities.pase.ui.claim_all", "Reclamar todo (%s)", n);
+    addRenderableWidget(new Btn(rx, fy, CLAIM_W, FOOT_H, claimLabel, n > 0, n > 0, () -> ask(PaseNetwork.KIND_CLAIM, state.season(), idx)));
     if (tab == 1) {
-      int y = missionsTop() + 28, step = missionStep(y);
-      for (PaseNetwork.Mission m : state.missions()) {
-        if (m.type() == MissionType.DELIVER_ITEMS && !m.done()) {
-          int h = step - 4, bx = missionBarX() - GAP - DELIVER_W;
-          addRenderableWidget(new Btn(bx, y + 3, DELIVER_W, h - 6, Tr.s("zianutilities.pase.ui.deliver", "Entregar"), true, true, () -> PaseNetwork.send(state, PaseNetwork.KIND_DELIVER, state.season(), state.page().index(), m.id())));
-        }
-        y += step;
-      }
+      Geo geo = geo();
+      deliverButtons(state.missions(), geo.dailyY(), geo.step());
+      deliverButtons(state.weekly(), geo.weeklyY(), geo.step());
     }
     if (tab == 0) {
+      int ny = oy() + PANEL_Y, mine = state.myPage(), first = state.firstClaimPage();
+      addRenderableWidget(new Btn(x, ny, NAV_MINE_W, NAV_BTN_H, Tr.s("zianutilities.pase.ui.go_my_level", "Ir a mi nivel"), false, idx != mine, () -> ask(PaseNetwork.KIND_PAGE, state.season(), mine),
+          List.of(Component.literal(idx == mine ? Tr.s("zianutilities.pase.ui.go_my_level_here", "Ya estás en la página de tu nivel") : Tr.s("zianutilities.pase.ui.go_my_level_tip", "Va a la página de tu nivel actual")))));
+      addRenderableWidget(new Btn(x + NAV_MINE_W + GAP, ny, NAV_FIRST_W, NAV_BTN_H, Tr.s("zianutilities.pase.ui.go_first_claim", "Ir al primer premio reclamable"), false, first >= 0 && idx != first,
+          () -> ask(PaseNetwork.KIND_PAGE, state.season(), first), List.of(Component.literal(first < 0 ? Tr.s("zianutilities.pase.ui.go_first_claim_none", "No hay premios reclamables en esta temporada")
+              : idx == first ? Tr.s("zianutilities.pase.ui.go_first_claim_here", "Ya estás en la página del primer premio reclamable") : Tr.s("zianutilities.pase.ui.go_first_claim_tip", "Va a la página del primer premio reclamable")))));
       rx -= GAP + NAV_W;
       addRenderableWidget(new Btn(rx, fy, NAV_W, FOOT_H, Tr.s("zianutilities.pase.ui.next_page", "Siguiente ▶"), false, idx + 1 < pages, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx + 1)));
       rx -= GAP + NAV_W;
@@ -162,14 +187,19 @@ public final class PaseScreen extends ResponsiveScreen {
     int room = w - 64 - (state.previousId().isEmpty() ? 1 : 2) * (GAP + 78) - GAP;
     g.drawString(font, font.plainSubstrByWidth(Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), room), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
     drawProgress(g, x, top + PROG_Y, w);
-    int py = top + PANEL_Y, pb = panelBottom();
+    int py = panelTop(), pb = panelBottom();
     box(g, x, py, w, pb - py);
     List<Component> tip = List.of();
     if (tab == 0) tip = drawPass(g, py, mx, my);
-    else drawMissions(g, x + PAD + 2, missionsTop(), w - 2 * PAD - 4);
-    if (!tip.isEmpty()) queueTooltip(tip);
+    else drawMissions(g, x + PAD + 2, w - 2 * PAD - 4);
     super.renderCanvas(g, mx, my, partial);
     if (tab == 0) drawNotice(g, x, w);
+    if (roulette != null) {
+      drawRoulette(g, mx, my);
+      return;
+    }
+    for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) tip = b.tip;
+    if (!tip.isEmpty()) queueTooltip(tip);
   }
 
   private void drawProgress(GuiGraphics g, int x, int y, int w) {
@@ -263,6 +293,7 @@ public final class PaseScreen extends ResponsiveScreen {
   private static List<Component> merge(List<Component> a, List<Component> b) { return b.isEmpty() ? a : b; }
 
   private List<Component> card(GuiGraphics g, Cell c, int level, boolean paid, boolean hito, int x, int y, int w, int mx, int my) {
+    boolean extraPage = state.page().extra();
     int h = CARD_H, track = paid ? LILAC : ZianTheme.GOLD;
     CellState st = c.state();
     if (st == CellState.NONE) {
@@ -271,7 +302,7 @@ public final class PaseScreen extends ResponsiveScreen {
     }
     int border = switch (st) {
       case AVAILABLE -> ZianTheme.GOLD;
-      case REVIEW -> ORANGE;
+      case REVIEW, RETRY -> ORANGE;
       default -> hito ? track : ZianTheme.BUTTON_DISABLED;
     };
     g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
@@ -294,26 +325,56 @@ public final class PaseScreen extends ResponsiveScreen {
     int sc = switch (st) {
       case CLAIMED -> GREEN;
       case AVAILABLE -> ZianTheme.GOLD;
-      case REVIEW -> ORANGE;
+      case REVIEW, RETRY -> ORANGE;
       default -> ZianTheme.TEXT_MUTED;
     };
+    long missing = st == CellState.FUTURE ? missing(level, extraPage) : 0;
     String label = switch (st) {
       case CLAIMED -> Tr.s("zianutilities.pase.ui.card_claimed", "Reclamada");
       case AVAILABLE -> Tr.s("zianutilities.pase.ui.card_available", "Disponible");
-      case REVIEW -> Tr.s("zianutilities.pase.ui.card_pending", "Pendiente");
+      case REVIEW, RETRY -> Tr.s("zianutilities.pase.ui.card_pending", "Pendiente");
       case LOCKED -> Tr.s("zianutilities.pase.ui.card_shop", "Bloqueado · tienda");
       default -> Tr.s("zianutilities.pase.ui.card_locked", "Bloqueada");
     };
-    int lines = Math.min(2, font.split(Component.literal(label), inner).size());
-    wrapped(g, label, cx, y + h - 3 - lines * 9, inner, sc, 2);
+    if (missing > 0) {
+      /* "Faltan" and the number on two lines of their own: a long figure is shrunk, never split. */
+      fitLine(g, Tr.s(missing == 1 ? "zianutilities.pase.ui.card_missing_one" : "zianutilities.pase.ui.card_missing_many", missing == 1 ? "Falta" : "Faltan"), cx, y + h - 21, inner, sc);
+      fitLine(g, Tr.s("zianutilities.pase.ui.card_missing_xp", "%s XP", num(missing)), cx, y + h - 12, inner, sc);
+    } else {
+      int lines = Math.min(2, font.split(Component.literal(label), inner).size());
+      wrapped(g, label, cx, y + h - 3 - lines * 9, inner, sc, 2);
+    }
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
     List<Component> tip = new ArrayList<>();
     for (Reward r : c.rewards()) tip.add(Component.literal(describe(r)));
-    tip.add(Component.literal(stateText(st)));
+    if (st == CellState.LOCKED) {
+      tip.add(Component.literal(Tr.s("zianutilities.pase.ui.state_locked_head", "Requiere Pase Premium")).withStyle(ChatFormatting.LIGHT_PURPLE));
+      tip.add(Component.literal(Tr.s("zianutilities.pase.ui.state_locked_shop", "Se compra en la tienda del servidor")).withStyle(ChatFormatting.GRAY));
+    } else if (missing > 0) {
+      tip.add(Component.literal(Tr.s(missing == 1 ? "zianutilities.pase.ui.tip_missing_one" : "zianutilities.pase.ui.tip_missing_many", missing == 1 ? "Falta %s XP para alcanzar: %s" : "Faltan %s XP para alcanzar: %s", num(missing),
+          extraPage ? Tr.s("zianutilities.pase.ui.hdr_extra", "Extra %s", level) : Tr.s("zianutilities.pase.ui.hdr_level", "Nivel %s", level))).withStyle(ChatFormatting.GOLD));
+      tip.add(Component.literal(Tr.s("zianutilities.pase.ui.tip_missing_now", "Ahora: %s / %s XP del nivel", num(extraPage ? state.extraInto() : state.xpInto()), num(extraPage ? state.extraXp() : state.xpPerLevel()))).withStyle(ChatFormatting.GRAY));
+      tip.add(Component.literal(stateText(st)).withStyle(ChatFormatting.GRAY));
+    } else tip.add(Component.literal(stateText(st)));
     return tip;
   }
 
-  private String shortName(Reward r, ItemStack stack) {
+  /** XP the player still needs to reach {@code level} of this page (normal or extra), from the numbers the server sent. */
+  private long missing(int level, boolean extra) {
+    return PaseScreenModel.xpMissing(state.maxLevel(), state.xpPerLevel(), state.extraXp(), extra, level, state.level(), state.xpInto(), state.extra(), state.extraInto());
+  }
+
+  /** One centered line that is shrunk (down to 60 %) when it does not fit, never cut or wrapped. */
+  private void fitLine(GuiGraphics g, String text, int cx, int y, int w, int color) {
+    float scale = Math.max(0.6f, Math.min(1f, (float) w / Math.max(1, font.width(text))));
+    g.pose().pushPose();
+    g.pose().translate(cx, y + (1 - scale) * 4, 0);
+    g.pose().scale(scale, scale, 1f);
+    g.drawCenteredString(font, text, 0, 0, color);
+    g.pose().popPose();
+  }
+
+  private static String shortName(Reward r, ItemStack stack) {
     return switch (r.kind()) {
       case ITEM -> (stack.isEmpty() ? nice(r.text()) : stack.getHoverName().getString()) + (r.amount() > 1 ? " ×" + r.amount() : "");
       case COINS -> num(r.amount()) + " " + itemName(r.text());
@@ -327,7 +388,7 @@ public final class PaseScreen extends ResponsiveScreen {
     return key == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY);
   }
 
-  private String describe(Reward r) {
+  private static String describe(Reward r) {
     return switch (r.kind()) {
       case ITEM -> {
         ItemStack s = item(r.text());
@@ -357,13 +418,34 @@ public final class PaseScreen extends ResponsiveScreen {
       case FUTURE -> Tr.s("zianutilities.pase.ui.state_future", "Aún no alcanzado");
       case LOCKED -> Tr.s("zianutilities.pase.ui.state_locked", "Pista de pago: se compra en la tienda");
       case REVIEW -> Tr.s("zianutilities.pase.ui.state_review", "En revisión por un admin");
+      case RETRY -> Tr.s("zianutilities.pase.ui.state_retry", "No se pudo entregar (¿inventario lleno?): pulsa Reintentar entrega");
       case NONE -> "";
     };
   }
 
   private int missionsTop() { return oy() + PANEL_Y + PAD + 2; }
 
-  private int missionStep(int y) { return Math.min(28, Math.max(16, (panelBottom() - PAD - 2 - y) / Math.max(1, state.missions().size()))); }
+  /** Where the rows of the missions tab sit: the daily block, then (when there are any) the weekly block, all with one row step. */
+  private record Geo(int dailyY, int weeklyHeadY, int weeklyY, int step) {}
+
+  private Geo geo() {
+    int dailyY = missionsTop() + 28, nd = Math.max(1, state.missions().size()), nw = state.weekly().size();
+    int weeklyHead = nw == 0 ? 0 : 28 + 6;
+    int step = Math.min(28, Math.max(14, (panelBottom() - PAD - 2 - dailyY - weeklyHead) / Math.max(1, nd + nw)));
+    int headY = dailyY + nd * step + 6;
+    return new Geo(dailyY, headY, headY + 28, step);
+  }
+
+  private void deliverButtons(List<PaseNetwork.Mission> list, int top, int step) {
+    int y = top;
+    for (PaseNetwork.Mission m : list) {
+      if (m.type() == MissionType.DELIVER_ITEMS && !m.done()) {
+        int h = step - 4, bx = missionBarX() - GAP - DELIVER_W;
+        addRenderableWidget(new Btn(bx, y + 3, DELIVER_W, h - 6, Tr.s("zianutilities.pase.ui.deliver", "Entregar"), true, true, () -> PaseNetwork.send(state, PaseNetwork.KIND_DELIVER, state.season(), state.page().index(), m.id())));
+      }
+      y += step;
+    }
+  }
 
   /** Left edge of the progress bar; the Deliver button sits to its left. */
   private int missionBarX() {
@@ -371,19 +453,31 @@ public final class PaseScreen extends ResponsiveScreen {
     return x + w - 6 - font.width(Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(9_999))) - 8 - Math.max(40, w / 3);
   }
 
-  private void drawMissions(GuiGraphics g, int x, int top, int w) {
-    int y = top;
-    long left = Math.max(0, state.resetSeconds() - (System.nanoTime() - received) / 1_000_000_000L);
-    String reset = Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", String.format(Locale.ROOT, "%02d:%02d:%02d", left / 3600, left / 60 % 60, left % 60));
+  private static String clock(long seconds) {
+    long d = seconds / 86400;
+    String hms = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    return d > 0 ? d + "d " + hms : hms;
+  }
+
+  private void drawMissions(GuiGraphics g, int x, int w) {
+    long since = (System.nanoTime() - received) / 1_000_000_000L;
+    Geo geo = geo();
+    int y = missionsTop();
     g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), width / 2, y, ZianTheme.GOLD);
-    g.drawCenteredString(font, reset, width / 2, y + 11, ZianTheme.TEXT_MUTED);
-    y += 28;
-    if (state.missions().isEmpty()) {
-      g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, y + 6, ZianTheme.TEXT_MUTED);
-      return;
-    }
-    int step = missionStep(y);
-    for (PaseNetwork.Mission m : state.missions()) {
+    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", clock(Math.max(0, state.resetSeconds() - since))), width / 2, y + 11, ZianTheme.TEXT_MUTED);
+    if (state.missions().isEmpty()) g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, geo.dailyY() + 6, ZianTheme.TEXT_MUTED);
+    missionRows(g, x, w, geo.dailyY(), geo.step(), state.missions());
+    if (state.weekly().isEmpty()) return;
+    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.weekly_title", "Retos de la semana"), width / 2, geo.weeklyHeadY(), ZianTheme.GOLD);
+    String reset = Tr.s("zianutilities.pase.ui.weekly_reset", "Se reinicia en %s", clock(Math.max(0, state.weekResetSeconds() - since)));
+    String earned = Tr.s("zianutilities.pase.ui.weekly_xp", "XP de la semana: %s / %s", num(state.weeklyXp()), num(state.weeklyCap()));
+    g.drawCenteredString(font, reset + " · " + earned, width / 2, geo.weeklyHeadY() + 11, ZianTheme.TEXT_MUTED);
+    missionRows(g, x, w, geo.weeklyY(), geo.step(), state.weekly());
+  }
+
+  private void missionRows(GuiGraphics g, int x, int w, int top, int step, List<PaseNetwork.Mission> list) {
+    int y = top;
+    for (PaseNetwork.Mission m : list) {
       int h = step - 4;
       g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
       g.renderOutline(x, y, w, h, m.done() ? ZianTheme.GOLD : ZianTheme.BUTTON_DISABLED);
@@ -409,6 +503,102 @@ public final class PaseScreen extends ResponsiveScreen {
     return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es") ? s.replace(',', '.') : s;
   }
 
+  // ---------------------------------------------------------------- roulette
+
+  private int rouletteX() { return (width - ROULETTE_W) / 2; }
+
+  private int rouletteY() { return oy() + (VIEW_H - ROULETTE_H) / 2; }
+
+  /** {close x, retry x or -1, y, close w, retry w}: the buttons under the result, centered together. */
+  private int[] rouletteButtons() {
+    int closeW = 90, retryW = 150, y = rouletteY() + ROULETTE_H - 28;
+    boolean retry = !roulette.delivered();
+    int total = closeW + (retry ? GAP * 2 + retryW : 0), x = width / 2 - total / 2;
+    return new int[] {x, retry ? x + closeW + GAP * 2 : -1, y, closeW, retryW};
+  }
+
+  private void button(GuiGraphics g, int x, int y, int w, String label, boolean gold, int mx, int my) {
+    boolean hot = mx >= x && mx < x + w && my >= y && my < y + NAV_BTN_H;
+    g.fill(x, y, x + w, y + NAV_BTN_H, gold ? (hot ? ZianTheme.BUTTON_GOLD_HOVER : ZianTheme.BUTTON_GOLD) : (hot ? ZianTheme.BUTTON_HOVER : ZianTheme.BUTTON));
+    g.renderOutline(x, y, w, NAV_BTN_H, gold || hot ? ZianTheme.GOLD : ZianTheme.GOLD_DARK);
+    g.drawCenteredString(font, label, x + w / 2, y + (NAV_BTN_H - 8) / 2, ZianTheme.TEXT);
+  }
+
+  private void slot(GuiGraphics g, Reward r, int x, int y, int w) {
+    g.fill(x + 1, y, x + w - 1, y + STRIP_H, ZianTheme.BUTTON);
+    g.renderOutline(x + 1, y, w - 2, STRIP_H, ZianTheme.BUTTON_DISABLED);
+    ItemStack stack = r.kind() == Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
+    int cx = x + w / 2;
+    if (!stack.isEmpty()) g.renderItem(stack, cx - 8, y + 8);
+    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, y + 12, ZianTheme.GOLD);
+    wrapped(g, shortName(r, stack), cx, y + 30, w - 6, ZianTheme.TEXT, 3);
+  }
+
+  private void drawRoulette(GuiGraphics g, int mx, int my) {
+    g.fill(0, 0, width, height, 0xCC000000);
+    int bx = rouletteX(), by = rouletteY(), cx = width / 2, sy = by + 24;
+    box(g, bx, by, ROULETTE_W, ROULETTE_H);
+    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.roulette_title", "Ruleta de premios · Nivel extra %s", roulette.level()), cx, by + 8, ZianTheme.GOLD);
+    if (spinning()) {
+      double t = Math.min(1.0, (System.nanoTime() - rouletteStart) / (double) SPIN_NANOS), eased = 1 - Math.pow(1 - t, 3);
+      List<Reward> strip = new ArrayList<>(roulette.fillers());
+      int at = strip.size();
+      strip.add(roulette.result());
+      for (int i = 0; i < 4 && i < roulette.fillers().size(); i++) strip.add(roulette.fillers().get(i));
+      int sx = bx + 10, sw = ROULETTE_W - 20;
+      double x0 = sx + sw / 2.0 - eased * (at + 0.5) * SLOT_W;
+      canvasScissor(g, sx, sy, sx + sw, sy + STRIP_H);
+      for (int i = 0; i < strip.size(); i++) {
+        int x = (int) Math.round(x0 + i * SLOT_W);
+        if (x + SLOT_W >= sx && x <= sx + sw) slot(g, strip.get(i), x, sy, SLOT_W);
+      }
+      g.disableScissor();
+      g.fill(cx - 1, sy - 4, cx + 1, sy + STRIP_H + 4, ZianTheme.GOLD);
+      g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.roulette_skip", "Haz clic o pulsa Esc para saltar"), cx, by + ROULETTE_H - 22, ZianTheme.TEXT_MUTED);
+      return;
+    }
+    Reward r = roulette.result();
+    ItemStack stack = r.kind() == Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
+    g.pose().pushPose();
+    g.pose().translate(cx - 16, sy + 2, 0);
+    g.pose().scale(2f, 2f, 1f);
+    if (!stack.isEmpty()) g.renderItem(stack, 0, 0);
+    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, 8, 4, ZianTheme.GOLD);
+    g.pose().popPose();
+    String name = describe(r);
+    g.drawCenteredString(font, font.plainSubstrByWidth(name, ROULETTE_W - 24), cx, sy + 40, ZianTheme.TEXT);
+    String status = roulette.delivered() ? Tr.s("zianutilities.pase.ui.roulette_delivered", "Entregado") : Tr.s("zianutilities.pase.ui.roulette_pending", "Pendiente: no se pudo entregar. Libera espacio en el inventario y pulsa Reintentar entrega.");
+    var lines = font.split(Component.literal(status), ROULETTE_W - 24);
+    for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawCenteredString(font, lines.get(i), cx, sy + 54 + i * 10, roulette.delivered() ? GREEN : ORANGE);
+    int[] b = rouletteButtons();
+    button(g, b[0], b[2], b[3], Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, mx, my);
+    if (b[1] >= 0) button(g, b[1], b[2], b[4], Tr.s("zianutilities.pase.ui.retry_delivery_btn", "Reintentar entrega"), true, mx, my);
+  }
+
+  @Override
+  protected boolean canvasMouseClicked(double x, double y, int button) {
+    if (roulette == null) return super.canvasMouseClicked(x, y, button);
+    if (spinning()) {
+      rouletteSkipped = true;
+      return true;
+    }
+    int[] b = rouletteButtons();
+    boolean row = y >= b[2] && y < b[2] + NAV_BTN_H;
+    if (row && x >= b[0] && x < b[0] + b[3]) roulette = null;
+    else if (row && b[1] >= 0 && x >= b[1] && x < b[1] + b[4]) ask(PaseNetwork.KIND_CLAIM, state.season(), state.page().index());
+    return true;
+  }
+
+  @Override
+  public boolean keyPressed(int key, int scan, int modifiers) {
+    if (roulette != null && key == 256) {
+      if (spinning()) rouletteSkipped = true;
+      else roulette = null;
+      return true;
+    }
+    return roulette != null || super.keyPressed(key, scan, modifiers);
+  }
+
   @Override
   public void tick() {
     super.tick();
@@ -427,9 +617,16 @@ public final class PaseScreen extends ResponsiveScreen {
   private static final class Btn extends AbstractButton {
     private final Runnable action;
     private final boolean gold;
+    /** Shown while the pointer is over it (also when it is disabled: it says why). */
+    final List<Component> tip;
 
     Btn(int x, int y, int w, int h, String label, boolean gold, boolean enabled, Runnable action) {
+      this(x, y, w, h, label, gold, enabled, action, List.of());
+    }
+
+    Btn(int x, int y, int w, int h, String label, boolean gold, boolean enabled, Runnable action, List<Component> tip) {
       super(x, y, w, h, Component.literal(label));
+      this.tip = tip;
       this.gold = gold;
       this.action = action;
       this.active = enabled;
