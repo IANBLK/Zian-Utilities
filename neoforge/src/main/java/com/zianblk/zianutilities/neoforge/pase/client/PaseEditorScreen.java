@@ -110,6 +110,17 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     return 0;
   }
 
+  /** Tells the server which rows are on screen, so it sends the full stacks (with every component) only for those. */
+  private void focus() {
+    PaseEditorNetwork.send(state.session(), PaseEditorNetwork.REFRESH, tab, loot() ? 0 : level, rowScroll, 0, "");
+  }
+
+  /** The stack of an item row: the one the server sent, or the plain item when the server left it out. */
+  private static ItemStack iconOf(RowView r) {
+    if (!r.stack().isEmpty() || r.kind() != PaseEditorNetwork.ITEM) return r.stack();
+    return coinStack(r.text());
+  }
+
   private void act(byte op, int index, long value, String text) {
     PaseEditorNetwork.send(state.session(), op, tab, loot() ? 0 : level, index, value, text);
   }
@@ -167,6 +178,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         mode = Mode.NONE;
         rowScroll = 0;
         rebuildWidgets();
+        focus();
       }, null));
     }
     add(new Btn(x + w - 30, ty, 30, "▼", false, true, () -> scroll(1), null));
@@ -186,6 +198,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     } else if (mode == Mode.NONE) {
       rowScroll = Math.max(0, Math.min(Math.max(0, rows().size() - visibleRows()), rowScroll + dir * 3));
       rebuildWidgets();
+      focus();
     }
   }
 
@@ -205,6 +218,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         rowScroll = 0;
         mode = Mode.NONE;
         rebuildWidgets();
+        focus();
       }, null));
     }
     add(new Btn(x, y + BTN_H + GAP + VISIBLE_LEVELS * LEVEL_STEP, SIDE_W, "▼", false, levelScroll < max, () -> {
@@ -234,6 +248,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     editRow = -1;
     localNotice = null;
     rebuildWidgets();
+    focus();
   }
 
   private void startEdit(int idx, boolean weight) {
@@ -556,7 +571,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         boolean bad = has(r.problem());
         g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
         g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
-        ItemStack icon = r.kind() == PaseEditorNetwork.COINS ? coinStack(r.text()) : r.stack();
+        ItemStack icon = r.kind() == PaseEditorNetwork.COINS ? coinStack(r.text()) : iconOf(r);
         if (!icon.isEmpty()) g.renderItem(icon, px + 4, ry + (ROW_H - 16) / 2);
         String name = rowName(r);
         str(g, ellipsize(name, geo.nameRight - GAP - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, geo.nameRight - GAP + 2, ry + ROW_H});
@@ -576,7 +591,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private String rowName(RowView r) {
     return switch (r.kind()) {
-      case PaseEditorNetwork.ITEM -> r.stack().isEmpty() ? r.text() : r.stack().getHoverName().getString();
+      case PaseEditorNetwork.ITEM -> iconOf(r).isEmpty() ? r.text() : iconOf(r).getHoverName().getString();
       case PaseEditorNetwork.COINS -> {
         ItemStack coin = coinStack(r.text());
         yield coin.isEmpty() ? r.text() : coin.getHoverName().getString();

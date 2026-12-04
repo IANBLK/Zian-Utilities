@@ -43,6 +43,10 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
 final class PaseEditor {
   private static final long TTL_MILLIS = 30 * 60_000L;
   private static final Map<UUID, Session> SESSIONS = new HashMap<>();
+  /** The last text the editor wrote for each season: undo refuses when the file on disk is no longer that (somebody edited it by hand). */
+  private static final Map<String, String> LAST_WRITTEN = new HashMap<>();
+  /** The item stacks (heavy: they carry every component) are sent only for the rows the screen is showing. */
+  static final int STACK_WINDOW = 12;
 
   private PaseEditor() {}
 
@@ -54,6 +58,9 @@ final class PaseEditor {
     String fileText;
     Set<String> existingCommands;
     long seen;
+    /** What the screen is showing: its stacks are the only ones sent. */
+    Track focusTrack = Track.FREE;
+    int focusLevel = 1, focusOffset;
 
     Session(String seasonId, long now) {
       this.seasonId = seasonId;
@@ -99,10 +106,16 @@ final class PaseEditor {
     if (!StorageFiles.exists(file)) throw PaseRewardJson.bad("file_missing", "Falta el archivo config/%s", file.getFileName().toString());
     String text = StorageFiles.readString(file);
     SeasonRewards parsed = PaseRewardJson.parseSeason(text, PaseModule.config.rules().levels());
+    /* The screen packet bounds every list: refuse a hand-written file bigger than that instead of disconnecting the client. */
+    int biggest = parsed.loot().size();
+    for (var l : parsed.levels().values()) biggest = Math.max(biggest, Math.max(l.free().size(), l.premium().size()));
+    if (parsed.loot().size() > SeasonDraft.MAX_LOOT || biggest > PaseEditorNetwork.MAX_ROWS)
+      throw PaseRewardJson.bad("editor_too_big", "El archivo tiene demasiadas entradas para el editor (máximo %s por lista); recórtalo a mano", SeasonDraft.MAX_LOOT);
     Session s = new Session(seasonId, System.currentTimeMillis());
     s.fileText = text;
     s.draft = SeasonDraft.of(parsed);
     s.existingCommands = commandsOf(parsed);
+    s.focusLevel = parsed.levels().isEmpty() ? 1 : new java.util.TreeMap<>(parsed.levels()).firstKey();
     return s;
   }
 
@@ -139,6 +152,8 @@ final class PaseEditor {
     } catch (IOException | RuntimeException failure) {
       PaseModule.LOG.warn("Acción del editor de premios inválida de {}: {}", p.getGameProfile().getName(), failure.toString());
       SESSIONS.remove(p.getUUID());
+      if (failure instanceof IOException) tell(p, Tr.c("zianutilities.pase.editor.cannot_open", "No se puede abrir el editor de premios: %s", PaseMessages.problem(failure)).withStyle(ChatFormatting.RED));
+      else tell(p, Tr.c("zianutilities.pase.editor.session_expired", "La sesión del editor venció; ábrelo de nuevo").withStyle(ChatFormatting.RED));
     }
   }
 
@@ -158,6 +173,9 @@ final class PaseEditor {
     Track track = tracks[a.track()];
     var d = s.draft;
     int lv = a.level();
+    s.focusTrack = track;
+    if (track != Track.LOOT) s.focusLevel = lv;
+    if (a.op() == PaseEditorNetwork.REFRESH) s.focusOffset = Math.max(0, a.index());
     switch (a.op()) {
       case PaseEditorNetwork.REFRESH -> {
         return Notice.NONE;
@@ -165,10 +183,12 @@ final class PaseEditor {
       case PaseEditorNetwork.ADD -> {
         PaseReward r = parseNew(a.text());
         if (r == null) return Notice.fail("zianutilities.pase.editor.bad_reward", "La recompensa no es válida");
-        Problem bad = check(p, s, r);
+        /* A new row never gets the exception for commands already in the file: it would let an OP 2 duplicate one. */
+        Problem bad = check(p, s, r, Set.of());
+        if (bad == null && r.kind() == PaseReward.Kind.COMMAND) bad = RewardChecks.checkForAdd(r, p.hasPermissions(4), PaseRewards.commands());
         if (bad != null) return Notice.fail(bad);
         /* A reward added now is not owed to players who already reached that level (rule 7): the planner compares this with the level event. */
-        if (track != Track.LOOT) r = r.withAddedAt(System.currentTimeMillis());
+        if (track != Track.LOOT) r = r.withAddedAt(PaseModule.CLOCK.millis());
         int weight = track == Track.LOOT ? (int) Math.max(1, Math.min(1_000_000, a.value())) : 1;
         return d.add(track, lv, r, weight) ? Notice.ok("zianutilities.pase.editor.added", "Recompensa añadida (sin guardar todavía)")
             : Notice.fail("zianutilities.pase.editor.list_full", "No caben más recompensas en esa lista");
@@ -216,9 +236,11 @@ final class PaseEditor {
   }
 
   /** The reason a reward cannot be saved now, or null. The server decides: OP level 4 and the whitelist for commands, the registries for items, the AveCoins list for coins. */
-  private static Problem check(ServerPlayer p, Session s, PaseReward r) {
+  private static Problem check(ServerPlayer p, Session s, PaseReward r) { return check(p, s, r, s.existingCommands); }
+
+  private static Problem check(ServerPlayer p, Session s, PaseReward r, Set<String> existing) {
     Set<String> whitelist = PaseRewards.commands();
-    Problem bad = RewardChecks.check(r, p.hasPermissions(4), whitelist, s.existingCommands);
+    Problem bad = RewardChecks.check(r, p.hasPermissions(4), whitelist, existing);
     if (bad != null) return bad;
     if (r.kind() == PaseReward.Kind.ITEM) {
       ResourceLocation id = ResourceLocation.tryParse(r.item());
@@ -267,7 +289,7 @@ final class PaseEditor {
     String text = PaseRewardJson.toJson(s.draft.toRewards());
     PaseRewardJson.parseSeason(text, PaseModule.config.rules().levels());
     ConfigHistory history = history(s.seasonId);
-    Path backup = history.backup();
+    Path backup = history.backupIfChanged();
     String summary = "editor " + s.seasonId + ": " + String.join("; ", s.draft.changes().subList(0, Math.min(8, s.draft.changes().size()))) + (s.draft.changes().size() > 8 ? " (+" + (s.draft.changes().size() - 8) + ")" : "");
     try {
       PaseRewards.writeNew(file, text);
@@ -284,6 +306,7 @@ final class PaseEditor {
       history.discard(backup);
       return Notice.fail("zianutilities.pase.editor.save_failed", "No se pudo guardar: se conserva el archivo anterior (%s)", String.valueOf(failure.getMessage()));
     }
+    LAST_WRITTEN.put(s.seasonId, text);
     record(history, p, summary);
     PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_save admin={} season={} summary={}", p.getUUID(), s.seasonId, summary);
     reload(s);
@@ -293,6 +316,8 @@ final class PaseEditor {
   private static Notice undo(ServerPlayer p, Session s) throws IOException {
     Path file = PaseRewards.seasonFile(s.seasonId);
     String before = StorageFiles.readString(file);
+    String last = LAST_WRITTEN.get(s.seasonId);
+    if (last != null && !last.equals(before)) return Notice.fail("zianutilities.pase.editor.undo_hand_edit", "El archivo se editó a mano después del último guardado del editor; no se deshace para no perder esos cambios");
     ConfigHistory history = history(s.seasonId);
     if (!history.undoLast()) return Notice.fail("zianutilities.pase.editor.nothing_to_undo", "No hay cambios que deshacer");
     Throwable bad = PaseRewards.reloadSeason(s.seasonId);
@@ -302,6 +327,7 @@ final class PaseEditor {
       reload(s);
       return Notice.fail("zianutilities.pase.editor.undo_failed", "La copia anterior ya no es válida (%s); se conserva el archivo actual", String.valueOf(bad.getMessage()));
     }
+    LAST_WRITTEN.put(s.seasonId, StorageFiles.readString(file));
     record(history, p, "deshacer último cambio (editor " + s.seasonId + ")");
     PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_undo admin={} season={}", p.getUUID(), s.seasonId);
     reload(s);
@@ -312,7 +338,13 @@ final class PaseEditor {
 
   private static String enc(Problem p) { return Tr.enc(p.key(), p.es(), p.args().toArray()); }
 
-  private static RowView view(WeightedList.Row<PaseReward> row, Problem problem, ServerPlayer p) {
+  /** True when the screen showing {@code focus} needs the real stack of this row (the others get only the item id). */
+  static boolean wantsStack(Track focusTrack, int focusLevel, int focusOffset, Track track, int level, int index) {
+    if (track != focusTrack || (track != Track.LOOT && level != focusLevel)) return false;
+    return index >= focusOffset && index < focusOffset + STACK_WINDOW;
+  }
+
+  private static RowView view(WeightedList.Row<PaseReward> row, Problem problem, ServerPlayer p, boolean stackWanted) {
     PaseReward r = row.payload();
     ItemStack stack = ItemStack.EMPTY;
     String text;
@@ -322,7 +354,7 @@ final class PaseEditor {
         text = r.item();
         quantity = r.count();
         try {
-          stack = PaseDelivery.stack(r, p.registryAccess());
+          if (stackWanted) stack = PaseDelivery.stack(r, p.registryAccess());
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException | RuntimeException missing) {
           /* An item that does not exist (a removed mod) has no stack: the row shows its id, marked as not valid. */
         }
@@ -338,9 +370,9 @@ final class PaseEditor {
     return new RowView(r.id() == null ? "" : r.id(), (byte) r.kind().ordinal(), stack, text, quantity, row.weight(), row.active(), problem == null ? "" : enc(problem));
   }
 
-  private static List<RowView> views(WeightedList<PaseReward> list, Track track, int level, Map<String, Problem> problems, ServerPlayer p) {
+  private static List<RowView> views(WeightedList<PaseReward> list, Track track, int level, Map<String, Problem> problems, ServerPlayer p, Session s) {
     List<RowView> out = new ArrayList<>();
-    for (int i = 0; i < list.size(); i++) out.add(view(list.get(i), problems.get(track + "|" + level + "|" + i), p));
+    for (int i = 0; i < list.size(); i++) out.add(view(list.get(i), problems.get(track + "|" + level + "|" + i), p, wantsStack(s.focusTrack, s.focusLevel, s.focusOffset, track, level, i)));
     return out;
   }
 
@@ -352,10 +384,10 @@ final class PaseEditor {
     for (int n = 1; n <= s.draft.levelCap(); n++) {
       var free = s.draft.list(Track.FREE, n);
       var premium = s.draft.list(Track.PREMIUM, n);
-      if (free.size() + premium.size() > 0) levels.add(new LevelView(n, views(free, Track.FREE, n, problems, p), views(premium, Track.PREMIUM, n, problems, p)));
+      if (free.size() + premium.size() > 0) levels.add(new LevelView(n, views(free, Track.FREE, n, problems, p, s), views(premium, Track.PREMIUM, n, problems, p, s)));
     }
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
-        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p), found.size(), first, notice, ok);
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok);
   }
 }

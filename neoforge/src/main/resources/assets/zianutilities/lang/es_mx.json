@@ -1074,5 +1074,7 @@
   "zianutilities.pase.editor.goto": "Ir al nivel…",
   "zianutilities.pase.editor.number_range": "Escribe un número entre %s y %s",
   "zianutilities.pase.editor.number_tip": "Clic para escribir el número",
-  "zianutilities.pase.admin.items_unavailable": "[Pase] Hay ítems no disponibles en los premios (%s). Esos premios quedan pendientes hasta que el ítem vuelva o lo cambies en el editor; el resto del pase funciona."
+  "zianutilities.pase.admin.items_unavailable": "[Pase] Hay ítems no disponibles en los premios (%s). Esos premios quedan pendientes hasta que el ítem vuelva o lo cambies en el editor; el resto del pase funciona.",
+  "zianutilities.pase.editor.undo_hand_edit": "El archivo se editó a mano después del último guardado del editor; no se deshace para no perder esos cambios",
+  "zianutilities.pase.problem.editor_too_big": "El archivo tiene demasiadas entradas para el editor (máximo %s por lista); recórtalo a mano"
 }

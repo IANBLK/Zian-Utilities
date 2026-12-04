@@ -203,6 +203,85 @@ class SeasonDraftTest {
     for (long seed = 0; seed < 100; seed++) assertEquals(ok, LootTable.draw(season.loot(), seed));
   }
 
+  /** Rewards of level 2 added at 1000 (premium track), for a player who reached level 2 at {@code reached} (null = event gone) and bought the premium at {@code bought} (null = unknown). */
+  private boolean paidPrize(Long reached, Long bought) {
+    var rules = PaseRules.defaults();
+    var player = new PlayerPase(UUID.randomUUID());
+    String season = "temporada-2";
+    player.progress(season).xp = 3L * rules.xpPerLevel();
+    player.premium.add(season);
+    if (bought != null) player.premiumSince.put(season, bought);
+    if (reached != null) player.events.add(new LevelEvent(season, 2, false, reached));
+    var d = SeasonDraft.of(example);
+    d.add(Track.PREMIUM, 2, PaseReward.item("minecraft:bedrock", 1, null).withAddedAt(1000), 1);
+    String id = d.list(Track.PREMIUM, 2).get(d.list(Track.PREMIUM, 2).size() - 1).payload().id();
+    var edited = d.toRewards();
+    PrizePlanner.sync(player, rules, List.of(season), s -> edited, 5L);
+    return player.prizes.containsKey(Prize.idOf(season, Prize.Track.PREMIUM, 2, id));
+  }
+
+  @Test void aLatePremiumGetsTheRewardsAddedBeforeItWasBought() {
+    assertTrue(paidPrize(null, 2000L), "reached the level before, bought after the reward was added");
+    assertFalse(paidPrize(null, 500L), "bought and reached before");
+    assertFalse(paidPrize(null, null), "premium bought before premiumSince existed");
+    assertTrue(paidPrize(3000L, 500L), "reached the level after the reward was added");
+  }
+
+  @Test void aPrizePlannedFromALaterLevelStaysAfterTheEventsAreCleared() {
+    var rules = PaseRules.defaults();
+    var player = new PlayerPase(UUID.randomUUID());
+    String season = "temporada-2";
+    var d = SeasonDraft.of(example);
+    d.add(Track.FREE, 2, PaseReward.item("minecraft:bedrock", 1, null).withAddedAt(1000), 1);
+    String id = d.list(Track.FREE, 2).get(d.list(Track.FREE, 2).size() - 1).payload().id();
+    var edited = d.toRewards();
+    player.progress(season).xp = 3L * rules.xpPerLevel();
+    player.events.add(new LevelEvent(season, 2, false, 3000));
+    PrizePlanner.sync(player, rules, List.of(season), s -> edited, 5L);
+    player.events.clear();
+    PrizePlanner.sync(player, rules, List.of(season), s -> edited, 6L);
+    assertTrue(player.prizes.containsKey(Prize.idOf(season, Prize.Track.FREE, 2, id)));
+  }
+
+  @Test void premiumSinceIsOptionalInTheStateFile() {
+    var p = new PlayerPase(UUID.randomUUID());
+    String old = PaseStateJson.writePlayer(p);
+    assertFalse(old.contains("premiumSince"));
+    assertTrue(PaseStateJson.readPlayer(old, p.id).premiumSince.isEmpty());
+    p.premium.add("temporada-2");
+    p.premiumSince.put("temporada-2", 1234L);
+    assertEquals(1234L, PaseStateJson.readPlayer(PaseStateJson.writePlayer(p), p.id).premiumSince.get("temporada-2"));
+  }
+
+  @Test void aNewCommandRowNeverGetsTheExistingCommandException() {
+    var cmd = PaseReward.command("say hola");
+    assertEquals(RewardChecks.ERR_OP4, RewardChecks.checkForAdd(cmd, false, LIST).key());
+    assertNull(RewardChecks.checkForAdd(cmd, true, LIST));
+  }
+
+  @Test void onlyTheRowsOnScreenGetTheirFullStack() {
+    int sent = 0;
+    for (int level = 1; level <= 100; level++)
+      for (int row = 0; row < 4; row++) if (PaseEditor.wantsStack(Track.FREE, 7, 0, Track.FREE, level, row) || PaseEditor.wantsStack(Track.FREE, 7, 0, Track.PREMIUM, level, row)) sent++;
+    assertEquals(4, sent, "100 levels x 4 items: only the focused level");
+    int loot = 0;
+    for (int row = 0; row < 200; row++) if (PaseEditor.wantsStack(Track.LOOT, 1, 30, Track.LOOT, 0, row)) loot++;
+    assertEquals(PaseEditor.STACK_WINDOW, loot);
+  }
+
+  @Test void backupIsSkippedWhenTheNewestCopyIsIdentical(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    var file = dir.resolve("f.json");
+    java.nio.file.Files.writeString(file, "one");
+    var h = new com.zianblk.zianutilities.core.config.ConfigHistory(file, dir.resolve("b"), dir.resolve("c.jsonl"), 10, java.time.Clock.systemUTC());
+    assertNotNull(h.backupIfChanged());
+    assertNull(h.backupIfChanged(), "same content as the newest copy");
+    java.nio.file.Files.writeString(file, "two");
+    assertNotNull(h.backupIfChanged());
+    java.nio.file.Files.writeString(file, "three");
+    assertTrue(h.undoLast());
+    assertEquals("two", java.nio.file.Files.readString(file));
+  }
+
   @Test void modelTextsAreInTheLanguageFiles() throws Exception {
     for (var name : new String[] {"es_es.json", "en_us.json", "es_mx.json"}) {
       var json = com.google.gson.JsonParser.parseString(new String(SeasonDraftTest.class.getResourceAsStream("/assets/zianutilities/lang/" + name).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();

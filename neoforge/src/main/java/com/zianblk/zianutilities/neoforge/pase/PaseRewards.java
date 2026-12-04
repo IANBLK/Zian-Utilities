@@ -174,7 +174,7 @@ final class PaseRewards {
       for (String id : seasonIds()) {
         try {
           Path dir = PaseModule.dataDir();
-          new ConfigHistory(seasonFile(id), dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC()).backup();
+          new ConfigHistory(seasonFile(id), dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC()).backupIfChanged();
         } catch (Exception failure) {
           PaseModule.LOG.warn("No se pudo copiar los premios de {} al historial", id, failure);
         }

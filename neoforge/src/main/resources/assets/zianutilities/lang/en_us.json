@@ -1074,5 +1074,7 @@
   "zianutilities.pase.editor.goto": "Go to level…",
   "zianutilities.pase.editor.number_range": "Type a number between %s and %s",
   "zianutilities.pase.editor.number_tip": "Click to type the number",
-  "zianutilities.pase.admin.items_unavailable": "[Pass] Some reward items are not available (%s). Those rewards stay pending until the item is back or you change it in the editor; the rest of the pass works."
+  "zianutilities.pase.admin.items_unavailable": "[Pass] Some reward items are not available (%s). Those rewards stay pending until the item is back or you change it in the editor; the rest of the pass works.",
+  "zianutilities.pase.editor.undo_hand_edit": "The file was edited by hand after the editor's last save; undo is refused so those changes are not lost",
+  "zianutilities.pase.problem.editor_too_big": "The file has too many entries for the editor (at most %s per list); trim it by hand"
 }
