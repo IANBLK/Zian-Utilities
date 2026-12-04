@@ -43,5 +43,13 @@ public final class Prize {
     return seasonId + "|" + track.name().toLowerCase(java.util.Locale.ROOT) + "|" + level;
   }
 
+  /** Reasons that are not a refusal: the prize waits for a restart resume or an admin reopened it. */
+  public static final String RESUME = "RESUME", ADMIN_REDELIVER = "ADMIN_REDELIVER";
+
+  /** Pending after a delivery that was tried and refused (inventory full, ...), as opposed to a resume or an admin reopening. */
+  public boolean refused() {
+    return state == State.PENDING && attempts > 0 && !reason.isEmpty() && !reason.equals(RESUME) && !reason.equals(ADMIN_REDELIVER);
+  }
+
   public boolean premiumOnly() { return track != Track.FREE; }
 }

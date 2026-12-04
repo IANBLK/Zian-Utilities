@@ -134,7 +134,7 @@ public final class PrizeClaimer {
       if (z.state != Prize.State.DELIVERING) continue;
       boolean repeatable = z.reward.kind() == PaseReward.Kind.COINS || z.reward.kind() == PaseReward.Kind.POKEMON;
       z.state = repeatable ? Prize.State.PENDING : Prize.State.UNCERTAIN;
-      z.reason = repeatable ? "RESUME" : "INTERRUPTED";
+      z.reason = repeatable ? Prize.RESUME : "INTERRUPTED";
       n++;
     }
     if (n > 0) p.dirty = true;
@@ -148,7 +148,7 @@ public final class PrizeClaimer {
       if (z.state != Prize.State.UNCERTAIN) continue;
       if (z.premiumOnly() && !p.premium.contains(z.seasonId)) continue;
       z.state = Prize.State.PENDING;
-      z.reason = "ADMIN_REDELIVER";
+      z.reason = Prize.ADMIN_REDELIVER;
       n++;
     }
     if (n > 0) p.dirty = true;

@@ -100,7 +100,7 @@ public final class PaseScreenModel {
 
   /** Pending after a delivery that was tried and refused (not a restart resume or an admin reopening). */
   static boolean isBlocked(Prize z) {
-    return z.state == Prize.State.PENDING && z.attempts > 0 && !z.reason.isEmpty() && !z.reason.equals("RESUME") && !z.reason.equals("ADMIN_REDELIVER");
+    return z.refused();
   }
 
   /**

@@ -171,14 +171,14 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private void str(GuiGraphics g, String text, int x, int y, int color, int[] box) {
     g.drawString(font, text, x, y, color);
-    track(text, x, y, font.width(text), 8, box);
+    if (DEBUG_LAYOUT) track(text, x, y, font.width(text), 8, box);
   }
 
   private void cstr(GuiGraphics g, String text, int cx, int y, int color) { cstr(g, text, cx, y, color, null); }
 
   private void cstr(GuiGraphics g, String text, int cx, int y, int color, int[] box) {
     g.drawCenteredString(font, text, cx, y, color);
-    track(text, cx - font.width(text) / 2, y, font.width(text), 8, box);
+    if (DEBUG_LAYOUT) track(text, cx - font.width(text) / 2, y, font.width(text), 8, box);
   }
 
   private void checkLayout() {
@@ -280,7 +280,7 @@ public final class PaseScreen extends ResponsiveScreen {
     g.pose().translate(ix, cy - 8, 0);
     g.pose().scale(2f, 2f, 1f);
     g.drawString(font, lvl, 0, 0, ZianTheme.GOLD);
-    track(lvl, ix, cy - 8, font.width(lvl) * 2, 16, null);
+    if (DEBUG_LAYOUT) track(lvl, ix, cy - 8, font.width(lvl) * 2, 16, null);
     g.pose().popPose();
     // Right: two lines, right aligned.
     int rw = 200, rr = x + w - 8;
@@ -358,7 +358,7 @@ public final class PaseScreen extends ResponsiveScreen {
     int n = Math.min(2, lines.size()), ty = footY() + (FOOT_H - (n * 9 - 1)) / 2;
     for (int i = 0; i < n; i++) {
       g.drawString(font, lines.get(i), x, ty + i * 9, ORANGE);
-      track(text + "#" + i, x, ty + i * 9, font.width(lines.get(i)), 8, null);
+      if (DEBUG_LAYOUT) track(text + "#" + i, x, ty + i * 9, font.width(lines.get(i)), 8, null);
     }
   }
 
@@ -688,7 +688,7 @@ public final class PaseScreen extends ResponsiveScreen {
     var lines = font.split(Component.literal(status), ROULETTE_W - 24);
     for (int i = 0; i < Math.min(2, lines.size()); i++) {
       g.drawCenteredString(font, lines.get(i), cx, sy + 54 + i * 10, roulette.delivered() ? GREEN : ORANGE);
-      track(status + "#" + i, cx - font.width(lines.get(i)) / 2, sy + 54 + i * 10, font.width(lines.get(i)), 8, null);
+      if (DEBUG_LAYOUT) track(status + "#" + i, cx - font.width(lines.get(i)) / 2, sy + 54 + i * 10, font.width(lines.get(i)), 8, null);
     }
     int[] b = rouletteButtons();
     button(g, b[0], b[2], b[3], Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, mx, my);
