@@ -117,6 +117,11 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   /** The stack of an item row: the one the server sent, or the plain item when the server left it out. */
   private static ItemStack iconOf(RowView r) {
+    if (r.kind() == PaseEditorNetwork.POKEMON) {
+      /* A neutral icon: a Cobblemon Poke Ball when the mod is there, an egg otherwise. */
+      var ball = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cobblemon", "poke_ball"));
+      return new ItemStack(ball == Items.AIR ? Items.EGG : ball);
+    }
     if (!r.stack().isEmpty() || r.kind() != PaseEditorNetwork.ITEM) return r.stack();
     return coinStack(r.text());
   }
@@ -228,7 +233,6 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     gotoBox = new EditBox(font, x, y + 2 * (BTN_H + GAP) + VISIBLE_LEVELS * LEVEL_STEP, SIDE_W, BTN_H, Component.literal(""));
     gotoBox.setMaxLength(4);
     gotoBox.setFilter(t -> t.chars().allMatch(Character::isDigit));
-    gotoBox.setHint(Component.literal(Tr.s("zianutilities.pase.editor.goto", "Ir al nivel…")));
     addRenderableWidget(gotoBox);
     setInitialFocus(gotoBox);
   }
@@ -583,6 +587,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       }
     } else drawPickerHead(g, px, py, pw);
     super.renderCanvas(g, mx, my, partial);
+    /* The hint is drawn here because the box hides its own while it has the focus, which is the normal state of this one. */
+    if (gotoBox != null && mode == Mode.NONE && !loot() && gotoBox.getValue().isEmpty())
+      g.drawString(font, Tr.s("zianutilities.pase.editor.goto", "Ir al nivel…"), gotoBox.getX() + 4, gotoBox.getY() + (BTN_H - 8) / 2, ZianTheme.TEXT_DISABLED);
     for (AbstractButton b : results) if (b instanceof ItemBtn ib && ib.isHovered()) tipStack = ib.stack;
     if (!tipStack.isEmpty()) queueItemTooltip(tipStack);
     else if (!tip.isEmpty()) queueTooltip(tip);

@@ -282,6 +282,20 @@ class SeasonDraftTest {
     assertEquals("two", java.nio.file.Files.readString(file));
   }
 
+  @Test void safeUndoKeepsAHandEditAndGoesBackToTheSavedStateBeforeIt(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    var file = dir.resolve("f.json");
+    var h = new com.zianblk.zianutilities.core.config.ConfigHistory(file, dir.resolve("b"), dir.resolve("c.jsonl"), 10, java.time.Clock.systemUTC());
+    java.nio.file.Files.writeString(file, "A");
+    h.backupIfChanged();
+    java.nio.file.Files.writeString(file, "B");
+    java.nio.file.Files.writeString(file, "C-by-hand");
+    assertTrue(h.undoSafely());
+    assertEquals("A", java.nio.file.Files.readString(file), "restores the copy taken before the editor's save, not the copy of the current state");
+    assertTrue(h.undoSafely());
+    assertEquals("C-by-hand", java.nio.file.Files.readString(file), "the hand edit was kept and can be recovered");
+    assertFalse(new com.zianblk.zianutilities.core.config.ConfigHistory(dir.resolve("g.json"), dir.resolve("b2"), dir.resolve("c2.jsonl"), 10, java.time.Clock.systemUTC()).undoSafely());
+  }
+
   @Test void modelTextsAreInTheLanguageFiles() throws Exception {
     for (var name : new String[] {"es_es.json", "en_us.json", "es_mx.json"}) {
       var json = com.google.gson.JsonParser.parseString(new String(SeasonDraftTest.class.getResourceAsStream("/assets/zianutilities/lang/" + name).readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();

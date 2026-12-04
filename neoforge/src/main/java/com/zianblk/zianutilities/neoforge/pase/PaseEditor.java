@@ -319,7 +319,7 @@ final class PaseEditor {
     String last = LAST_WRITTEN.get(s.seasonId);
     if (last != null && !last.equals(before)) return Notice.fail("zianutilities.pase.editor.undo_hand_edit", "El archivo se editó a mano después del último guardado del editor; no se deshace para no perder esos cambios");
     ConfigHistory history = history(s.seasonId);
-    if (!history.undoLast()) return Notice.fail("zianutilities.pase.editor.nothing_to_undo", "No hay cambios que deshacer");
+    if (!history.undoSafely()) return Notice.fail("zianutilities.pase.editor.nothing_to_undo", "No hay cambios que deshacer");
     Throwable bad = PaseRewards.reloadSeason(s.seasonId);
     if (bad != null) {
       PaseRewards.writeNew(file, before);
