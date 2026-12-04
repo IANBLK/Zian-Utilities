@@ -229,7 +229,10 @@ public final class PaseScreen extends ResponsiveScreen {
     all.add(cur);
     if (all.size() <= max) return all;
     List<String> out = new ArrayList<>(all.subList(0, max));
-    out.set(max - 1, ellipsize(out.get(max - 1) + "…", w));
+    String last = out.get(max - 1);
+    /* Whole words go before a word is cut: "Moneda…", not "Moneda d…". */
+    while (font.width(last + "…") > w && last.contains(" ")) last = last.substring(0, last.lastIndexOf(' '));
+    out.set(max - 1, ellipsize(last + "…", w));
     return out;
   }
 
