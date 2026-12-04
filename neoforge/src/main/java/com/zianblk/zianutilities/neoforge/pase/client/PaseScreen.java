@@ -28,7 +28,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 330, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
-  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
+  private static final int CLAIM_W = 112, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
 
@@ -102,6 +102,16 @@ public final class PaseScreen extends ResponsiveScreen {
     rx = x + w - CLAIM_W;
     addRenderableWidget(new Btn(rx, fy, CLAIM_W, FOOT_H, n > 0 ? Tr.s("zianutilities.pase.ui.claim_all", "Reclamar todo (%s)", n) : Tr.s("zianutilities.pase.ui.claim_all_none", "Reclamar todo"), n > 0, n > 0,
         () -> ask(PaseNetwork.KIND_CLAIM, state.season(), idx)));
+    if (tab == 1) {
+      int y = missionsTop() + 28, step = missionStep(y);
+      for (PaseNetwork.Mission m : state.missions()) {
+        if (m.type() == MissionType.DELIVER_ITEMS && !m.done()) {
+          int h = step - 4, bx = missionBarX() - GAP - DELIVER_W;
+          addRenderableWidget(new Btn(bx, y + 3, DELIVER_W, h - 6, Tr.s("zianutilities.pase.ui.deliver", "Entregar"), true, true, () -> PaseNetwork.send(state, PaseNetwork.KIND_DELIVER, state.season(), state.page().index(), m.id())));
+        }
+        y += step;
+      }
+    }
     if (tab == 0) {
       rx -= GAP + NAV_W;
       addRenderableWidget(new Btn(rx, fy, NAV_W, FOOT_H, Tr.s("zianutilities.pase.ui.next_page", "Siguiente ▶"), false, idx + 1 < pages, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx + 1)));
@@ -140,7 +150,7 @@ public final class PaseScreen extends ResponsiveScreen {
     box(g, x, py, w, pb - py);
     List<Component> tip = List.of();
     if (tab == 0) tip = drawPass(g, py, mx, my);
-    else drawMissions(g, x + PAD + 2, py + PAD + 2, w - 2 * PAD - 4, pb - PAD - 2);
+    else drawMissions(g, x + PAD + 2, missionsTop(), w - 2 * PAD - 4);
     if (!tip.isEmpty()) queueTooltip(tip);
     super.renderCanvas(g, mx, my, partial);
     if (tab == 0) drawNotice(g, x, w);
@@ -329,7 +339,17 @@ public final class PaseScreen extends ResponsiveScreen {
     };
   }
 
-  private void drawMissions(GuiGraphics g, int x, int top, int w, int bottom) {
+  private int missionsTop() { return oy() + PANEL_Y + PAD + 2; }
+
+  private int missionStep(int y) { return Math.min(28, Math.max(16, (panelBottom() - PAD - 2 - y) / Math.max(1, state.missions().size()))); }
+
+  /** Left edge of the progress bar; the Deliver button sits to its left. */
+  private int missionBarX() {
+    int x = left() + PAD + 2, w = cw() - 2 * PAD - 4;
+    return x + w - 6 - font.width(Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(9_999))) - 8 - Math.max(40, w / 3);
+  }
+
+  private void drawMissions(GuiGraphics g, int x, int top, int w) {
     int y = top;
     long left = Math.max(0, state.resetSeconds() - (System.nanoTime() - received) / 1_000_000_000L);
     String reset = Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", String.format(Locale.ROOT, "%02d:%02d:%02d", left / 3600, left / 60 % 60, left % 60));
@@ -340,15 +360,18 @@ public final class PaseScreen extends ResponsiveScreen {
       g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, y + 6, ZianTheme.TEXT_MUTED);
       return;
     }
-    int step = Math.min(28, Math.max(16, (bottom - y) / state.missions().size()));
+    int step = missionStep(y);
     for (PaseNetwork.Mission m : state.missions()) {
       int h = step - 4;
       g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
       g.renderOutline(x, y, w, h, m.done() ? ZianTheme.GOLD : ZianTheme.BUTTON_DISABLED);
       int ty = y + (h - 8) / 2;
-      g.drawString(font, missionName(m.type()), x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
       String xp = Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(m.xp()));
-      int xpW = font.width(xp), barW = Math.max(40, w / 3), barX = x + w - 6 - xpW - 8 - barW;
+      int xpW = font.width(xp), barW = Math.max(40, w / 3), barX = missionBarX();
+      int nameRoom = barX - (m.type() == MissionType.DELIVER_ITEMS && !m.done() ? GAP + DELIVER_W : 0) - GAP - (x + 6);
+      String name = m.name().getString();
+      if (font.width(name) > nameRoom) name = font.plainSubstrByWidth(name, Math.max(1, nameRoom - font.width("…"))) + "…";
+      g.drawString(font, name, x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
       g.fill(barX, y + h / 2 - 4, barX + barW, y + h / 2 + 4, ZianTheme.PANEL);
       g.fill(barX, y + h / 2 - 4, barX + barW * Math.min(m.progress(), m.target()) / Math.max(1, m.target()), y + h / 2 + 4, ZianTheme.GOLD_DARK);
       String prog = m.done() ? "✔" : num(m.progress()) + "/" + num(m.target());
@@ -356,18 +379,6 @@ public final class PaseScreen extends ResponsiveScreen {
       g.drawString(font, xp, x + w - 6 - xpW, ty, ZianTheme.GOLD);
       y += step;
     }
-  }
-
-  private static String missionName(MissionType t) {
-    return switch (t) {
-      case BREAK_BLOCKS -> Tr.s("zianutilities.pase.mission_short.break_blocks", "Minar bloques");
-      case HARVEST_CROPS -> Tr.s("zianutilities.pase.mission_short.harvest_crops", "Cosechar cultivos");
-      case KILL_MOBS -> Tr.s("zianutilities.pase.mission_short.kill_mobs", "Matar monstruos");
-      case BREED_ANIMALS -> Tr.s("zianutilities.pase.mission_short.breed_animals", "Criar animales");
-      case TRADE -> Tr.s("zianutilities.pase.mission_short.trade", "Comerciar");
-      case EXPLORE -> Tr.s("zianutilities.pase.mission_short.explore", "Explorar");
-      case FISH -> Tr.s("zianutilities.pase.mission_short.fish", "Pescar");
-    };
   }
 
   private static String num(long n) {

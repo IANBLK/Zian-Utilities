@@ -1,5 +1,6 @@
 package com.zianblk.zianutilities.neoforge.pase;
 
+import com.zianblk.zianutilities.core.pase.MissionDef;
 import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.PaseEngine;
 import com.zianblk.zianutilities.neoforge.Tr;
@@ -40,6 +41,7 @@ final class PaseMessages {
       case TRADE -> one ? Tr.c("zianutilities.pase.mission.trade.one", "Comerciar 1 vez con aldeanos o niveles distintos") : Tr.c("zianutilities.pase.mission.trade", "Comerciar %s veces con aldeanos o niveles distintos", n);
       case EXPLORE -> one ? Tr.c("zianutilities.pase.mission.explore.one", "Descubrir 1 bioma o estructura nuevo") : Tr.c("zianutilities.pase.mission.explore", "Descubrir %s biomas o estructuras nuevos", n);
       case FISH -> one ? Tr.c("zianutilities.pase.mission.fish.one", "Pescar 1 vez sin quedarte quieto") : Tr.c("zianutilities.pase.mission.fish", "Pescar %s veces sin quedarte quieto", n);
+      case DELIVER_ITEMS -> one ? Tr.c("zianutilities.pase.mission.deliver.one", "Entregar 1 objeto") : Tr.c("zianutilities.pase.mission.deliver", "Entregar %s objetos", n);
     };
   }
 
@@ -61,7 +63,54 @@ final class PaseMessages {
       case TRADE -> Tr.c("zianutilities.pase.mission_short.trade", "Comerciar");
       case EXPLORE -> Tr.c("zianutilities.pase.mission_short.explore", "Explorar");
       case FISH -> Tr.c("zianutilities.pase.mission_short.fish", "Pescar");
+      case DELIVER_ITEMS -> Tr.c("zianutilities.pase.mission_short.deliver", "Entregar objetos");
     };
+  }
+
+  /** The name of a mission: the admin's own {@code name}, or one made from its kind, its filter and its dimension. */
+  static Component missionTitle(MissionDef d) {
+    if (!d.name().isEmpty()) return Component.literal(d.name());
+    Component base;
+    if (d.filter().isEmpty() || !d.type().takesFilter()) base = missionShort(d.type());
+    else {
+      Component what = subject(d);
+      base = switch (d.type()) {
+        case BREAK_BLOCKS -> Tr.c("zianutilities.pase.title.break_blocks", "Minar %s", what);
+        case HARVEST_CROPS -> Tr.c("zianutilities.pase.title.harvest_crops", "Cosechar %s", what);
+        case KILL_MOBS -> Tr.c("zianutilities.pase.title.kill_mobs", "Matar %s", what);
+        case BREED_ANIMALS -> Tr.c("zianutilities.pase.title.breed_animals", "Criar %s", what);
+        case DELIVER_ITEMS -> Tr.c("zianutilities.pase.title.deliver", "Entregar %s", what);
+        default -> missionShort(d.type());
+      };
+    }
+    if (MissionDef.OVERWORLD.equals(d.dimension())) return base;
+    return Tr.c("zianutilities.pase.title.in_dimension", "%s (%s)", base, dimensionName(d.dimension()));
+  }
+
+  static Component dimensionName(String id) {
+    return switch (id) {
+      case "minecraft:the_nether" -> Tr.c("zianutilities.pase.dim.nether", "Nether");
+      case "minecraft:the_end" -> Tr.c("zianutilities.pase.dim.end", "End");
+      case "minecraft:overworld" -> Tr.c("zianutilities.pase.dim.overworld", "Overworld");
+      default -> Component.literal(id);
+    };
+  }
+
+  /** One or two entries by name (a #tag has its own text; an id is the name the game already has), then "…". */
+  private static Component subject(MissionDef d) {
+    String kind = switch (d.type()) { case BREAK_BLOCKS, HARVEST_CROPS -> "block"; case KILL_MOBS, BREED_ANIMALS -> "entity"; default -> "item"; };
+    var out = Component.empty();
+    for (int i = 0; i < Math.min(2, d.filter().size()); i++) {
+      if (i > 0) out.append(" / ");
+      String f = d.filter().get(i);
+      boolean tag = f.startsWith("#");
+      String id = tag ? f.substring(1) : f;
+      if (id.indexOf(':') < 0) id = "minecraft:" + id;
+      String dotted = id.replace(':', '.').replace('/', '.');
+      out.append(tag ? Component.translatableWithFallback("zianutilities.pase.tag." + dotted, f) : Component.translatableWithFallback(kind + "." + dotted, id));
+    }
+    if (d.filter().size() > 2) out.append("…");
+    return out;
   }
 
   static Component levelUp(int level) {
@@ -72,8 +121,28 @@ final class PaseMessages {
     return Tr.c("zianutilities.pase.msg.extra_level", "¡Has alcanzado el nivel extra %s del pase!", level).withStyle(ChatFormatting.GOLD);
   }
 
-  static Component missionDone(MissionType type, int target, long xp, String lang) {
-    return Tr.c("zianutilities.pase.msg.mission_done", "¡Misión completada: %s! (+%s XP)", missionName(type, target, lang), num(xp, lang)).withStyle(ChatFormatting.GREEN);
+  static Component missionDone(MissionDef def, long xp, String lang) {
+    return Tr.c("zianutilities.pase.msg.mission_done", "¡Misión completada: %s! (+%s XP)", missionTitle(def), num(xp, lang)).withStyle(ChatFormatting.GREEN);
+  }
+
+  static Component delivered(int count, Component mission, String lang) {
+    return plural(ChatFormatting.GREEN, count, lang, "zianutilities.pase.deliver.done.one", "Has entregado 1 objeto para: %s", "zianutilities.pase.deliver.done", "Has entregado %s objetos para: %s", mission);
+  }
+
+  static Component deliverNothing(Component mission) {
+    return Tr.c("zianutilities.pase.deliver.nothing", "No llevas nada que sirva para: %s (los objetos con nombre, encantados o dañados no valen).", mission).withStyle(ChatFormatting.YELLOW);
+  }
+
+  static Component deliverCap() {
+    return Tr.c("zianutilities.pase.deliver.cap", "Hoy ya has cobrado todo el XP de misiones: no se entrega nada, vuelve mañana.").withStyle(ChatFormatting.YELLOW);
+  }
+
+  static Component deliverSaveFailed() {
+    return Tr.c("zianutilities.pase.deliver.save_failed", "No se pudo guardar la entrega: no se ha quitado nada de tu inventario. Inténtalo de nuevo.").withStyle(ChatFormatting.RED);
+  }
+
+  static Component deliverNotOpen() {
+    return Tr.c("zianutilities.pase.deliver.not_open", "Esa misión de entrega no está disponible hoy.").withStyle(ChatFormatting.YELLOW);
   }
 
   static Component sourceName(String source) {
@@ -116,8 +185,8 @@ final class PaseMessages {
       out.add(Tr.c("zianutilities.pase.view.missions", "  Misiones (reinicio a las %s)", resetTime).withStyle(ChatFormatting.GOLD));
       for (var m : v.missions()) {
         out.add(m.done()
-            ? Tr.c("zianutilities.pase.view.mission_done", "    ✔ %s · +%s XP", missionShort(m.type()), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GREEN)
-            : Tr.c("zianutilities.pase.view.mission", "    ▸ %s %s/%s · +%s XP", missionShort(m.type()), hl(num(m.progress(), lang), ChatFormatting.WHITE), hl(num(m.target(), lang), ChatFormatting.GRAY), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GRAY));
+            ? Tr.c("zianutilities.pase.view.mission_done", "    ✔ %s · +%s XP", missionTitle(m.def()), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GREEN)
+            : Tr.c("zianutilities.pase.view.mission", "    ▸ %s %s/%s · +%s XP", missionTitle(m.def()), hl(num(m.progress(), lang), ChatFormatting.WHITE), hl(num(m.target(), lang), ChatFormatting.GRAY), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GRAY));
       }
     }
     return out;
@@ -158,6 +227,35 @@ final class PaseMessages {
 
   static Component seasonStarted(String id, String end) {
     return Tr.c("zianutilities.pase.admin.season_new", "Nueva temporada: %s. Termina el %s. La anterior queda como pase anterior.", id, end).withStyle(ChatFormatting.GREEN);
+  }
+
+  static Component dimensionList(String list) {
+    return Tr.c("zianutilities.pase.admin.dimension_list", "Dimensiones abiertas para las misiones: %s", list).withStyle(ChatFormatting.GOLD);
+  }
+
+  static Component dimensionChanged(String dim, boolean open) {
+    return open
+        ? Tr.c("zianutilities.pase.admin.dimension_opened", "Dimensión %s abierta: sus misiones entran en el sorteo desde el próximo día.", dim).withStyle(ChatFormatting.GREEN)
+        : Tr.c("zianutilities.pase.admin.dimension_closed", "Dimensión %s cerrada: sus misiones dejan de salir desde el próximo día.", dim).withStyle(ChatFormatting.GREEN);
+  }
+
+  static Component dimensionNoChange(String dim, boolean open) {
+    return open
+        ? Tr.c("zianutilities.pase.admin.dimension_already_open", "La dimensión %s ya estaba abierta.", dim).withStyle(ChatFormatting.YELLOW)
+        : Tr.c("zianutilities.pase.admin.dimension_already_closed", "La dimensión %s ya estaba cerrada.", dim).withStyle(ChatFormatting.YELLOW);
+  }
+
+  static Component dimensionUnknown(String dim) {
+    return Tr.c("zianutilities.pase.admin.dimension_unknown", "Aviso: este servidor no tiene ahora una dimensión llamada %s (puede ser de un mod que aún no está).", dim).withStyle(ChatFormatting.YELLOW);
+  }
+
+  static Component dimensionFailed(String error) {
+    return Tr.c("zianutilities.pase.admin.dimension_failed", "No se pudo guardar la configuración del pase: %s", error).withStyle(ChatFormatting.RED);
+  }
+
+  /** A risk in the config that does not stop it (a delivery of ingots, a dimension or id this server does not have). */
+  static Component configWarning(String text) {
+    return Tr.c("zianutilities.pase.admin.config_warning", "[Pase] Aviso de configuración: %s", text).withStyle(ChatFormatting.YELLOW);
   }
 
   static Component reloaded() {

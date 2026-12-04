@@ -85,11 +85,23 @@ final class PaseStateJson {
     if (o.has("baseToday")) p.baseToday = nonNegative(o, "baseToday");
     if (o.has("finalToday")) p.finalToday = nonNegative(o, "finalToday");
     if (o.has("perSource")) for (var e : o.getAsJsonObject("perSource").entrySet()) p.perSource.put(e.getKey(), e.getValue().getAsInt());
-    if (o.has("missionProgress")) for (var e : o.getAsJsonObject("missionProgress").entrySet()) p.missionProgress.put(e.getKey(), e.getValue().getAsInt());
-    if (o.has("missionDone")) for (JsonElement e : o.getAsJsonArray("missionDone")) p.missionDone.add(e.getAsString());
-    if (o.has("trades")) for (JsonElement e : o.getAsJsonArray("trades")) p.trades.add(e.getAsString());
+    if (o.has("missionProgress")) for (var e : o.getAsJsonObject("missionProgress").entrySet()) p.missionProgress.put(missionId(e.getKey()), e.getValue().getAsInt());
+    if (o.has("missionDone")) for (JsonElement e : o.getAsJsonArray("missionDone")) p.missionDone.add(missionId(e.getAsString()));
+    if (o.has("trades")) for (JsonElement e : o.getAsJsonArray("trades")) p.trades.add(missionId(e.getAsString()));
     if (o.has("warned")) for (JsonElement e : o.getAsJsonArray("warned")) p.warned.add(e.getAsString());
     return p;
+  }
+
+  /**
+   * Progress used to be keyed by mission type ("FISH", "TRADE:villager:level"); it is keyed by mission id now, and the missions a
+   * version 1 config migrates to have the id of their type (fish, trade...), so today's progress carries over.
+   */
+  static String missionId(String key) {
+    for (var t : com.zianblk.zianutilities.core.pase.MissionType.values()) {
+      if (key.equals(t.name())) return PaseConfig.key(t);
+      if (key.startsWith(t.name() + ":")) return PaseConfig.key(t) + key.substring(t.name().length());
+    }
+    return key;
   }
 
   private static long nonNegative(JsonObject o, String key) {

@@ -74,6 +74,14 @@ final class PaseCommands {
         .then(Commands.literal("ver").requires(PaseCommands::admin).executes(c -> seasonView(c.getSource())))
         .then(Commands.literal("nueva").requires(PaseCommands::admin).executes(c -> seasonNew(c.getSource()))));
     admin.then(Commands.literal("recargar").requires(PaseCommands::admin).executes(c -> reload(c.getSource())));
+    SuggestionProvider<CommandSourceStack> dimensions = (c, b) -> SharedSuggestionProvider.suggest(
+        c.getSource().getServer().levelKeys().stream().map(k -> k.location().toString()), b);
+    admin.then(Commands.literal("dimension").requires(PaseCommands::admin)
+        .then(Commands.literal("lista").requires(PaseCommands::admin).executes(c -> dimensionList(c.getSource())))
+        .then(Commands.literal("abrir").requires(PaseCommands::admin).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests(dimensions)
+            .executes(c -> dimension(c.getSource(), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), true))))
+        .then(Commands.literal("cerrar").requires(PaseCommands::admin).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests(dimensions)
+            .executes(c -> dimension(c.getSource(), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), false)))));
     admin.then(Commands.literal("jugador").requires(PaseCommands::admin)
         .then(Commands.literal("reiniciar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
             .executes(c -> resetPlayer(c.getSource(), EntityArgument.getPlayer(c, "jugador"))))));
@@ -315,6 +323,44 @@ final class PaseCommands {
     }
     done(s, "recargar");
     say(s, PaseMessages.reloaded());
+    return 1;
+  }
+
+  private static int dimensionList(CommandSourceStack s) {
+    if (!ready(s)) return 0;
+    say(s, PaseMessages.dimensionList(String.join(", ", PaseModule.config.rules().unlockedDimensions())));
+    return 1;
+  }
+
+  /** Opens or closes a dimension for the daily draw: the file is rewritten atomically (the previous one goes to the config history) and read back. */
+  private static int dimension(CommandSourceStack s, String dim, boolean open) {
+    if (!ready(s)) return 0;
+    java.util.List<String> now = new java.util.ArrayList<>(PaseModule.config.rules().unlockedDimensions());
+    if (open == now.contains(dim)) {
+      say(s, PaseMessages.dimensionNoChange(dim, open));
+      return 0;
+    }
+    if (open) now.add(dim);
+    else now.remove(dim);
+    try {
+      try {
+        PaseModule.history().backup();
+      } catch (java.io.IOException | RuntimeException failure) {
+        PaseModule.LOG.warn("No se pudo copiar la configuración del pase al historial", failure);
+      }
+      PaseConfig.saveUnlocked(PaseModule.configPath(), now);
+    } catch (java.io.IOException | RuntimeException failure) {
+      s.sendFailure(Messages.format(PaseMessages.dimensionFailed(String.valueOf(failure.getMessage()))));
+      return 0;
+    }
+    String error = PaseModule.reload();
+    if (error != null) {
+      s.sendFailure(Messages.format(PaseMessages.reloadFailed(error)));
+      return 0;
+    }
+    done(s, "dimension " + (open ? "abrir " : "cerrar ") + dim);
+    say(s, PaseMessages.dimensionChanged(dim, open));
+    if (open && !PaseModule.knownDimension(dim)) say(s, PaseMessages.dimensionUnknown(dim));
     return 1;
   }
 

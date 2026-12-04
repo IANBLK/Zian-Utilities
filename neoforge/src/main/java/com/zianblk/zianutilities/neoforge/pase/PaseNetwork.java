@@ -20,6 +20,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -36,11 +38,12 @@ import net.neoforged.neoforge.network.registration.NetworkRegistry;
  */
 public final class PaseNetwork {
   private static final Map<UUID, PaseSession> sessions = new HashMap<>();
-  private static final int MAX_MISSIONS = 8;
+  private static final int MAX_MISSIONS = com.zianblk.zianutilities.core.pase.PaseRules.MAX_PER_DAY, ID_MAX = 48;
 
   private PaseNetwork() {}
 
-  public record Mission(MissionType type, int progress, int target, int xp, boolean done) {}
+  /** {@code name} is the translatable title the server built (the screen has no filter or registry to build it). */
+  public record Mission(String id, MissionType type, Component name, int progress, int target, int xp, boolean done) {}
 
   /** {@code previousId} is empty when the previous season is not offered; {@code season} is 0 (current) or 1 (previous). */
   public record State(boolean open, String session, int season, String seasonId, String previousId, int level, long xpInto, int xpPerLevel, int maxLevel,
@@ -82,7 +85,9 @@ public final class PaseNetwork {
       }
       b.writeVarInt(s.missions.size());
       for (Mission m : s.missions) {
+        b.writeUtf(m.id, ID_MAX);
         b.writeVarInt(m.type.ordinal());
+        ComponentSerialization.STREAM_CODEC.encode(b, m.name);
         b.writeVarInt(m.progress);
         b.writeVarInt(m.target);
         b.writeVarInt(m.xp);
@@ -111,7 +116,7 @@ public final class PaseNetwork {
       int m = bounded(b.readVarInt(), MAX_MISSIONS);
       MissionType[] types = MissionType.values();
       List<Mission> missions = new ArrayList<>();
-      for (int i = 0; i < m; i++) missions.add(new Mission(types[bounded(b.readVarInt(), types.length - 1)], b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean()));
+      for (int i = 0; i < m; i++) missions.add(new Mission(b.readUtf(ID_MAX), types[bounded(b.readVarInt(), types.length - 1)], ComponentSerialization.STREAM_CODEC.decode(b), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean()));
       return new State(open, session, season, seasonId, previousId, level, xpInto, xpPerLevel, maxLevel, extra, maxExtra, extraInto, extraXp, premium, boost,
           today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, available, List.copyOf(rows)), List.copyOf(missions));
     }
@@ -139,9 +144,9 @@ public final class PaseNetwork {
   }
 
   /** KIND_PAGE also refreshes; the season is 0 (current) or 1 (previous). */
-  public static final byte KIND_PAGE = 1, KIND_CLAIM = 2, KIND_CLOSE = 3;
+  public static final byte KIND_PAGE = 1, KIND_CLAIM = 2, KIND_CLOSE = 3, KIND_DELIVER = 4;
 
-  public record Action(String session, byte kind, byte season, int page) implements CustomPacketPayload {
+  public record Action(String session, byte kind, byte season, int page, String mission) implements CustomPacketPayload {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of(
         (b, a) -> {
@@ -149,8 +154,9 @@ public final class PaseNetwork {
           b.writeByte(a.kind);
           b.writeByte(a.season);
           b.writeVarInt(a.page);
+          b.writeUtf(a.mission, ID_MAX);
         },
-        b -> new Action(b.readUtf(36), b.readByte(), b.readByte(), b.readVarInt()));
+        b -> new Action(b.readUtf(36), b.readByte(), b.readByte(), b.readVarInt(), b.readUtf(ID_MAX)));
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -162,13 +168,17 @@ public final class PaseNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-ui-1").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-ui-2").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseScreen.receive(state));
     r.playToServer(Action.TYPE, Action.CODEC, PaseNetwork::handle);
   }
 
   public static void send(State state, byte kind, int season, int page) {
-    PacketDistributor.sendToServer(new Action(state.session(), kind, (byte) season, page));
+    send(state, kind, season, page, "");
+  }
+
+  public static void send(State state, byte kind, int season, int page, String mission) {
+    PacketDistributor.sendToServer(new Action(state.session(), kind, (byte) season, page, mission));
   }
 
   /** Opens the screen: same permission as /ZianUtilities pase ver. */
@@ -216,6 +226,7 @@ public final class PaseNetwork {
       switch (a.kind) {
         case KIND_PAGE -> {}
         case KIND_CLAIM -> PaseCommands.claimFor(p, failure -> p.sendSystemMessage(Messages.format(failure)));
+        case KIND_DELIVER -> PaseSources.deliver(p, a.mission);
         default -> throw new IllegalArgumentException("kind " + a.kind);
       }
       PacketDistributor.sendToPlayer(p, view(p, s, false, a.season, a.page));
@@ -244,7 +255,7 @@ public final class PaseNetwork {
     int shownPage = open ? PaseScreenModel.pageOfLevel(rules, level + 1) : page;
     var model = PaseScreenModel.page(pp, rules, PaseRewards.rewardsOf(id), id, current, shownPage);
     List<Mission> missions = new ArrayList<>();
-    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.type(), m.progress(), m.target(), m.xp(), m.done()));
+    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
     return new State(open, s.token.toString(), season, id, offered ? prev.id() : "", level, current ? v.xpIntoLevel() : xp % rules.xpPerLevel(), rules.xpPerLevel(), rules.levels(),
         current ? v.extraLevels() : 0, current ? rules.maxExtraLevels() : 0, current ? v.extraIntoLevel() : 0, rules.extraLevelXp(), pp.premium.contains(id), v.boost(),
         v.capTotal() - v.capLeft(), v.capTotal(), v.daysLeft(), PaseScreenModel.secondsToReset(rules, PaseModule.CLOCK.instant()), PaseScreenModel.claimable(pp), model, List.copyOf(missions));
