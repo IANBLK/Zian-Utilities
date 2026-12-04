@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.PaseRules;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,7 +40,8 @@ class PaseConfigTest {
         assertEquals(2, r.seasonMonths());
         assertFalse(r.streakEnabled());
         assertEquals(java.time.LocalTime.of(4, 0), r.resetTime());
-        assertEquals(7, r.missions().size());
+        assertEquals(PaseRules.defaultPool().size(), r.missions().size());
+        assertEquals(java.util.List.of("minecraft:overworld"), r.unlockedDimensions());
         assertEquals(1400, r.sourceCap("mission"));
         assertTrue(r.sourceCap("mission") <= (int) (0.35 * r.dailyCap()));
         assertEquals(PaseRules.defaults().missions(), r.missions());
@@ -66,7 +66,7 @@ class PaseConfigTest {
     @Test void unknownKeysBadTypesAndNewerVersionsFailClosed() {
         rejects(o -> o.addProperty("surprise", 1), "Clave desconocida");
         rejects(o -> o.getAsJsonObject("xp").addProperty("dailyCapp", 5), "Clave desconocida");
-        rejects(o -> o.addProperty("formatVersion", 2), "formatVersion");
+        rejects(o -> o.addProperty("formatVersion", 3), "formatVersion");
         rejects(o -> o.remove("formatVersion"), "formatVersion");
         rejects(o -> o.addProperty("enabled", "yes"), "true o false");
         rejects(o -> o.getAsJsonObject("xp").addProperty("xpPerLevel", "lots"), "entero");
@@ -85,10 +85,104 @@ class PaseConfigTest {
         assertEquals(1000, ok.rules().sourceCap("mission"));
     }
 
-    @Test void aDisabledMissionTypeLeavesTheDraw() {
-        PaseConfig c = PaseConfig.parse(edit(o -> o.getAsJsonObject("missions").getAsJsonObject("types").getAsJsonObject("fish").addProperty("enabled", false)));
-        assertFalse(c.rules().missions().containsKey(MissionType.FISH));
-        assertEquals(6, c.rules().missions().size());
+    private static JsonObject entry(PaseConfig unused, JsonObject o, String id) {
+        for (var e : o.getAsJsonObject("missions").getAsJsonArray("pool")) if (e.getAsJsonObject().get("id").getAsString().equals(id)) return e.getAsJsonObject();
+        throw new AssertionError(id);
+    }
+
+    @Test void aDisabledMissionLeavesThePool() {
+        PaseConfig c = PaseConfig.parse(edit(o -> entry(null, o, "fish").addProperty("enabled", false)));
+        assertTrue(c.rules().missions().stream().noneMatch(m -> m.id().equals("fish")));
+        assertEquals(PaseRules.defaultPool().size() - 1, c.rules().missions().size());
+    }
+
+    @Test void theDefaultPoolHasOnlyRawMaterialsAndOverworldFirst() {
+        for (var m : PaseRules.defaultPool()) {
+            for (String f : m.filter()) assertFalse(f.contains("ingot") || f.contains("block") || f.contains("nugget") || f.contains("netherite") || f.contains("scrap"), m.id());
+            assertTrue(m.xp() >= 300 && m.xp() <= 400, m.id());
+        }
+        assertTrue(PaseConfig.warnings(PaseRules.defaults()).isEmpty());
+        assertTrue(PaseRules.defaultPool().stream().anyMatch(m -> m.dimension().equals(PaseRules.NETHER)));
+        assertTrue(PaseRules.defaultPool().stream().anyMatch(m -> m.dimension().equals(PaseRules.END)));
+    }
+
+    @Test void theConfigRejectsBadMissions() {
+        rejects(o -> entry(null, o, "fish").addProperty("target", 0), "entre");
+        rejects(o -> entry(null, o, "fish").addProperty("target", -3), "entre");
+        rejects(o -> entry(null, o, "fish").addProperty("xp", -1), "entre");
+        rejects(o -> entry(null, o, "fish").addProperty("weight", -1), "entre");
+        rejects(o -> entry(null, o, "fish").addProperty("type", "dance"), "desconocido");
+        rejects(o -> entry(null, o, "mine-iron").add("filter", JsonParser.parseString("[\"Not A Thing\"]")), "filtro");
+        rejects(o -> entry(null, o, "fish").add("filter", JsonParser.parseString("[\"minecraft:cod\"]")), "filter");
+        rejects(o -> entry(null, o, "fish").addProperty("id", "trade"), "repetido");
+        rejects(o -> entry(null, o, "fish").addProperty("requiresDimension", "Mars Base"), "dimensión");
+        rejects(o -> o.getAsJsonObject("missions").addProperty("perDay", 9), "entre");
+        rejects(o -> o.getAsJsonObject("missions").getAsJsonArray("unlockedDimensions").add("no es valida"), "dimensión");
+        rejects(o -> entry(null, o, "fish").addProperty("surprise", 1), "Clave desconocida");
+        /* A dimension nobody has (it may come from a mod) is fine. */
+        PaseConfig.parse(edit(o -> entry(null, o, "fish").addProperty("requiresDimension", "somemod:deep_dark_realm")));
+    }
+
+    @Test void deliveringIngotsOnlyWarns() {
+        PaseConfig c = PaseConfig.parse(edit(o -> {
+            var e = entry(null, o, "give-coal");
+            e.add("filter", JsonParser.parseString("[\"minecraft:iron_ingot\", \"minecraft:iron_block\"]"));
+        }));
+        assertEquals(2, PaseConfig.warnings(c.rules()).size());
+    }
+
+    private static final String V1 = "{\"formatVersion\":1,\"enabled\":true,\"missions\":{\"perDay\":6,\"dailyCap\":1000,\"types\":{\"fish\":{\"target\":7,\"xp\":111,\"enabled\":false},\"trade\":{\"target\":5}}}}";
+
+    @Test void aVersionOneFileMigratesToTheDefaultPoolKeepingItsSettings() {
+        PaseConfig c = PaseConfig.parse(V1);
+        assertTrue(c.enabled());
+        assertEquals(6, c.rules().missionsPerDay());
+        assertEquals(1000, c.rules().sourceCap("mission"));
+        assertEquals(PaseRules.defaultPool(), c.rules().missions());
+        assertEquals(java.util.List.of("minecraft:overworld"), c.rules().unlockedDimensions());
+    }
+
+    @Test void migrationOnDiskKeepsABackupAndNeverOverwritesAnOlderOne(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("zianutilities-pase.json");
+        Files.writeString(file, V1);
+        Files.writeString(dir.resolve("zianutilities-pase.json.bak"), "old backup");
+        PaseConfig c = PaseConfig.load(file);
+        assertEquals(PaseRules.defaultPool(), c.rules().missions());
+        assertEquals(6, c.rules().missionsPerDay());
+        assertEquals(1000, c.rules().sourceCap("mission"));
+        assertEquals("old backup", Files.readString(dir.resolve("zianutilities-pase.json.bak")));
+        assertEquals(V1, Files.readString(dir.resolve("zianutilities-pase.json.bak2")));
+        assertEquals(2, JsonParser.parseString(Files.readString(file)).getAsJsonObject().get("formatVersion").getAsInt());
+        assertEquals(c.rules(), PaseConfig.load(file).rules());
+    }
+
+    @Test void aBrokenVersionOneFileIsLeftAloneAndFailsClosed(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("zianutilities-pase.json");
+        String broken = V1.replace("\"target\":5", "\"target\":\"mucho\"");
+        Files.writeString(file, broken);
+        assertThrows(IllegalArgumentException.class, () -> PaseConfig.load(file));
+        assertEquals(broken, Files.readString(file));
+        assertFalse(Files.exists(dir.resolve("zianutilities-pase.json.bak")));
+    }
+
+    @Test void aFutureVersionIsRefusedAndNeverRewritten(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("zianutilities-pase.json");
+        String future = PaseConfig.defaultJson().replace("\"formatVersion\": 2", "\"formatVersion\": 3");
+        Files.writeString(file, future);
+        assertThrows(IllegalArgumentException.class, () -> PaseConfig.load(file));
+        assertEquals(future, Files.readString(file));
+    }
+
+    @Test void openingAndClosingADimensionIsSavedAndSurvivesAReload(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("zianutilities-pase.json");
+        PaseConfig.load(file);
+        PaseConfig.saveUnlocked(file, java.util.List.of("minecraft:overworld", "minecraft:the_nether"));
+        assertEquals(java.util.List.of("minecraft:overworld", "minecraft:the_nether"), PaseConfig.load(file).rules().unlockedDimensions());
+        PaseConfig.saveUnlocked(file, java.util.List.of("minecraft:overworld"));
+        assertEquals(java.util.List.of("minecraft:overworld"), PaseConfig.load(file).rules().unlockedDimensions());
+        assertEquals(PaseRules.defaultPool().size(), PaseConfig.load(file).rules().missions().size());
+        assertThrows(IllegalArgumentException.class, () -> PaseConfig.saveUnlocked(file, java.util.List.of("no valida")));
+        assertEquals(java.util.List.of("minecraft:overworld"), PaseConfig.load(file).rules().unlockedDimensions());
     }
 
     @Test void sourcesCarryTheirOwnXpAndCap() {

@@ -33,9 +33,9 @@ class PaseStateTest {
         p.baseToday = 3000;
         p.finalToday = 6000;
         p.perSource.put("mission", 1000);
-        p.missionProgress.put("FISH", 4);
-        p.missionDone.add("TRADE");
-        p.trades.add("TRADE:abc:2");
+        p.missionProgress.put("fish", 4);
+        p.missionDone.add("trade");
+        p.trades.add("trade:abc:2");
         return p;
     }
 
@@ -54,6 +54,16 @@ class PaseStateTest {
         assertEquals(sample().missionProgress, back.missionProgress);
         assertEquals(sample().missionDone, back.missionDone);
         assertEquals(sample().trades, back.trades);
+    }
+
+    @Test void progressKeyedByTypeIsReadAsProgressKeyedByMissionId() {
+        String old = PaseStateJson.writePlayer(sample()).replace("\"fish\": 4", "\"FISH\": 4").replace("\"trade\"", "\"TRADE\"").replace("trade:abc:2", "TRADE:abc:2");
+        PlayerPase back = PaseStateJson.readPlayer(old, id);
+        assertEquals(java.util.Map.of("fish", 4), back.missionProgress);
+        assertEquals(java.util.Set.of("trade"), back.missionDone);
+        assertEquals(java.util.Set.of("trade:abc:2"), back.trades);
+        assertEquals("deliverItems", PaseStateJson.missionId("DELIVER_ITEMS"));
+        assertEquals("mine-iron", PaseStateJson.missionId("mine-iron"));
     }
 
     @Test void aFutureOrMissingFormatVersionIsRefusedAndNeverHalfRead() {

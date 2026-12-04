@@ -29,7 +29,7 @@ import net.minecraft.server.level.ServerPlayer;
  * /ZianUtilities pase ver (permission zianutilities.pase.use, everybody unless LuckPerms denies it).
  * /ZianUtilities pase admin ... (zianutilities.admin.pase, OP only unless LuckPerms grants it): xp dar|quitar, nivel dar,
  * temporada ver|nueva, recargar, jugador reiniciar, premium dar|quitar (Tebex, works from the console) and premios ver|reentregar.
- * /ZianUtilities pase reclamar delivers the pending rewards of the player. Every admin node has its own .requires: under Youer the root is public.
+ * /ZianUtilities pase menu opens the pass screen. /ZianUtilities pase reclamar delivers the pending rewards of the player. Every admin node has its own .requires: under Youer the root is public.
  */
 final class PaseCommands {
   private PaseCommands() {}
@@ -58,6 +58,7 @@ final class PaseCommands {
   static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
     LiteralArgumentBuilder<CommandSourceStack> pase = Commands.literal("pase").requires(s -> true);
     pase.then(Commands.literal("ver").requires(PaseCommands::use).executes(c -> view(c.getSource())));
+    pase.then(Commands.literal("menu").requires(PaseCommands::use).executes(c -> menu(c.getSource())));
     pase.then(Commands.literal("reclamar").requires(PaseCommands::use).executes(c -> claim(c.getSource())));
 
     LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("admin").requires(PaseCommands::admin);
@@ -73,6 +74,14 @@ final class PaseCommands {
         .then(Commands.literal("ver").requires(PaseCommands::admin).executes(c -> seasonView(c.getSource())))
         .then(Commands.literal("nueva").requires(PaseCommands::admin).executes(c -> seasonNew(c.getSource()))));
     admin.then(Commands.literal("recargar").requires(PaseCommands::admin).executes(c -> reload(c.getSource())));
+    SuggestionProvider<CommandSourceStack> dimensions = (c, b) -> SharedSuggestionProvider.suggest(
+        c.getSource().getServer().levelKeys().stream().map(k -> k.location().toString()), b);
+    admin.then(Commands.literal("dimension").requires(PaseCommands::admin)
+        .then(Commands.literal("lista").requires(PaseCommands::admin).executes(c -> dimensionList(c.getSource())))
+        .then(Commands.literal("abrir").requires(PaseCommands::admin).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests(dimensions)
+            .executes(c -> dimension(c.getSource(), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), true))))
+        .then(Commands.literal("cerrar").requires(PaseCommands::admin).then(Commands.argument("dimension", net.minecraft.commands.arguments.ResourceLocationArgument.id()).suggests(dimensions)
+            .executes(c -> dimension(c.getSource(), net.minecraft.commands.arguments.ResourceLocationArgument.getId(c, "dimension").toString(), false)))));
     admin.then(Commands.literal("jugador").requires(PaseCommands::admin)
         .then(Commands.literal("reiniciar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
             .executes(c -> resetPlayer(c.getSource(), EntityArgument.getPlayer(c, "jugador"))))));
@@ -115,13 +124,24 @@ final class PaseCommands {
     return 1;
   }
 
+  private static int menu(CommandSourceStack s) {
+    if (!ready(s)) return 0;
+    PaseNetwork.open(s.getPlayer());
+    return 1;
+  }
+
   private static int claim(CommandSourceStack s) {
     if (!ready(s)) return 0;
+    return claimFor(s.getPlayer(), failure -> s.sendFailure(Messages.format(failure)));
+  }
+
+  /** The one claim path: the command and the pass screen both end here. */
+  static int claimFor(ServerPlayer player, java.util.function.Consumer<Component> fail) {
     try {
-      return PaseRewards.claim(s.getPlayer()).delivered().size();
+      return PaseRewards.claim(player).delivered().size();
     } catch (RuntimeException failure) {
-      PaseModule.LOG.error("Reclamar premios falló para {}", s.getTextName(), failure);
-      s.sendFailure(Messages.format(PaseMessages.failed(String.valueOf(failure.getMessage()))));
+      PaseModule.LOG.error("Reclamar premios falló para {}", player.getGameProfile().getName(), failure);
+      fail.accept(PaseMessages.failed(String.valueOf(failure.getMessage())));
       return 0;
     }
   }
@@ -303,6 +323,46 @@ final class PaseCommands {
     }
     done(s, "recargar");
     say(s, PaseMessages.reloaded());
+    return 1;
+  }
+
+  private static int dimensionList(CommandSourceStack s) {
+    if (!ready(s)) return 0;
+    say(s, PaseMessages.dimensionList(String.join(", ", PaseModule.config.rules().unlockedDimensions())));
+    return 1;
+  }
+
+  /** Opens or closes a dimension for the daily draw: the file is rewritten atomically (the previous one goes to the config history) and read back. */
+  private static int dimension(CommandSourceStack s, String dim, boolean open) {
+    if (!ready(s)) return 0;
+    java.util.List<String> now = new java.util.ArrayList<>(PaseModule.config.rules().unlockedDimensions());
+    if (open == now.contains(dim)) {
+      say(s, PaseMessages.dimensionNoChange(dim, open));
+      return 0;
+    }
+    if (open) now.add(dim);
+    else now.remove(dim);
+    try {
+      try {
+        PaseModule.history().backup();
+      } catch (java.io.IOException | RuntimeException failure) {
+        PaseModule.LOG.warn("No se pudo copiar la configuración del pase al historial; el cambio de dimensión se aborta", failure);
+        s.sendFailure(Messages.format(PaseMessages.backupFailed(String.valueOf(failure.getMessage()))));
+        return 0;
+      }
+      PaseConfig.saveUnlocked(PaseModule.configPath(), now);
+    } catch (java.io.IOException | RuntimeException failure) {
+      s.sendFailure(Messages.format(PaseMessages.dimensionFailed(String.valueOf(failure.getMessage()))));
+      return 0;
+    }
+    String error = PaseModule.reload();
+    if (error != null) {
+      s.sendFailure(Messages.format(PaseMessages.reloadFailed(error)));
+      return 0;
+    }
+    done(s, "dimension " + (open ? "abrir " : "cerrar ") + dim);
+    say(s, PaseMessages.dimensionChanged(dim, open));
+    if (open && !PaseModule.knownDimension(dim)) say(s, PaseMessages.dimensionUnknown(dim));
     return 1;
   }
 

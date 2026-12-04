@@ -57,6 +57,7 @@ public final class ZianUtilitiesMod {
         modBus.addListener(ZianHubNetwork::register);
         modBus.addListener(GachaNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.breeding.BreedingNetwork::register);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseNetwork::register);
         NeoForge.EVENT_BUS.addListener(GenerationCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(RewardCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(CaptureTrialCommands::onRegisterCommands);

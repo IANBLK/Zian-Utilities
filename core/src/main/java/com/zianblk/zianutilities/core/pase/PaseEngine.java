@@ -1,5 +1,6 @@
 package com.zianblk.zianutilities.core.pase;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,9 +22,19 @@ public final class PaseEngine {
     PlayerPase get(UUID id);
   }
 
-  public record MissionResult(MissionType type, int progress, int target, boolean completed, GrantResult grant) {}
+  public record MissionResult(MissionDef def, int progress, int target, boolean completed, GrantResult grant) {
+    public MissionType type() { return def.type(); }
+  }
 
-  public record MissionLine(MissionType type, int progress, int target, int xp, boolean done) {}
+  public record MissionLine(MissionDef def, int progress, int target, int xp, boolean done) {
+    public MissionType type() { return def.type(); }
+  }
+
+  /** NOT_OPEN: not on today's board or already done. NOTHING: the player has none of it. CAP: today's mission XP is used up, so nothing is taken. */
+  public enum DeliverStatus { DELIVERED, NOT_OPEN, NOTHING, CAP, SAVE_FAILED, LOCKED }
+
+  /** {@code taken} is how many items the caller must now remove; it is 0 unless the status is DELIVERED. */
+  public record Delivery(DeliverStatus status, int taken, MissionResult result) {}
 
   public record View(
       String seasonId, int level, long xpIntoLevel, int xpPerLevel, int maxLevel, int extraLevels, int maxExtraLevels, long extraIntoLevel,
@@ -205,36 +216,94 @@ public final class PaseEngine {
 
   // ------------------------------------------------------------------ missions
 
-  /** True if today's set has this mission and the player has not finished it. */
-  public boolean missionOpen(UUID id, MissionType type) {
-    PlayerPase p = open(id, clock.instant());
-    return p != null && MissionBoard.find(LocalDate.parse(p.day), rules, type) != null && !p.missionDone.contains(type.name());
+  /** Today's set, plus any pool mission this player already started or finished today (a reload may have changed the draw). */
+  private List<MissionDef> board(PlayerPase p) {
+    List<MissionDef> out = new ArrayList<>(MissionBoard.forDay(LocalDate.parse(p.day), rules));
+    for (MissionDef d : rules.missions())
+      if (!out.contains(d) && (p.missionProgress.containsKey(d.id()) || p.missionDone.contains(d.id()))) out.add(d);
+    return out;
   }
 
-  /** Counts progress on a mission of today. {@code distinctKey} (a villager and its level, say) only counts once a day. Null if it does not apply. */
-  public MissionResult progress(UUID id, MissionType type, int amount, String distinctKey) {
+  /** True if today's set has a mission of this type the player has not finished. */
+  public boolean missionOpen(UUID id, MissionType type) { return missionOpen(id, type, d -> true); }
+
+  public boolean missionOpen(UUID id, MissionType type, java.util.function.Predicate<MissionDef> matches) {
     PlayerPase p = open(id, clock.instant());
-    if (p == null || amount <= 0) return null;
-    MissionDef def = MissionBoard.find(LocalDate.parse(p.day), rules, type);
-    String k = type.name();
-    if (def == null || p.missionDone.contains(k)) return null;
+    if (p == null) return false;
+    for (MissionDef d : board(p)) if (d.type() == type && !p.missionDone.contains(d.id()) && matches.test(d)) return true;
+    return false;
+  }
+
+  /** Counts progress on every open mission of this type that {@code matches}. {@code distinctKey} (a villager and its level, say) only counts once a day per mission. */
+  public List<MissionResult> progressAll(UUID id, MissionType type, int amount, String distinctKey, java.util.function.Predicate<MissionDef> matches) {
+    PlayerPase p = open(id, clock.instant());
+    List<MissionResult> out = new ArrayList<>();
+    if (p == null || amount <= 0 || type == MissionType.DELIVER_ITEMS) return out;
+    for (MissionDef def : board(p)) {
+      if (def.type() != type || !matches.test(def)) continue;
+      MissionResult r = advance(p, def, amount, distinctKey);
+      if (r != null) out.add(r);
+    }
+    return out;
+  }
+
+  /** The first result of {@link #progressAll} with no filter, or null if it does not apply. */
+  public MissionResult progress(UUID id, MissionType type, int amount, String distinctKey) {
+    List<MissionResult> all = progressAll(id, type, amount, distinctKey, d -> true);
+    return all.isEmpty() ? null : all.get(0);
+  }
+
+  private MissionResult advance(PlayerPase p, MissionDef def, int amount, String distinctKey) {
+    String k = def.id();
+    if (p.missionDone.contains(k)) return null;
     if (distinctKey != null && !p.trades.add(k + ":" + distinctKey)) return null;
     int now = Math.min(def.target(), p.missionProgress.getOrDefault(k, 0) + amount);
     p.missionProgress.put(k, now);
     p.dirty = true;
-    if (now < def.target()) return new MissionResult(type, now, def.target(), false, GrantResult.NOTHING);
+    if (now < def.target()) return new MissionResult(def, now, def.target(), false, GrantResult.NOTHING);
     p.missionDone.add(k);
-    return new MissionResult(type, now, def.target(), true, grant(id, PaseRules.MISSION, def.xp()));
+    return new MissionResult(def, now, def.target(), true, grant(p.id, PaseRules.MISSION, def.xp()));
   }
 
-  /** A biome or structure seen for the first time this season; only counts (and is only marked) while the explore mission is open. */
-  public MissionResult explore(UUID id, String key) {
+  /**
+   * Hands in items for a delivery mission. {@code have} is how many matching items the player carries. It takes at most what is
+   * missing, records the progress, saves, and only then tells the caller to remove {@code taken} items. If the save fails the
+   * in-memory state goes back to what it was, so a failed delivery gives neither progress nor XP.
+   */
+  public Delivery deliver(UUID id, String missionId, int have, PrizeClaimer.Saver saver) {
     PlayerPase p = open(id, clock.instant());
-    if (p == null || !missionOpen(id, MissionType.EXPLORE)) return null;
+    if (p == null) return new Delivery(DeliverStatus.LOCKED, 0, null);
+    MissionDef def = null;
+    for (MissionDef d : board(p)) if (d.id().equals(missionId) && d.type() == MissionType.DELIVER_ITEMS && !p.missionDone.contains(d.id())) def = d;
+    if (def == null) return new Delivery(DeliverStatus.NOT_OPEN, 0, null);
+    int n = Math.min(have, def.target() - p.missionProgress.getOrDefault(def.id(), 0));
+    if (n <= 0) return new Delivery(DeliverStatus.NOTHING, 0, null);
+    boolean boost = rules.inBoostWindow(seasons.current(), clock.instant());
+    int m = boost ? rules.boostFactor() : 1;
+    if (rules.dailyCap() - p.baseToday <= 0 || rules.sourceCap(PaseRules.MISSION) - p.perSource.getOrDefault(PaseRules.MISSION, 0) <= 0
+        || rules.dayFinalCap(boost) - p.finalToday < m) return new Delivery(DeliverStatus.CAP, 0, null);
+    PlayerPase.Snapshot before = p.snapshot();
+    MissionResult r = advance(p, def, n, null);
+    try {
+      saver.save(p);
+    } catch (IOException | RuntimeException failure) {
+      p.restore(before);
+      warn.accept("No se pudo guardar la entrega de " + id + " (" + def.id() + "): " + failure);
+      return new Delivery(DeliverStatus.SAVE_FAILED, 0, null);
+    }
+    return new Delivery(DeliverStatus.DELIVERED, n, r);
+  }
+
+  /** A biome or structure seen for the first time this season; only counts (and is only marked) while an explore mission is open. */
+  public List<MissionResult> explore(UUID id, String key) { return explore(id, key, d -> true); }
+
+  public List<MissionResult> explore(UUID id, String key, java.util.function.Predicate<MissionDef> matches) {
+    PlayerPase p = open(id, clock.instant());
+    if (p == null || !missionOpen(id, MissionType.EXPLORE, matches)) return List.of();
     Set<String> seen = p.explored.computeIfAbsent(seasons.current().id(), s -> new LinkedHashSet<>());
-    if (!seen.add(key)) return null;
+    if (!seen.add(key)) return List.of();
     p.dirty = true;
-    return progress(id, MissionType.EXPLORE, 1, null);
+    return progressAll(id, MissionType.EXPLORE, 1, null, matches);
   }
 
   // ------------------------------------------------------------------ views and admin
@@ -253,8 +322,8 @@ public final class PaseEngine {
     Season prev = seasons.previous();
     long prevXp = prev == null ? 0 : p.xp(prev.id());
     List<MissionLine> lines = new ArrayList<>();
-    for (MissionDef d : MissionBoard.forDay(LocalDate.parse(p.day), rules))
-      lines.add(new MissionLine(d.type(), p.missionProgress.getOrDefault(d.type().name(), 0), d.target(), d.xp(), p.missionDone.contains(d.type().name())));
+    for (MissionDef d : board(p))
+      lines.add(new MissionLine(d, p.missionProgress.getOrDefault(d.id(), 0), d.target(), d.xp(), p.missionDone.contains(d.id())));
     long days = Math.max(0, (Duration.between(now, cur.end()).toHours() + 23) / 24);
     return new View(cur.id(), (int) (pr.xp / per), pr.xp % per, per, rules.levels(), (int) (pr.extraXp / rules.extraLevelXp()), rules.maxExtraLevels(),
         pr.extraXp % rules.extraLevelXp(), prev == null ? null : prev.id(), (int) (prevXp / per), prevXp >= rules.totalXp(), boost, capTotal, capLeft, days,

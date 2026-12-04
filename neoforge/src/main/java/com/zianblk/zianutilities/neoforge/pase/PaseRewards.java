@@ -231,6 +231,7 @@ final class PaseRewards {
       if (UtilitiesPermissions.allows(player, "admin.pase", true)) {
         Throwable problem = problem();
         if (problem != null) player.sendSystemMessage(Messages.format(PaseMessages.rewardsInvalid(PaseMessages.problem(problem))));
+        for (String w : PaseModule.warnings.subList(0, Math.min(3, PaseModule.warnings.size()))) player.sendSystemMessage(Messages.format(PaseMessages.configWarning(w)));
         var stuck = pendingTransactions();
         if (!stuck.isEmpty()) player.sendSystemMessage(Messages.format(PaseMessages.tebexPending(stuck.size() <= 5 ? String.join(", ", stuck) : String.join(", ", stuck.subList(0, 5)) + " (+" + (stuck.size() - 5) + ")")));
       }

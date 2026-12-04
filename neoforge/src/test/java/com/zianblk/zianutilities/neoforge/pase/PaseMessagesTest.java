@@ -31,7 +31,7 @@ class PaseMessagesTest {
 
     private static PaseEngine.View view(boolean done, boolean previous, boolean boost, int level) {
         List<PaseEngine.MissionLine> lines = new ArrayList<>();
-        for (MissionType t : MissionType.values()) lines.add(new PaseEngine.MissionLine(t, 2, 5, 300, done));
+        for (MissionType t : MissionType.values()) lines.add(new PaseEngine.MissionLine(com.zianblk.zianutilities.core.pase.MissionDef.of("m-" + t.ordinal(), t, 5, 300, 10), 2, 5, 300, done));
         return new PaseEngine.View("temporada-2", level, 120, 800, 200, 3, 100, 400, previous ? "temporada-1" : null, 150, done, boost, 4000, 1200, 17, done, List.copyOf(lines));
     }
 
@@ -39,7 +39,7 @@ class PaseMessagesTest {
         for (MissionType t : MissionType.values()) {
             renders(PaseMessages.missionName(t, 3, "es_es"));
             renders(PaseMessages.missionName(t, 1, "en_us"));
-            renders(PaseMessages.missionDone(t, 3, 300, "es_es"));
+            renders(PaseMessages.missionDone(com.zianblk.zianutilities.core.pase.MissionDef.of("m", t, 3, 300, 10), 300, "es_es"));
             renders(PaseMessages.missionShort(t));
         }
         for (boolean flag : new boolean[] {true, false})
@@ -66,6 +66,22 @@ class PaseMessagesTest {
     @Test void aMessageWithAnEnumOrAnIdCannotEvenBeBuilt() {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> com.zianblk.zianutilities.neoforge.Tr.c("k", "x %s", MissionType.FISH));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> com.zianblk.zianutilities.neoforge.Tr.c("k", "x %s", java.util.UUID.randomUUID()));
+    }
+
+    @Test void everyMissionOfTheDefaultPoolHasAName() {
+        for (var def : com.zianblk.zianutilities.core.pase.PaseRules.defaultPool()) {
+            renders(PaseMessages.missionTitle(def));
+            renders(PaseMessages.missionDone(def, 300, "en_us"));
+        }
+        var iron = com.zianblk.zianutilities.core.pase.MissionDef.of("x", MissionType.BREAK_BLOCKS, 5, 100, 10, "#minecraft:iron_ores");
+        var title = (net.minecraft.network.chat.contents.TranslatableContents) PaseMessages.missionTitle(iron).getContents();
+        assertEquals("zianutilities.pase.title.break_blocks", title.getKey());
+        var named = new com.zianblk.zianutilities.core.pase.MissionDef("y", MissionType.FISH, java.util.List.of(), 1, 1, 1, "", "Mi misión");
+        assertEquals("Mi misión", PaseMessages.missionTitle(named).getString());
+        renders(PaseMessages.delivered(128, Component.literal("x"), "en_us"));
+        renders(PaseMessages.deliverNothing(Component.literal("x")));
+        renders(PaseMessages.dimensionChanged("minecraft:the_nether", true));
+        renders(PaseMessages.dimensionNoChange("minecraft:the_nether", false));
     }
 
     @Test void thousandsGetASeparatorByLanguage() {

@@ -129,7 +129,7 @@ public final class PaseSmoke {
 
   private static long today(UUID id) { return PaseModule.store.get(id).baseToday; }
 
-  private static int progress(UUID id, MissionType t) { return PaseModule.store.get(id).missionProgress.getOrDefault(t.name(), 0); }
+  private static int progress(UUID id, MissionType t) { return PaseModule.store.get(id).missionProgress.getOrDefault(PaseConfig.key(t), 0); }
 
   private static void place(ServerPlayer p, BlockPos pos, BlockState state) {
     level().setBlock(pos, state, 3);

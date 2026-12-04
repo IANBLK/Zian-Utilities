@@ -54,6 +54,42 @@ public final class PaseModule {
     return new ConfigHistory(configPath(), dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC());
   }
 
+  /** Things in the config that do not stop it but the OPs should know (see {@link #checkConfig}). */
+  static java.util.List<String> warnings = java.util.List.of();
+
+  static boolean knownDimension(String id) {
+    for (var key : server.levelKeys()) if (key.location().toString().equals(id)) return true;
+    return false;
+  }
+
+  /** Warns (log, and the OPs when they join) about ingot-like deliveries and about dimensions or ids this server does not have; never rejects. */
+  static void checkConfig() {
+    java.util.List<String> out = new java.util.ArrayList<>(PaseConfig.warnings(config.rules()));
+    try {
+      java.util.Set<String> dims = new java.util.LinkedHashSet<>(config.rules().unlockedDimensions());
+      for (var m : config.rules().missions()) dims.add(m.dimension());
+      for (String dim : dims) if (!knownDimension(dim)) out.add("La dimensión " + dim + " no existe en este servidor");
+      for (var m : config.rules().missions()) {
+        net.minecraft.core.Registry<?> registry = switch (m.type()) {
+          case BREAK_BLOCKS, HARVEST_CROPS -> net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+          case KILL_MOBS, BREED_ANIMALS -> net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE;
+          case DELIVER_ITEMS -> net.minecraft.core.registries.BuiltInRegistries.ITEM;
+          default -> null;
+        };
+        if (registry == null) continue;
+        for (String f : m.filter()) {
+          if (f.startsWith("#")) continue;
+          var id = net.minecraft.resources.ResourceLocation.tryParse(f);
+          if (id == null || !registry.containsKey(id)) out.add("La misión " + m.id() + " usa " + f + ", que no existe en este servidor");
+        }
+      }
+    } catch (RuntimeException failure) {
+      LOG.warn("No se pudo revisar la configuración del pase contra el servidor", failure);
+    }
+    warnings = java.util.List.copyOf(out);
+    for (String w : out) LOG.warn("Configuración del pase: {}", w);
+  }
+
   /** True when the config says enabled and everything loaded. */
   public static boolean active() { return server != null && config != null && config.enabled() && engine != null; }
 
@@ -88,6 +124,7 @@ public final class PaseModule {
       problem = config.enabled() ? "" : "disabled in config";
       if (config.enabled()) {
         build();
+        checkConfig();
         String rewards = PaseRewards.problemText();
         if (rewards != null) LOG.error("Premios del pase cerrados (los niveles se ganan y los premios quedan pendientes): {}", rewards);
         PaseRewards.reportPendingTransactions();
@@ -212,6 +249,7 @@ public final class PaseModule {
       } catch (Exception failure) {
         LOG.warn("No se pudo copiar la configuración del pase al historial", failure);
       }
+      if (next.enabled()) checkConfig();
       String rewards = next.enabled() ? PaseRewards.reload() : null;
       if (rewards != null) LOG.error("Premios del pase cerrados tras recargar: {}", rewards);
       return null;

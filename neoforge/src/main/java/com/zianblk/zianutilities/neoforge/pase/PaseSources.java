@@ -3,10 +3,22 @@ package com.zianblk.zianutilities.neoforge.pase;
 import com.zianblk.zianutilities.core.pase.AntiFarm;
 import com.zianblk.zianutilities.core.pase.GrantResult;
 import com.zianblk.zianutilities.core.pase.LevelEvent;
+import com.zianblk.zianutilities.core.pase.MissionDef;
 import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.PaseEngine;
 import com.zianblk.zianutilities.neoforge.Messages;
+import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -53,7 +65,8 @@ public final class PaseSources {
       if (e.getSource().getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer)) onKill(p, e.getEntity());
     });
     bus.addListener((BabyEntitySpawnEvent e) -> {
-      if (!e.isCanceled() && e.getChild() != null && e.getCausedByPlayer() instanceof ServerPlayer p && !(p instanceof FakePlayer)) mission(p, MissionType.BREED_ANIMALS, 1, null);
+      if (!e.isCanceled() && e.getChild() != null && e.getCausedByPlayer() instanceof ServerPlayer p && !(p instanceof FakePlayer))
+        mission(p, MissionType.BREED_ANIMALS, 1, null, matching(p, BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(e.getChild().getType()), Registries.ENTITY_TYPE));
     });
     bus.addListener((TradeWithVillagerEvent e) -> {
       if (e.getEntity() instanceof ServerPlayer p && !(p instanceof FakePlayer)) onTrade(p, e.getAbstractVillager());
@@ -95,8 +108,35 @@ public final class PaseSources {
     var marks = PaseBlockMarks.of(level);
     boolean placed = marks.consume(pos);
     if (placed || marks.saturated(pos) || !eligible(p)) return;
-    if (matureCrop(state)) mission(p, MissionType.HARVEST_CROPS, 1, null);
-    else if (naturalBlock(state)) mission(p, MissionType.BREAK_BLOCKS, 1, null);
+    if (matureCrop(state)) mission(p, MissionType.HARVEST_CROPS, 1, null, matching(p, state.getBlockHolder(), Registries.BLOCK));
+    else if (naturalBlock(state) && AntiFarm.blockCounts(false, false, silkTouch(p))) mission(p, MissionType.BREAK_BLOCKS, 1, null, matching(p, state.getBlockHolder(), Registries.BLOCK));
+  }
+
+  /** The tool in the main hand has Silk Touch (the enchantments of 1.21.1 live in the level's registry). */
+  static boolean silkTouch(ServerPlayer p) {
+    var silk = p.serverLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT).getHolderOrThrow(Enchantments.SILK_TOUCH);
+    return EnchantmentHelper.getItemEnchantmentLevel(silk, p.getMainHandItem()) > 0;
+  }
+
+  /** The id or #tag list of a mission, against one thing; an empty list is "anything". */
+  static <T> boolean listed(List<String> filter, Holder<T> holder, ResourceKey<? extends Registry<T>> registry) {
+    if (filter.isEmpty()) return true;
+    for (String f : filter) {
+      boolean tag = f.startsWith("#");
+      ResourceLocation id = ResourceLocation.tryParse(tag ? f.substring(1) : f);
+      if (id != null && (tag ? holder.is(TagKey.create(registry, id)) : holder.is(id))) return true;
+    }
+    return false;
+  }
+
+  /** Where the mission counts: its dimension is the one the player stands in. */
+  static boolean here(MissionDef d, ServerPlayer p) {
+    return d.dimension().equals(p.level().dimension().location().toString());
+  }
+
+  /** A mission matches when the player is in its dimension and the thing is in its list. */
+  static <T> Predicate<MissionDef> matching(ServerPlayer p, Holder<T> holder, ResourceKey<? extends Registry<T>> registry) {
+    return d -> here(d, p) && listed(d.filter(), holder, registry);
   }
 
   // ---------------------------------------------------------------- mobs
@@ -109,7 +149,8 @@ public final class PaseSources {
   static void onKill(ServerPlayer p, LivingEntity victim) {
     if (!eligible(p) || !(victim instanceof Enemy)) return;
     boolean leashed = victim instanceof Mob m && m.isLeashed();
-    if (AntiFarm.mobCounts(victim.getPersistentData().getBoolean(NATURAL_TAG), victim.hasCustomName(), leashed, true)) mission(p, MissionType.KILL_MOBS, 1, null);
+    if (AntiFarm.mobCounts(victim.getPersistentData().getBoolean(NATURAL_TAG), victim.hasCustomName(), leashed, true))
+      mission(p, MissionType.KILL_MOBS, 1, null, matching(p, BuiltInRegistries.ENTITY_TYPE.wrapAsHolder(victim.getType()), Registries.ENTITY_TYPE));
   }
 
   // ---------------------------------------------------------------- trade, fish, explore
@@ -130,7 +171,7 @@ public final class PaseSources {
   /** Every few seconds: the biome and structures each player stands in, while the explore mission is open. */
   static void explore() {
     for (ServerPlayer p : PaseModule.server.getPlayerList().getPlayers()) {
-      if (p instanceof FakePlayer || !eligible(p) || !PaseModule.engine.missionOpen(p.getUUID(), MissionType.EXPLORE)) continue;
+      if (p instanceof FakePlayer || !eligible(p) || !PaseModule.engine.missionOpen(p.getUUID(), MissionType.EXPLORE, d -> here(d, p))) continue;
       ServerLevel level = p.serverLevel();
       BlockPos pos = p.blockPosition();
       level.getBiome(pos).unwrapKey().ifPresent(k -> exploreKey(p, "biome:" + k.location()));
@@ -143,8 +184,7 @@ public final class PaseSources {
   }
 
   static void exploreKey(ServerPlayer p, String key) {
-    var r = PaseModule.engine.explore(p.getUUID(), key);
-    if (r != null) done(p, r);
+    for (var r : PaseModule.engine.explore(p.getUUID(), key, d -> here(d, p))) done(p, r);
   }
 
   // ---------------------------------------------------------------- bosses and raids
@@ -162,12 +202,66 @@ public final class PaseSources {
   // ---------------------------------------------------------------- shared
 
   static void mission(ServerPlayer p, MissionType type, int amount, String key) {
-    var r = PaseModule.engine.progress(p.getUUID(), type, amount, key);
-    if (r != null && r.completed()) done(p, r);
+    mission(p, type, amount, key, d -> here(d, p));
+  }
+
+  static void mission(ServerPlayer p, MissionType type, int amount, String key, Predicate<MissionDef> matches) {
+    for (var r : PaseModule.engine.progressAll(p.getUUID(), type, amount, key, matches)) if (r.completed()) done(p, r);
+  }
+
+  // ---------------------------------------------------------------- delivery
+
+  /** Plain items only (no components: nothing renamed, enchanted, damaged or filled) that the mission lists. */
+  private static boolean deliverable(ItemStack s, MissionDef d) {
+    return !s.isEmpty() && s.getComponentsPatch().isEmpty() && listed(d.filter(), s.getItemHolder(), Registries.ITEM);
+  }
+
+  private static List<ItemStack> carried(ServerPlayer p) {
+    List<ItemStack> out = new java.util.ArrayList<>(p.getInventory().items);
+    out.addAll(p.getInventory().offhand);
+    return out;
+  }
+
+  /** The Deliver button: count what the player carries, record and save the progress, and only then take the items. */
+  static void deliver(ServerPlayer p, String missionId) {
+    if (!eligible(p)) {
+      if (PaseModule.active()) p.sendSystemMessage(Messages.format(PaseMessages.deliverMode()));
+      return;
+    }
+    MissionDef def = null;
+    var view = PaseModule.engine.view(p.getUUID());
+    if (view != null) for (var line : view.missions()) if (line.def().id().equals(missionId)) def = line.def();
+    if (def == null || def.type() != MissionType.DELIVER_ITEMS) {
+      p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));
+      return;
+    }
+    long have = 0;
+    for (ItemStack s : carried(p)) if (deliverable(s, def)) have += s.getCount();
+    var d = PaseModule.engine.deliver(p.getUUID(), missionId, (int) Math.min(have, Integer.MAX_VALUE), PaseModule.store::saveNow);
+    switch (d.status()) {
+      case DELIVERED -> {
+        int left = d.taken();
+        for (ItemStack s : carried(p)) {
+          if (left <= 0 || !deliverable(s, def)) continue;
+          int t = Math.min(left, s.getCount());
+          s.shrink(t);
+          left -= t;
+        }
+        if (left > 0) PaseModule.LOG.error("Entrega de {}: faltaron {} objetos por quitar de {} (ya estaba guardada)", p.getGameProfile().getName(), left, def.id());
+        p.getInventory().setChanged();
+        p.sendSystemMessage(Messages.format(PaseMessages.delivered(d.taken(), PaseMessages.missionTitle(def), lang(p))));
+        done(p, d.result());
+      }
+      case NOTHING -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNothing(PaseMessages.missionTitle(def))));
+      case CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverCap()));
+      case SAVE_FAILED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverSaveFailed()));
+      case LOCKED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverConfigLocked()));
+      default -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));
+    }
   }
 
   private static void done(ServerPlayer p, PaseEngine.MissionResult r) {
-    if (r.completed()) p.sendSystemMessage(Messages.format(PaseMessages.missionDone(r.type(), r.target(), r.grant().applied(), lang(p))));
+    if (r.completed()) p.sendSystemMessage(Messages.format(PaseMessages.missionDone(r.def(), r.grant().applied(), lang(p))));
     if (r.grant() != null) notify(p, r.grant());
   }
 

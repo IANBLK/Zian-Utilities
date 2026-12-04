@@ -3,7 +3,8 @@ package com.zianblk.zianutilities.core.pase;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -13,32 +14,81 @@ import java.util.Map;
 public record PaseRules(
     int levels, int xpPerLevel, int dailyCap, int boostCap, int boostFactor, int boostDays,
     int extraLevelXp, int maxExtraLevels, LocalTime resetTime, ZoneId zone, int seasonMonths,
-    boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, Map<MissionType, MissionDef> missions
+    boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, List<MissionDef> missions,
+    List<String> unlockedDimensions
 ) {
   /** Missions may bring at most this share of the daily cap. */
   public static final double MISSION_SHARE = 0.35;
   public static final String MISSION = "mission";
+  public static final String NETHER = "minecraft:the_nether", END = "minecraft:the_end";
+  /** The screen packet carries this many missions at most. */
+  public static final int MAX_PER_DAY = 8;
+
+  /** Same rules with only the overworld open. */
+  public PaseRules(int levels, int xpPerLevel, int dailyCap, int boostCap, int boostFactor, int boostDays, int extraLevelXp, int maxExtraLevels,
+      LocalTime resetTime, ZoneId zone, int seasonMonths, boolean streakEnabled, Map<String, Integer> sourceCaps, int missionsPerDay, List<MissionDef> missions) {
+    this(levels, xpPerLevel, dailyCap, boostCap, boostFactor, boostDays, extraLevelXp, maxExtraLevels, resetTime, zone, seasonMonths, streakEnabled, sourceCaps,
+        missionsPerDay, missions, List.of(MissionDef.OVERWORLD));
+  }
 
   public PaseRules {
     if (levels < 1 || xpPerLevel < 1 || dailyCap < 1 || boostFactor < 1 || boostDays < 0 || extraLevelXp < 1 || maxExtraLevels < 0 || seasonMonths < 1)
       throw new IllegalArgumentException("valores fuera de rango");
     if (boostCap < dailyCap) throw new IllegalArgumentException("boostCap no puede ser menor que dailyCap");
-    if (missionsPerDay < 0) throw new IllegalArgumentException("missionsPerDay negativo");
+    if (missionsPerDay < 0 || missionsPerDay > MAX_PER_DAY) throw new IllegalArgumentException("missionsPerDay entre 0 y " + MAX_PER_DAY);
     sourceCaps = Map.copyOf(sourceCaps);
-    missions = Map.copyOf(missions);
+    missions = List.copyOf(missions);
+    unlockedDimensions = List.copyOf(unlockedDimensions);
+    var ids = new HashSet<String>();
+    for (MissionDef d : missions) if (!ids.add(d.id())) throw new IllegalArgumentException("id de misión repetido: " + d.id());
   }
 
   public static PaseRules defaults() {
-    Map<MissionType, MissionDef> m = new EnumMap<>(MissionType.class);
-    m.put(MissionType.BREAK_BLOCKS, new MissionDef(MissionType.BREAK_BLOCKS, 150, 350));
-    m.put(MissionType.HARVEST_CROPS, new MissionDef(MissionType.HARVEST_CROPS, 80, 300));
-    m.put(MissionType.KILL_MOBS, new MissionDef(MissionType.KILL_MOBS, 25, 350));
-    m.put(MissionType.BREED_ANIMALS, new MissionDef(MissionType.BREED_ANIMALS, 3, 250));
-    m.put(MissionType.TRADE, new MissionDef(MissionType.TRADE, 3, 300));
-    m.put(MissionType.EXPLORE, new MissionDef(MissionType.EXPLORE, 2, 400));
-    m.put(MissionType.FISH, new MissionDef(MissionType.FISH, 10, 300));
     return new PaseRules(200, 800, 4000, 8000, 2, 10, 1500, 100, LocalTime.of(4, 0), ZoneId.systemDefault(), 2, false,
-        Map.of(MISSION, 1400, "boss", 1600, "raid", 1500, "weeklyRaid", 1500), 4, m);
+        Map.of(MISSION, 1400, "boss", 1600, "raid", 1500, "weeklyRaid", 1500), 4, defaultPool());
+  }
+
+  /**
+   * The starting pool, for 15 to 30 minutes each. Overworld only and raw materials only (never ingots, blocks or crafted items:
+   * other mods could duplicate them). Mining does not count with Silk Touch.
+   */
+  public static List<MissionDef> defaultPool() {
+    MissionType mine = MissionType.BREAK_BLOCKS, give = MissionType.DELIVER_ITEMS;
+    return List.of(
+        MissionDef.of("mine-iron", mine, 32, 350, 10, "#minecraft:iron_ores"),
+        MissionDef.of("mine-gold", mine, 24, 350, 10, "#minecraft:gold_ores"),
+        MissionDef.of("mine-copper", mine, 48, 300, 10, "#minecraft:copper_ores"),
+        MissionDef.of("mine-coal", mine, 64, 300, 10, "#minecraft:coal_ores"),
+        MissionDef.of("mine-redstone", mine, 24, 350, 10, "#minecraft:redstone_ores"),
+        MissionDef.of("mine-lapis", mine, 16, 350, 10, "#minecraft:lapis_ores"),
+        MissionDef.of("mine-diamond", mine, 6, 400, 8, "#minecraft:diamond_ores"),
+        MissionDef.of("mine-emerald", mine, 3, 400, 3, "#minecraft:emerald_ores"),
+        MissionDef.of("mine-stone", mine, 256, 300, 10, "minecraft:stone", "minecraft:deepslate"),
+        MissionDef.of("give-raw-iron", give, 64, 350, 10, "minecraft:raw_iron"),
+        MissionDef.of("give-raw-gold", give, 32, 350, 10, "minecraft:raw_gold"),
+        MissionDef.of("give-raw-copper", give, 96, 300, 10, "minecraft:raw_copper"),
+        MissionDef.of("give-redstone", give, 128, 350, 10, "minecraft:redstone"),
+        MissionDef.of("give-lapis", give, 128, 350, 10, "minecraft:lapis_lazuli"),
+        MissionDef.of("give-coal", give, 128, 300, 10, "minecraft:coal"),
+        MissionDef.of("give-diamond", give, 8, 400, 8, "minecraft:diamond"),
+        MissionDef.of("give-emerald", give, 6, 400, 3, "minecraft:emerald"),
+        MissionDef.of("give-amethyst", give, 64, 300, 8, "minecraft:amethyst_shard"),
+        MissionDef.of("fish", MissionType.FISH, 32, 350, 10),
+        MissionDef.of("kill-hostiles", MissionType.KILL_MOBS, 40, 350, 10),
+        MissionDef.of("harvest-crops", MissionType.HARVEST_CROPS, 128, 350, 10),
+        MissionDef.of("breed-animals", MissionType.BREED_ANIMALS, 10, 300, 10),
+        MissionDef.of("trade", MissionType.TRADE, 8, 400, 10),
+        MissionDef.of("explore", MissionType.EXPLORE, 3, 400, 10),
+        /* Nether and End: they only come up once the admin opens the dimension. */
+        MissionDef.inDim(NETHER, "mine-quartz", mine, 64, 350, 10, "minecraft:nether_quartz_ore"),
+        MissionDef.inDim(NETHER, "mine-ancient-debris", mine, 4, 400, 3, "minecraft:ancient_debris"),
+        MissionDef.inDim(NETHER, "give-quartz", give, 128, 350, 10, "minecraft:quartz"),
+        MissionDef.inDim(NETHER, "give-blaze-rod", give, 16, 400, 8, "minecraft:blaze_rod"),
+        MissionDef.inDim(NETHER, "kill-nether", MissionType.KILL_MOBS, 20, 350, 10),
+        MissionDef.inDim(NETHER, "explore-nether", MissionType.EXPLORE, 2, 400, 10),
+        MissionDef.inDim(END, "give-ender-pearl", give, 32, 350, 10, "minecraft:ender_pearl"),
+        MissionDef.inDim(END, "kill-endermen", MissionType.KILL_MOBS, 30, 400, 10, "minecraft:enderman"),
+        MissionDef.inDim(END, "explore-end", MissionType.EXPLORE, 2, 400, 10));
   }
 
   public long totalXp() { return (long) levels * xpPerLevel; }
