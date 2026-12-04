@@ -30,7 +30,7 @@ class PaseEngineTest {
 
     private fun custom(
         sources: Map<String, Int> = mapOf(), maxExtra: Int = 100, perDay: Int = 4,
-        missions: Map<MissionType, MissionDef> = PaseRules.defaults().missions(),
+        missions: List<MissionDef> = PaseRules.defaults().missions(),
     ): PaseRules {
         val it = PaseRules.defaults()
         return PaseRules(it.levels(), it.xpPerLevel(), it.dailyCap(), it.boostCap(), it.boostFactor(), it.boostDays(), it.extraLevelXp(), maxExtra,
@@ -193,8 +193,8 @@ class PaseEngineTest {
 
     @Test fun `a mission pays once when completed and progress is lost the next day`() {
         val c = Fake(at("2026-12-02T10:00:00+01:00")); val e = engine(c)
-        val t = todayTypes(e, a).first()
-        val def = e.rules().missions()[t]!!
+        val def = e.view(a).missions().first().def()
+        val t = def.type()
         var last: PaseEngine.MissionResult? = null
         repeat(def.target() + 5) { e.progress(a, t, 1, null)?.let { last = it } }
         assertTrue(last!!.completed())
@@ -214,7 +214,7 @@ class PaseEngineTest {
 
     @Test fun `distinct keys count once a day (trades with the same villager and level)`() {
         val c = Fake(at("2026-12-02T10:00:00+01:00"))
-        val e = engine(c, custom(perDay = 7))
+        val e = engine(c, custom(perDay = 1, missions = listOf(MissionDef.of("trade", MissionType.TRADE, 8, 300, 10))))
         assertEquals(1, e.progress(a, MissionType.TRADE, 1, "v1:1")!!.progress())
         assertNull(e.progress(a, MissionType.TRADE, 1, "v1:1"))
         assertEquals(2, e.progress(a, MissionType.TRADE, 1, "v1:2")!!.progress())
@@ -225,13 +225,12 @@ class PaseEngineTest {
 
     @Test fun `each biome or structure counts once per season`() {
         val c = Fake(at("2026-12-02T10:00:00+01:00"))
-        val ms = PaseRules.defaults().missions().mapValues { if (it.key == MissionType.EXPLORE) MissionDef(MissionType.EXPLORE, 5, 400) else it.value }
-        val e = engine(c, custom(perDay = 7, missions = ms))
-        assertEquals(1, e.explore(a, "biome:plains")!!.progress())
-        assertNull(e.explore(a, "biome:plains"))
+        val e = engine(c, custom(perDay = 1, missions = listOf(MissionDef.of("explore", MissionType.EXPLORE, 5, 400, 10))))
+        assertEquals(1, e.explore(a, "biome:plains").first().progress())
+        assertTrue(e.explore(a, "biome:plains").isEmpty())
         c.now = at("2026-12-03T10:00:00+01:00")
-        assertNull(e.explore(a, "biome:plains"))
-        assertEquals(1, e.explore(a, "structure:village")!!.progress())
+        assertTrue(e.explore(a, "biome:plains").isEmpty())
+        assertEquals(1, e.explore(a, "structure:village").first().progress())
     }
 
     @Test fun `a locked player is left alone`() {

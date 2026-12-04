@@ -15,4 +15,9 @@ public final class AntiFarm {
   public static boolean mobCounts(boolean markedNatural, boolean named, boolean leashed, boolean realPlayerKill) {
     return realPlayerKill && markedNatural && !named && !leashed;
   }
+
+  /** A broken block counts for mining only if nobody placed it, the area is not saturated with marks, and the tool has no Silk Touch (it would farm ores and stone without depleting them). */
+  public static boolean blockCounts(boolean placedByPlayer, boolean saturated, boolean silkTouch) {
+    return !placedByPlayer && !saturated && !silkTouch;
+  }
 }

@@ -58,6 +58,56 @@ public final class PlayerPase {
     return p == null ? 0 : p.xp;
   }
 
+  /** What a mission delivery can change (counters, XP, level events); {@link #restore} undoes it when the delivery cannot be saved. */
+  public static final class Snapshot {
+    private final long baseToday, finalToday;
+    private final boolean dirty;
+    private final Map<String, Integer> perSource, missionProgress;
+    private final Set<String> missionDone, trades, warned;
+    private final Map<String, long[]> xp = new LinkedHashMap<>();
+    private final List<LevelEvent> events;
+
+    private Snapshot(PlayerPase p) {
+      baseToday = p.baseToday;
+      finalToday = p.finalToday;
+      dirty = p.dirty;
+      perSource = new HashMap<>(p.perSource);
+      missionProgress = new HashMap<>(p.missionProgress);
+      missionDone = new HashSet<>(p.missionDone);
+      trades = new HashSet<>(p.trades);
+      warned = new HashSet<>(p.warned);
+      events = new ArrayList<>(p.events);
+      p.seasons.forEach((k, v) -> xp.put(k, new long[] {v.xp, v.extraXp}));
+    }
+  }
+
+  public Snapshot snapshot() { return new Snapshot(this); }
+
+  public void restore(Snapshot s) {
+    baseToday = s.baseToday;
+    finalToday = s.finalToday;
+    dirty = s.dirty;
+    perSource.clear();
+    perSource.putAll(s.perSource);
+    missionProgress.clear();
+    missionProgress.putAll(s.missionProgress);
+    missionDone.clear();
+    missionDone.addAll(s.missionDone);
+    trades.clear();
+    trades.addAll(s.trades);
+    warned.clear();
+    warned.addAll(s.warned);
+    events.clear();
+    events.addAll(s.events);
+    seasons.clear();
+    s.xp.forEach((k, v) -> {
+      Progress pr = new Progress();
+      pr.xp = v[0];
+      pr.extraXp = v[1];
+      seasons.put(k, pr);
+    });
+  }
+
   public void clearDaily() {
     baseToday = 0;
     finalToday = 0;
