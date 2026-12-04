@@ -22,4 +22,11 @@ Se reparte en dos PR para que cada uno se pueda probar:
 
 ## P3b-2 Misiones y ajustes (rama aparte, después)
 
-- [ ] Pools diario y semanal con el mismo editor, dimensiones abiertas, perDay y perWeek, topes, hora y día de reinicio, `ui.rouletteEnabled`.
+- [x] Modelo `MissionsDraft` (core): borrador del pool diario/semanal (con `WeightedList`), dimensiones, perDay/perWeek, topes, hora/día de reinicio y ruleta; validación con claves traducibles.
+- [x] Validación de registro en el servidor (tipo, filtro bloque/ítem/entidad/tag, dimensión). Decisión: un `perDay`/`perWeek` mayor que las misiones activas y sorteables **se rechaza** (no se limita en silencio); abrir el Nether o activar misiones lo arregla.
+- [x] Guardado atómico con `ConfigHistory`, recarga en caliente con vuelta atrás (`PaseModule.reload`), deshacer seguro y detección de dos OP a la vez. `pase admin dimension` escribe el mismo archivo con la misma recarga; el editor lo relee si cambió.
+- [x] Red (`pase-editor-2`) y servidor: solo OP (`admin.pase`), todo se valida de nuevo en el servidor, paquetes acotados (200 filas por lista, textos de 8.000).
+- [x] Cambios a mitad de día/semana: las misiones sorteadas hoy y esta semana se fijan (`BoardPins`, guardadas en `boards.json`) antes de cambiar las reglas, con la misión completa; borrar, desactivar o editar una misión en curso no cambia su objetivo ni su XP hasta el reinicio; el pool nuevo se usa en el siguiente sorteo. Cambiar la hora o el día de reinicio: las claves de día y de semana solo suben, así que cada frontera reinicia una vez, nunca dos ni ninguna; una semana guardada hasta 6 días por delante (por un día de reinicio anterior) ya no se retrocede. Si el nuevo límite ya había pasado, el reinicio llega una sola vez en la siguiente acción del jugador. Pruebas unitarias en `MissionsEditorTest`.
+- [x] Pantalla: pestañas Misiones, Semanales y Ajustes (scroll, números con un clic, formulario de alta y edición, medidas mínimas).
+- [x] Textos en es_es, en_us y es_mx (los avisos de dimensión del comando cambian de «desde ahora» a «desde el próximo reinicio»).
+- [x] `gradlew build --rerun-tasks`, banco (compilar, smokes pase/raids/extras) y guion de cliente `pase-editor-misiones-p3b2` con capturas a e2/e3/e4 en es_es y en_us.

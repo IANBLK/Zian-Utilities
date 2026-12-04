@@ -909,7 +909,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), hy = headY();
     int room = w - 64 - 80 - 76 - 3 * GAP;
-    str(g, ellipsize(Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId()), room - 6), x + 2, hy + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {x, hy, x + room, hy + BTN_H});
+    String title = groupM() ? Tr.s("zianutilities.pase.editor.title_pase", "Editor del pase · %s", state.seasonId()) : Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId());
+    str(g, ellipsize(title, room - 6), x + 2, hy + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {x, hy, x + room, hy + BTN_H});
     drawNotice(g, x, w);
     int px = panelX(), pw = panelW(), py = mainY();
     List<Component> tip = List.of();
@@ -1047,7 +1048,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       text = Tr.s("zianutilities.pase.editor.dirty", "Hay cambios sin guardar");
       color = ZianTheme.GOLD_TEXT;
     } else if (groupM()) {
-      text = Tr.s("zianutilities.pase.editor.hint_missions", "Lo sorteado hoy y esta semana se queda hasta el reinicio; lo nuevo cuenta desde el siguiente sorteo");
+      text = Tr.s("zianutilities.pase.editor.hint_missions", "Lo sorteado hoy y esta semana no cambia hasta el reinicio");
       color = ZianTheme.TEXT_MUTED;
     } else {
       text = Tr.s("zianutilities.pase.editor.hint", "Lo que cambies solo afecta a lo que se gane desde que guardes");

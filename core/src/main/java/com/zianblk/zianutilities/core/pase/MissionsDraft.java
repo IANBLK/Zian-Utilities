@@ -48,13 +48,13 @@ public final class MissionsDraft {
       ERR_NAME = "zianutilities.editor.err.m_name", ERR_PER_DAY = "zianutilities.editor.err.per_day", ERR_PER_WEEK = "zianutilities.editor.err.per_week",
       ERR_PER_RANGE = "zianutilities.editor.err.per_range", ERR_DAILY_CAP = "zianutilities.editor.err.daily_cap", ERR_WEEKLY_CAP = "zianutilities.editor.err.weekly_cap",
       ERR_HOUR = "zianutilities.editor.err.reset_hour", ERR_DAY = "zianutilities.editor.err.reset_day";
-  public static final String ES_ID_EMPTY = "Falta el id de la misión", ES_ID = "El id «%s» no es válido (de 1 a 48 letras, números, punto, guion o guion bajo)",
-      ES_ID_DUP = "El id «%s» está repetido (no puede repetirse ni entre las diarias y las semanales)", ES_WEIGHT_MAX = "El peso no puede pasar de %s (es %s)",
+  public static final String ES_ID_EMPTY = "Falta el id de la misión", ES_ID = "El id «%s» no es válido (1-48 letras, números, . - _)",
+      ES_ID_DUP = "El id «%s» está repetido (también entre diarias y semanales)", ES_WEIGHT_MAX = "El peso no puede pasar de %s (es %s)",
       ES_TARGET = "El objetivo debe estar entre 1 y %s (es %s)", ES_XP = "La XP debe estar entre 0 y %s (es %s)", ES_TYPE = "El tipo de misión «%s» no existe",
       ES_FILTER_TYPE = "El tipo «%s» no admite filtro", ES_FILTER_MANY = "El filtro lleva demasiadas entradas (máximo %s)",
       ES_FILTER_SYNTAX = "«%s» no es un id ni una etiqueta (#) válidos", ES_DIM_BAD = "«%s» no es un id de dimensión válido", ES_DIM = "La dimensión «%s» no existe en este servidor",
-      ES_NAME = "El nombre no puede pasar de %s caracteres", ES_PER_DAY = "Las misiones diarias por día (%s) superan las activas y disponibles (%s)",
-      ES_PER_WEEK = "Los retos semanales por semana (%s) superan los activos y disponibles (%s)", ES_PER_RANGE = "Debe estar entre %s y %s (es %s)",
+      ES_NAME = "El nombre no puede pasar de %s caracteres", ES_PER_DAY = "Hay más misiones por día (%s) que disponibles (%s)",
+      ES_PER_WEEK = "Hay más retos por semana (%s) que disponibles (%s)", ES_PER_RANGE = "Debe estar entre %s y %s (es %s)",
       ES_DAILY_CAP = "El tope diario de misiones debe estar entre 1 y %s (es %s)", ES_WEEKLY_CAP = "El tope semanal debe estar entre 1 y %s (es %s)",
       ES_HOUR = "La hora de reinicio debe estar entre 0 y 23 (es %s)", ES_DAY = "El día de reinicio no es válido (es %s)";
 
