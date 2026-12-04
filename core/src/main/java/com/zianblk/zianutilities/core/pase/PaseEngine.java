@@ -57,6 +57,7 @@ public final class PaseEngine {
   private final SeasonBook seasons;
   private final Store store;
   private final Clock clock;
+  private BoardPins pins = new BoardPins();
 
   public PaseEngine(PaseRules rules, SeasonBook seasons, Store store, Clock clock) {
     this.rules = rules;
@@ -66,6 +67,19 @@ public final class PaseEngine {
   }
 
   public PaseRules rules() { return rules; }
+
+  public BoardPins pins() { return pins; }
+
+  /** Takes over the pinned boards of the engine this one replaces (a reload), so today's and this week's missions survive it. */
+  public void usePins(BoardPins previous) { this.pins = previous; }
+
+  /** Pins today's and this week's missions as the current rules draw them. Call it on the engine that is about to be replaced. */
+  public void pinNow() {
+    LocalDate day = dayOf(clock.instant()), week = weekOf(clock.instant());
+    pins.pinDay(day, MissionBoard.forDay(day, rules));
+    pins.pinWeek(week, MissionBoard.forWeek(week, rules));
+    pins.prune(day);
+  }
 
   public SeasonBook seasons() { return seasons; }
 
@@ -113,7 +127,11 @@ public final class PaseEngine {
     }
     /* Only a later week wipes the weekly counters: a clock that went back never erases a week that counted. */
     String week = weekOf(now).toString();
-    if (!p.weekStart.isEmpty() && week.compareTo(p.weekStart) < 0) {
+    /*
+     * A changed reset day can move the week key back by less than a week: the saved week (and the missions drawn for it) stay, and the counters wipe once the
+     * key goes past it, so every reset day boundary resets once and never twice. Only a saved week a whole week or more ahead is a clock that jumped or a hand-edited file.
+     */
+    if (!p.weekStart.isEmpty() && LocalDate.parse(week).plusDays(7).compareTo(LocalDate.parse(p.weekStart)) <= 0) {
       /* A saved week ahead of the current one (a clock that jumped, a hand-edited file) must not freeze the reset: it counts as the current week. */
       warn.accept("La semana guardada del pase de " + id + " (" + p.weekStart + ") va por delante de la actual (" + week + "); se trata como la actual");
       p.weekStart = week;
@@ -242,9 +260,11 @@ public final class PaseEngine {
 
   /** Today's set, plus any pool mission this player already started or finished today (a reload may have changed the draw). */
   private List<MissionDef> board(PlayerPase p) {
-    List<MissionDef> out = new ArrayList<>(MissionBoard.forDay(LocalDate.parse(p.day), rules));
+    LocalDate day = LocalDate.parse(p.day);
+    List<MissionDef> pinned = pins.day(day);
+    List<MissionDef> out = new ArrayList<>(pinned != null ? pinned : MissionBoard.forDay(day, rules));
     for (MissionDef d : rules.missions())
-      if (!out.contains(d) && (p.missionProgress.containsKey(d.id()) || p.missionDone.contains(d.id()))) out.add(d);
+      if (out.stream().noneMatch(o -> o.id().equals(d.id())) && (p.missionProgress.containsKey(d.id()) || p.missionDone.contains(d.id()))) out.add(d);
     return out;
   }
 
@@ -258,9 +278,10 @@ public final class PaseEngine {
       weekDate = LocalDate.parse(p.weekStart);
       weekText = p.weekStart;
     }
-    List<MissionDef> out = new ArrayList<>(MissionBoard.forWeek(weekDate, rules));
+    List<MissionDef> pinned = pins.week(weekDate);
+    List<MissionDef> out = new ArrayList<>(pinned != null ? pinned : MissionBoard.forWeek(weekDate, rules));
     for (MissionDef d : rules.weekly().pool())
-      if (!out.contains(d) && (p.weeklyProgress.containsKey(d.id()) || p.weeklyDone.contains(d.id()))) out.add(d);
+      if (out.stream().noneMatch(o -> o.id().equals(d.id())) && (p.weeklyProgress.containsKey(d.id()) || p.weeklyDone.contains(d.id()))) out.add(d);
     return out;
   }
 
