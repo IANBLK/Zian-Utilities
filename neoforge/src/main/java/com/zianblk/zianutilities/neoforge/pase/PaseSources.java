@@ -224,7 +224,10 @@ public final class PaseSources {
 
   /** The Deliver button: count what the player carries, record and save the progress, and only then take the items. */
   static void deliver(ServerPlayer p, String missionId) {
-    if (!eligible(p)) return;
+    if (!eligible(p)) {
+      if (PaseModule.active()) p.sendSystemMessage(Messages.format(PaseMessages.deliverMode()));
+      return;
+    }
     MissionDef def = null;
     var view = PaseModule.engine.view(p.getUUID());
     if (view != null) for (var line : view.missions()) if (line.def().id().equals(missionId)) def = line.def();
@@ -252,6 +255,7 @@ public final class PaseSources {
       case NOTHING -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNothing(PaseMessages.missionTitle(def))));
       case CAP -> p.sendSystemMessage(Messages.format(PaseMessages.deliverCap()));
       case SAVE_FAILED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverSaveFailed()));
+      case LOCKED -> p.sendSystemMessage(Messages.format(PaseMessages.deliverConfigLocked()));
       default -> p.sendSystemMessage(Messages.format(PaseMessages.deliverNotOpen()));
     }
   }

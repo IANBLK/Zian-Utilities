@@ -15,7 +15,19 @@ import java.util.Set;
 public final class MissionBoard {
   private MissionBoard() {}
 
+  /** Last draw. Keyed by the rules instance: a reload or a dimension change builds new rules, so the entry stops matching. */
+  private record Cached(LocalDate day, PaseRules rules, List<MissionDef> board) {}
+  private static volatile Cached last;
+
   public static List<MissionDef> forDay(LocalDate day, PaseRules rules) {
+    Cached c = last;
+    if (c != null && c.rules == rules && c.day.equals(day)) return c.board;
+    List<MissionDef> board = draw(day, rules);
+    last = new Cached(day, rules, board);
+    return board;
+  }
+
+  private static List<MissionDef> draw(LocalDate day, PaseRules rules) {
     /* Sorted by id: the draw never depends on the order of the file or of a hash map. */
     List<MissionDef> pool = new ArrayList<>();
     for (MissionDef d : rules.missions()) if (d.weight() > 0 && rules.unlockedDimensions().contains(d.dimension())) pool.add(d);

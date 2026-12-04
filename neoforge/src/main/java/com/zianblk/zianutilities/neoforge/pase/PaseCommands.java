@@ -346,7 +346,9 @@ final class PaseCommands {
       try {
         PaseModule.history().backup();
       } catch (java.io.IOException | RuntimeException failure) {
-        PaseModule.LOG.warn("No se pudo copiar la configuración del pase al historial", failure);
+        PaseModule.LOG.warn("No se pudo copiar la configuración del pase al historial; el cambio de dimensión se aborta", failure);
+        s.sendFailure(Messages.format(PaseMessages.backupFailed(String.valueOf(failure.getMessage()))));
+        return 0;
       }
       PaseConfig.saveUnlocked(PaseModule.configPath(), now);
     } catch (java.io.IOException | RuntimeException failure) {

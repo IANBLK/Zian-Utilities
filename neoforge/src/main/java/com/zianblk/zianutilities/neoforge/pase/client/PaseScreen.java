@@ -29,8 +29,8 @@ import net.minecraft.world.item.ItemStack;
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 330, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
   private static final int CLAIM_W = 112, DELIVER_W = 58, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88;
-  // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
-  private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
+  // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
+  private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
 
   private PaseNetwork.State state;
   private int tab; // 0 pass, 1 missions
@@ -290,7 +290,7 @@ public final class PaseScreen extends ResponsiveScreen {
     else g.drawCenteredString(font, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD);
     String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
     wrapped(g, name, cx, y + 38, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 3);
-    if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, 0x66000000);
+    if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, CLAIMED_SCRIM);
     int sc = switch (st) {
       case CLAIMED -> GREEN;
       case AVAILABLE -> ZianTheme.GOLD;

@@ -145,6 +145,22 @@ final class PaseMessages {
     return Tr.c("zianutilities.pase.deliver.not_open", "Esa misión de entrega no está disponible hoy.").withStyle(ChatFormatting.YELLOW);
   }
 
+  static Component deliverConfigLocked() {
+    return Tr.c("zianutilities.pase.deliver.config_locked", "La configuración del pase está bloqueada; avisa a un admin.").withStyle(ChatFormatting.RED);
+  }
+
+  static Component deliverMode() {
+    return Tr.c("zianutilities.pase.deliver.mode", "No puedes entregar objetos en modo creativo ni espectador.").withStyle(ChatFormatting.YELLOW);
+  }
+
+  static Component noPermission() {
+    return Tr.c("zianutilities.pase.ui.no_permission", "No tienes permiso para abrir el pase.").withStyle(ChatFormatting.RED);
+  }
+
+  static Component backupFailed(String error) {
+    return Tr.c("zianutilities.pase.admin.backup_failed", "No se pudo copiar la configuración del pase al historial; no se ha cambiado nada: %s", error).withStyle(ChatFormatting.RED);
+  }
+
   static Component sourceName(String source) {
     return switch (source) {
       case "mission" -> Tr.c("zianutilities.pase.source.mission", "misiones");
@@ -235,8 +251,8 @@ final class PaseMessages {
 
   static Component dimensionChanged(String dim, boolean open) {
     return open
-        ? Tr.c("zianutilities.pase.admin.dimension_opened", "Dimensión %s abierta: sus misiones entran en el sorteo desde el próximo día.", dim).withStyle(ChatFormatting.GREEN)
-        : Tr.c("zianutilities.pase.admin.dimension_closed", "Dimensión %s cerrada: sus misiones dejan de salir desde el próximo día.", dim).withStyle(ChatFormatting.GREEN);
+        ? Tr.c("zianutilities.pase.admin.dimension_opened", "Dimensión %s abierta: sus misiones entran en el sorteo desde ahora; el progreso ya empezado se conserva.", dim).withStyle(ChatFormatting.GREEN)
+        : Tr.c("zianutilities.pase.admin.dimension_closed", "Dimensión %s cerrada: sus misiones dejan de salir desde ahora; el progreso ya empezado se conserva.", dim).withStyle(ChatFormatting.GREEN);
   }
 
   static Component dimensionNoChange(String dim, boolean open) {

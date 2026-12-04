@@ -188,7 +188,10 @@ public final class PaseNetwork {
         p.sendSystemMessage(Messages.format(PaseMessages.off(PaseModule.problem)));
         return;
       }
-      if (!UtilitiesPermissions.allows(p, "pase.use", false)) return;
+      if (!UtilitiesPermissions.allows(p, "pase.use", false)) {
+        p.sendSystemMessage(Messages.format(PaseMessages.noPermission()));
+        return;
+      }
       if (!NetworkRegistry.hasChannel(p.connection, State.TYPE.id())) {
         p.sendSystemMessage(Messages.format(Tr.c("zianutilities.pase.ui.client_missing", "Instala Zian Utilities también en el cliente para abrir el pase")));
         return;
