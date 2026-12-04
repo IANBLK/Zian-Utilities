@@ -569,7 +569,7 @@ public final class PaseScreen extends ResponsiveScreen {
     if (geo.maxScroll() > 0) {
       int trackH = geo.viewBottom() - geo.viewTop(), thumb = Math.max(12, trackH * trackH / (trackH + geo.maxScroll()));
       int ty = geo.viewTop() + (trackH - thumb) * scroll / geo.maxScroll();
-      g.fill(x + w - 3, ty, x + w - 1, ty + thumb, ZianTheme.GOLD_DARK);
+      g.fill(x + w + 1, ty, x + w + 3, ty + thumb, ZianTheme.GOLD_DARK);
     }
   }
 
