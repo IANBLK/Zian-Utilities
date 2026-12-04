@@ -122,13 +122,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     int up = edge - 18;
     edge = up - GAP;
     boolean quantity = r.kind() == PaseEditorNetwork.ITEM || r.kind() == PaseEditorNetwork.COINS;
-    int qPlus = 0, qBox = 0, qMinus = 0, wPlus = 0, wBox = 0, wMinus = 0, toggle = 0;
-    if (quantity) {
-      qPlus = edge - 18;
-      qBox = qPlus - GAP - NUM_W;
-      qMinus = qBox - GAP - 18;
-      edge = qMinus - GAP;
-    }
+    int wPlus = 0, wBox = 0, wMinus = 0, toggle = 0;
+    /* The quantity slot is always reserved, so the weight and the switch line up in every row of the loot table. */
+    int qPlus = edge - 18, qBox = qPlus - GAP - NUM_W, qMinus = qBox - GAP - 18;
+    edge = qMinus - GAP;
     if (loot()) {
       wPlus = edge - 18;
       wBox = wPlus - GAP - NUM_W;
@@ -238,7 +235,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private void addBar() {
     int x = left(), y = footY(), bw = (cw() - 3 * GAP) / 4;
-    add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_hand", "+ Ítem de la mano"), mode == Mode.NONE, true, this::addHand,
+    add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_hand", "+ Ítem de la mano"), false, true, this::addHand,
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_hand_tip", "Añade el ítem que llevas en la mano, con nombre, lore y todos sus componentes")))));
     add(new Btn(x + (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_item", "+ Ítem por id"), mode == Mode.ITEM, true, () -> open(Mode.ITEM), null));
     add(new Btn(x + 2 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_coin", "+ Moneda"), mode == Mode.COIN, true, () -> open(Mode.COIN), null));
@@ -361,6 +358,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private void addJson(String json, int lootWeight) {
     mode = Mode.NONE;
+    rebuildWidgets();
     act(PaseEditorNetwork.ADD, 0, lootWeight, json);
   }
 
@@ -475,7 +473,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         boolean bad = has(r.problem());
         g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
         g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
-        if (!r.stack().isEmpty()) g.renderItem(r.stack(), px + 4, ry + (ROW_H - 16) / 2);
+        ItemStack icon = r.kind() == PaseEditorNetwork.COINS ? coinStack(r.text()) : r.stack();
+        if (!icon.isEmpty()) g.renderItem(icon, px + 4, ry + (ROW_H - 16) / 2);
         String name = rowName(r);
         str(g, ellipsize(name, geo.nameRight - GAP - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, geo.nameRight - GAP + 2, ry + ROW_H});
         int ty = ry + (ROW_H - 8) / 2;
@@ -503,7 +502,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         yield coin.isEmpty() ? r.text() : coin.getHoverName().getString();
       }
       case PaseEditorNetwork.COMMAND -> Tr.s("zianutilities.pase.editor.command_row", "Comando: /%s", r.text());
-      default -> Tr.s("zianutilities.pase.editor.pokemon_row", "Pokémon: %s", r.text());
+      default -> r.text().isEmpty() ? Tr.s("zianutilities.pase.editor.pokemon_any", "Pokémon aleatorio") : Tr.s("zianutilities.pase.editor.pokemon_row", "Pokémon: %s", r.text());
     };
   }
 

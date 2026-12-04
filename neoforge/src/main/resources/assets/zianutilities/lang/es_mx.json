@@ -1016,7 +1016,7 @@
   "zianutilities.pase.editor.no_changes": "No hay cambios que guardar",
   "zianutilities.pase.editor.file_changed": "El archivo cambió mientras editabas; se ha vuelto a leer y tus cambios se han descartado",
   "zianutilities.pase.editor.save_failed": "No se pudo guardar: se conserva el archivo anterior (%s)",
-  "zianutilities.pase.editor.saved": "Guardado. Lo que se gane desde ahora usa estas recompensas; los premios ya planificados no cambian",
+  "zianutilities.pase.editor.saved": "Guardado. Los premios ya planificados no cambian",
   "zianutilities.pase.editor.nothing_to_undo": "No hay cambios que deshacer",
   "zianutilities.pase.editor.undo_failed": "La copia anterior ya no es válida (%s); se conserva el archivo actual",
   "zianutilities.pase.editor.undone": "Último cambio deshecho",
@@ -1069,5 +1069,6 @@
   "zianutilities.editor.err.coin": "La moneda «%s» no está en la lista de AveCoins",
   "zianutilities.editor.err.command_op4": "El comando «%s» exige OP de nivel 4",
   "zianutilities.editor.err.command_list": "El comando «%s» no está en la lista blanca (solo se cambia por archivo)",
-  "zianutilities.pase.editor.title": "Editor de premios"
+  "zianutilities.pase.editor.title": "Editor de premios",
+  "zianutilities.pase.editor.pokemon_any": "Pokémon aleatorio"
 }

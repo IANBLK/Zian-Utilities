@@ -285,7 +285,7 @@ final class PaseEditor {
     record(history, p, summary);
     PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_save admin={} season={} summary={}", p.getUUID(), s.seasonId, summary);
     reload(s);
-    return Notice.ok("zianutilities.pase.editor.saved", "Guardado. Lo que se gane desde ahora usa estas recompensas; los premios ya planificados no cambian");
+    return Notice.ok("zianutilities.pase.editor.saved", "Guardado. Los premios ya planificados no cambian");
   }
 
   private static Notice undo(ServerPlayer p, Session s) throws IOException {
@@ -330,7 +330,7 @@ final class PaseEditor {
         quantity = r.amount();
       }
       case COMMAND -> text = r.command();
-      default -> text = r.pokemon().species() != null ? r.pokemon().species() : r.pokemon().pool().isEmpty() ? "?" : String.join(", ", r.pokemon().pool());
+      default -> text = r.pokemon().species() != null ? r.pokemon().species() : String.join(", ", r.pokemon().pool());
     }
     if (text.length() > 200) text = text.substring(0, 200);
     return new RowView(r.id() == null ? "" : r.id(), (byte) r.kind().ordinal(), stack, text, quantity, row.weight(), row.active(), problem == null ? "" : enc(problem));

@@ -1016,7 +1016,7 @@
   "zianutilities.pase.editor.no_changes": "There are no changes to save",
   "zianutilities.pase.editor.file_changed": "The file changed while you were editing; it was read again and your changes were discarded",
   "zianutilities.pase.editor.save_failed": "Could not save: the previous file is kept (%s)",
-  "zianutilities.pase.editor.saved": "Saved. What is earned from now on uses these rewards; prizes already planned do not change",
+  "zianutilities.pase.editor.saved": "Saved. Prizes already planned do not change",
   "zianutilities.pase.editor.nothing_to_undo": "There is nothing to undo",
   "zianutilities.pase.editor.undo_failed": "The previous copy is no longer valid (%s); the current file is kept",
   "zianutilities.pase.editor.undone": "Last change undone",
@@ -1069,5 +1069,6 @@
   "zianutilities.editor.err.coin": "The coin «%s» is not in the AveCoins list",
   "zianutilities.editor.err.command_op4": "The command «%s» needs OP level 4",
   "zianutilities.editor.err.command_list": "The command «%s» is not in the whitelist (it can only be changed in the file)",
-  "zianutilities.pase.editor.title": "Rewards editor"
+  "zianutilities.pase.editor.title": "Rewards editor",
+  "zianutilities.pase.editor.pokemon_any": "Random Pokémon"
 }
