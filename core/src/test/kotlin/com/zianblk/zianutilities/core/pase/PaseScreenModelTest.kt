@@ -19,27 +19,27 @@ class PaseScreenModelTest {
         if (premium) it.premium.add("s")
     }
 
-    @Test fun `200 levels are 20 pages and the current season adds the extra ones`() {
-        assertEquals(20, PaseScreenModel.pages(rules, false))
-        assertEquals(30, PaseScreenModel.pages(rules, true))
-        assertEquals(0, PaseScreenModel.pageOfLevel(rules, 1)); assertEquals(1, PaseScreenModel.pageOfLevel(rules, 11)); assertEquals(19, PaseScreenModel.pageOfLevel(rules, 999))
+    @Test fun `200 levels are 29 pages of 7 and the current season adds the extra ones`() {
+        assertEquals(29, PaseScreenModel.pages(rules, false))
+        assertEquals(44, PaseScreenModel.pages(rules, true))
+        assertEquals(0, PaseScreenModel.pageOfLevel(rules, 1)); assertEquals(1, PaseScreenModel.pageOfLevel(rules, 8)); assertEquals(28, PaseScreenModel.pageOfLevel(rules, 999))
     }
 
     @Test fun `a page is bounded and out of range pages are refused`() {
         val p = PaseScreenModel.page(player(12), rules, rewards, "s", true, 1)
-        assertEquals(10, p.rows().size); assertEquals(11, p.rows()[0].level()); assertEquals(20, p.rows()[9].level())
+        assertEquals(7, p.rows().size); assertEquals(8, p.rows()[0].level()); assertEquals(14, p.rows()[6].level())
         assertTrue(p.rows().all { it.free().rewards().size <= PaseScreenModel.MAX_REWARDS })
-        for (bad in listOf(-1, 30, 1000)) assertThrows(IllegalArgumentException::class.java) { PaseScreenModel.page(player(1), rules, rewards, "s", true, bad) }
-        assertThrows(IllegalArgumentException::class.java) { PaseScreenModel.page(player(1), rules, rewards, "s", false, 20) }
+        for (bad in listOf(-1, 44, 1000)) assertThrows(IllegalArgumentException::class.java) { PaseScreenModel.page(player(1), rules, rewards, "s", true, bad) }
+        assertThrows(IllegalArgumentException::class.java) { PaseScreenModel.page(player(1), rules, rewards, "s", false, 29) }
     }
 
     @Test fun `states follow level premium and the prize journal`() {
         val pl = player(12)
         val row = PaseScreenModel.page(pl, rules, rewards, "s", true, 1).rows()
-        assertEquals(CellState.AVAILABLE, row[0].free().state()) // level 11 reached, no prize yet
-        assertEquals(CellState.FUTURE, row[2].free().state()) // level 13
+        assertEquals(CellState.AVAILABLE, row[0].free().state()) // level 8 reached, no prize yet
+        assertEquals(CellState.FUTURE, row[5].free().state()) // level 13 (row 5)
         assertEquals(CellState.LOCKED, row[0].paid().state())
-        val z = Prize("s", Prize.Track.FREE, 11, "0", PaseReward.item("minecraft:bread", 2, null)); z.state = Prize.State.DELIVERED
+        val z = Prize("s", Prize.Track.FREE, 8, "0", PaseReward.item("minecraft:bread", 2, null)); z.state = Prize.State.DELIVERED
         pl.prizes[z.id] = z
         assertEquals(CellState.CLAIMED, PaseScreenModel.page(pl, rules, rewards, "s", true, 1).rows()[0].free().state())
         pl.premium.add("s")
@@ -54,11 +54,11 @@ class PaseScreenModelTest {
     }
 
     @Test fun `extra levels are paid only and give a roll every 5`() {
-        val free = PaseScreenModel.page(player(200, false, 7), rules, rewards, "s", true, 20)
+        val free = PaseScreenModel.page(player(200, false, 7), rules, rewards, "s", true, 29)
         assertTrue(free.extra()); assertTrue(free.rows().all { it.free().state() == CellState.NONE })
         assertEquals(CellState.NONE, free.rows()[0].paid().state()); assertEquals(CellState.LOCKED, free.rows()[4].paid().state())
-        val paid = PaseScreenModel.page(player(200, true, 7), rules, rewards, "s", true, 20).rows()
-        assertEquals(CellState.AVAILABLE, paid[4].paid().state()); assertEquals(CellState.FUTURE, paid[9].paid().state())
+        val paid = PaseScreenModel.page(player(200, true, 7), rules, rewards, "s", true, 29).rows()
+        assertEquals(CellState.AVAILABLE, paid[4].paid().state()); assertEquals(CellState.FUTURE, PaseScreenModel.page(player(200, true, 7), rules, rewards, "s", true, 30).rows()[2].paid().state())
     }
 
     @Test fun `a season without rewards file shows empty cells`() {

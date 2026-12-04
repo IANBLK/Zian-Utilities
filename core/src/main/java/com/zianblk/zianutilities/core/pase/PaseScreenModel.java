@@ -11,7 +11,7 @@ import java.util.Map;
  * {@link #MAX_REWARDS} rewards, so a packet never carries the 200 levels, and never a command or NBT.
  */
 public final class PaseScreenModel {
-  public static final int PAGE_SIZE = 10;
+  public static final int PAGE_SIZE = 7;
   public static final int MAX_REWARDS = 4;
   /** Longest text of a reward (an item id, a species, a currency). */
   public static final int MAX_TEXT = 64;

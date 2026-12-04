@@ -3,6 +3,7 @@ package com.zianblk.zianutilities.neoforge.pase.client;
 import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.Cell;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.CellState;
+import com.zianblk.zianutilities.core.pase.PaseScreenModel.Kind;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.Reward;
 import com.zianblk.zianutilities.core.pase.PaseScreenModel.Row;
 import com.zianblk.zianutilities.neoforge.Tr;
@@ -26,8 +27,10 @@ import net.minecraft.world.item.ItemStack;
  * draws what the server sent and asks for pages or a claim; every rule lives in PaseScreenModel and the server.
  */
 public final class PaseScreen extends ResponsiveScreen {
-  static final int VIEW_W = 400, VIEW_H = 312, MARGIN = 6, ROW = 16, ROWS = 10, FOOT_H = 18;
-  private static final int LEVEL_COL = 44, TAB_H = 16, TAB_Y = 18, INFO_Y = 40, GRID_Y = 82;
+  static final int VIEW_W = 520, VIEW_H = 320, MARGIN = 6, FOOT_H = 18, HEAD_H = 16;
+  private static final int CLAIM_W = 112, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, HDR_H = 20, CARD_H = 80;
+  // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed).
+  private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD;
 
   private PaseNetwork.State state;
   private int tab; // 0 pass, 1 missions
@@ -54,13 +57,20 @@ public final class PaseScreen extends ResponsiveScreen {
     });
   }
 
-  private int cw() { return Math.min(width - 2 * MARGIN, VIEW_W - 2 * MARGIN); }
+  private int cw() { return VIEW_W - 2 * MARGIN; }
 
   private int left() { return (width - cw()) / 2; }
 
-  private int footY() { return height - MARGIN - FOOT_H; }
+  /** The content block is VIEW_W x VIEW_H and sits in the middle of a bigger canvas. */
+  private int oy() { return Math.max(0, (height - VIEW_H) / 2); }
 
-  private int gridBottom() { return GRID_Y + 12 + ROWS * ROW; }
+  private int footY() { return oy() + VIEW_H - MARGIN - FOOT_H; }
+
+  private int panelBottom() { return footY() - MARGIN; }
+
+  private int cardW() { return (cw() - 2 * PAD - LABEL_W - GAP - 6 * GAP) / 7; }
+
+  private int cardsX() { return left() + PAD + LABEL_W + GAP; }
 
   private void ask(byte kind, int season, int page) {
     PaseNetwork.send(state, kind, season, page);
@@ -69,174 +79,213 @@ public final class PaseScreen extends ResponsiveScreen {
   @Override
   protected void init() {
     fitViewport(VIEW_W, VIEW_H);
-    int x = left(), w = cw();
-    // Tabs: pass, missions and (when offered) the previous season, centered as a group.
-    List<Object[]> tabs = new ArrayList<>();
-    tabs.add(new Object[] {Tr.s("zianutilities.pase.ui.tab_pass", "Pase"), 0, 0});
-    tabs.add(new Object[] {Tr.s("zianutilities.pase.ui.tab_missions", "Misiones"), 1, 0});
-    if (!state.previousId().isEmpty()) tabs.add(new Object[] {Tr.s("zianutilities.pase.ui.tab_previous", "Anterior"), 0, 1});
-    int tw = Math.min(110, (w - 12) / tabs.size()), total = tabs.size() * tw + (tabs.size() - 1) * 6, tx = (width - total) / 2;
-    for (int i = 0; i < tabs.size(); i++) {
-      Object[] t = tabs.get(i);
-      int target = (Integer) t[1], season = (Integer) t[2];
-      boolean selected = season == 1 ? state.season() == 1 && tab == 0 : tab == target && (target == 1 || state.season() == 0);
-      addRenderableWidget(new Btn(tx + i * (tw + 6), TAB_Y, tw, TAB_H, (String) t[0], selected, true, () -> {
-        tab = target;
-        if (target == 0 && state.season() != season) ask(PaseNetwork.KIND_PAGE, season, lastPage[season]);
-        else rebuildWidgets();
+    int x = left(), w = cw(), hy = oy() + MARGIN;
+    // Header buttons, right-aligned: missions/pass toggle, previous/current season, close.
+    int bw = 78, cl = 64, rx = x + w - cl;
+    addRenderableWidget(new Btn(rx, hy, cl, HEAD_H, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, true, this::onClose));
+    if (!state.previousId().isEmpty()) {
+      boolean prev = state.season() == 1;
+      rx -= GAP + bw;
+      addRenderableWidget(new Btn(rx, hy, bw, HEAD_H, prev ? Tr.s("zianutilities.pase.ui.tab_current", "Actual") : Tr.s("zianutilities.pase.ui.tab_previous", "Anterior"), false, true, () -> {
+        tab = 0;
+        ask(PaseNetwork.KIND_PAGE, prev ? 0 : 1, lastPage[prev ? 0 : 1]);
       }));
     }
-    // Footer: page buttons, claim, close; one row, centered.
-    boolean passTab = tab == 0;
-    int pages = state.page().pages(), idx = state.page().index();
-    int nav = 24, label = 72, claim = 120, close = 60, gap = 6;
-    int block = nav + gap + label + gap + nav + 2 * gap + claim + gap + close, fx = (width - block) / 2, fy = footY();
-    addRenderableWidget(new Btn(fx, fy, nav, FOOT_H, "<", false, passTab && idx > 0, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx - 1)));
-    int lx = fx + nav + gap;
-    int rx = lx + label + gap;
-    addRenderableWidget(new Btn(rx, fy, nav, FOOT_H, ">", false, passTab && idx + 1 < pages, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx + 1)));
-    int cx = rx + nav + 2 * gap;
+    rx -= GAP + bw;
+    addRenderableWidget(new Btn(rx, hy, bw, HEAD_H, tab == 0 ? Tr.s("zianutilities.pase.ui.tab_missions", "Misiones") : Tr.s("zianutilities.pase.ui.tab_pass", "Pase"), false, true, () -> {
+      tab = 1 - tab;
+      rebuildWidgets();
+    }));
+    // Footer, right-aligned: previous page, next page, claim all. Missions have no pages.
+    int pages = state.page().pages(), idx = state.page().index(), fy = footY();
     long n = state.claimable();
-    addRenderableWidget(new Btn(cx, fy, claim, FOOT_H, n > 0 ? Tr.s("zianutilities.pase.ui.claim", "Reclamar (%s)", n) : Tr.s("zianutilities.pase.ui.claim_none", "Reclamar"), n > 0, n > 0,
+    rx = x + w - CLAIM_W;
+    addRenderableWidget(new Btn(rx, fy, CLAIM_W, FOOT_H, n > 0 ? Tr.s("zianutilities.pase.ui.claim_all", "Reclamar todo (%s)", n) : Tr.s("zianutilities.pase.ui.claim_all_none", "Reclamar todo"), n > 0, n > 0,
         () -> ask(PaseNetwork.KIND_CLAIM, state.season(), idx)));
-    addRenderableWidget(new Btn(cx + claim + gap, fy, close, FOOT_H, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, true, this::onClose));
+    if (tab == 0) {
+      rx -= GAP + NAV_W;
+      addRenderableWidget(new Btn(rx, fy, NAV_W, FOOT_H, Tr.s("zianutilities.pase.ui.next_page", "Siguiente ▶"), false, idx + 1 < pages, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx + 1)));
+      rx -= GAP + NAV_W;
+      addRenderableWidget(new Btn(rx, fy, NAV_W, FOOT_H, Tr.s("zianutilities.pase.ui.prev_page", "◀ Anterior"), false, idx > 0, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx - 1)));
+    }
   }
 
   @Override
   public void renderBackground(GuiGraphics g, int mx, int my, float partial) {}
 
+  private static void box(GuiGraphics g, int x, int y, int w, int h) {
+    g.fill(x, y, x + w, y + h, ZianTheme.BUTTON_GOLD);
+    g.renderOutline(x, y, w, h, ZianTheme.BUTTON_DISABLED);
+  }
+
+  /** Text wrapped to {@code w} and centered on {@code cx}, at most {@code lines} lines. */
+  private void wrapped(GuiGraphics g, String text, int cx, int y, int w, int color, int lines) {
+    var parts = font.split(Component.literal(text), w);
+    for (int i = 0; i < Math.min(lines, parts.size()); i++) g.drawCenteredString(font, parts.get(i), cx, y + i * 9, color);
+  }
+
   @Override
   protected void renderCanvas(GuiGraphics g, int mx, int my, float partial) {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
-    g.fill(0, 0, width, 4, ZianTheme.GOLD);
-    g.drawCenteredString(font, title, width / 2, 7, ZianTheme.GOLD);
-    int x = left(), w = cw();
-    // Level, bar and today's XP.
-    String premium = state.premium() ? Tr.s("zianutilities.pase.view.premium_yes", "sí") : Tr.s("zianutilities.pase.view.premium_no", "no");
-    boolean complete = state.level() >= state.maxLevel();
-    String head = complete
-        ? Tr.s("zianutilities.pase.ui.level_extra", "Completado · extra %s/%s · %s · Premium: %s", state.extra(), state.maxExtra(), state.seasonId(), premium)
-        : Tr.s("zianutilities.pase.ui.level", "Nivel %s/%s · %s · Premium: %s", state.level(), state.maxLevel(), state.seasonId(), premium);
-    g.drawCenteredString(font, head, width / 2, INFO_Y, ZianTheme.TEXT);
-    long into = complete ? state.extraInto() : state.xpInto(), per = complete ? state.extraXp() : state.xpPerLevel();
-    int by = INFO_Y + 12;
-    g.fill(x, by, x + w, by + 11, ZianTheme.BUTTON);
-    g.fill(x, by, x + (int) (w * Math.min(1.0, per == 0 ? 0 : (double) into / per)), by + 11, ZianTheme.GOLD_DARK);
-    g.renderOutline(x, by, w, 11, ZianTheme.GOLD_DARK);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.xp", "XP %s/%s", num(into), num(per)), width / 2, by + 2, ZianTheme.TEXT);
-    String today = state.boost()
-        ? Tr.s("zianutilities.pase.ui.today_boost", "XP de hoy: %s / %s · ventana x2 activa", num(state.today()), num(state.capTotal()))
-        : Tr.s("zianutilities.pase.ui.today", "XP de hoy: %s / %s · ventana x2 inactiva", num(state.today()), num(state.capTotal()));
-    g.drawCenteredString(font, today, width / 2, by + 15, state.boost() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT_MUTED);
+    int x = left(), w = cw(), top = oy();
+    g.drawString(font, Tr.s("zianutilities.pase.ui.title_season", "Pase de batalla · %s", state.seasonId()), x, top + MARGIN + (HEAD_H - 8) / 2, ZianTheme.GOLD);
+    drawProgress(g, x, top + PROG_Y, w);
+    int py = top + PANEL_Y, pb = panelBottom();
+    box(g, x, py, w, pb - py);
     List<Component> tip = List.of();
-    if (tab == 0) tip = drawPass(g, x, w, mx, my);
-    else drawMissions(g, x, w);
+    if (tab == 0) tip = drawPass(g, py, mx, my);
+    else drawMissions(g, x + PAD + 2, py + PAD + 2, w - 2 * PAD - 4, pb - PAD - 2);
     if (!tip.isEmpty()) queueTooltip(tip);
     super.renderCanvas(g, mx, my, partial);
-    // Page label sits between the page buttons, drawn after the widgets so nothing covers it.
-    int nav = 24, label = 72, claim = 120, close = 60, gap = 6, block = nav + gap + label + gap + nav + 2 * gap + claim + gap + close;
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.page", "Página %s/%s", state.page().index() + 1, state.page().pages()), (width - block) / 2 + nav + gap + label / 2, footY() + (FOOT_H - 8) / 2, tab == 0 ? ZianTheme.TEXT : ZianTheme.TEXT_DISABLED);
+    if (tab == 0) drawNotice(g, x, w);
   }
 
-  private List<Component> drawPass(GuiGraphics g, int x, int w, int mx, int my) {
-    int cellW = (w - LEVEL_COL - 2 * 4) / 2, freeX = x + LEVEL_COL + 4, paidX = freeX + cellW + 4;
+  private void drawProgress(GuiGraphics g, int x, int y, int w) {
+    box(g, x, y, w, PROG_H);
+    boolean complete = state.level() >= state.maxLevel();
+    int cy = y + PROG_H / 2, ix = x + 8;
+    // Big level, left.
+    String lvl = Tr.s("zianutilities.pase.ui.level_big", "Nivel %s", state.level());
+    g.pose().pushPose();
+    g.pose().translate(ix, cy - 8, 0);
+    g.pose().scale(2f, 2f, 1f);
+    g.drawString(font, lvl, 0, 0, ZianTheme.GOLD);
+    g.pose().popPose();
+    // Right: two lines, right aligned.
+    int rw = 200, rr = x + w - 8;
+    String days = Tr.s("zianutilities.pase.ui.days_left", "Quedan %s días", state.daysLeft()) + " · ";
+    String prem = state.premium() ? Tr.s("zianutilities.pase.ui.premium_on", "Premium activo") : Tr.s("zianutilities.pase.ui.premium_off", "Sin premium");
+    int pw = font.width(prem);
+    g.drawString(font, prem, rr - pw, cy - 10, state.premium() ? LILAC : ZianTheme.TEXT_MUTED);
+    g.drawString(font, days, rr - pw - font.width(days), cy - 10, ZianTheme.TEXT);
+    String today = Tr.s("zianutilities.pase.ui.today_xp", "XP de hoy: %s / %s", num(state.today()), num(state.capTotal())) + " · ";
+    String boost = state.boost() ? Tr.s("zianutilities.pase.ui.boost_on", "x2 activo") : Tr.s("zianutilities.pase.ui.boost_off", "x2 inactivo");
+    int bw = font.width(boost);
+    g.drawString(font, boost, rr - bw, cy + 2, state.boost() ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED);
+    g.drawString(font, today, rr - bw - font.width(today), cy + 2, ZianTheme.TEXT);
+    // Center: bar with the XP text under it.
+    int bx = ix + 8 + font.width(lvl) * 2, bwid = rr - rw - 8 - bx, by = cy - 9;
+    long into = complete ? state.extraInto() : state.xpInto(), per = complete ? state.extraXp() : state.xpPerLevel();
+    g.fill(bx, by, bx + bwid, by + 10, ZianTheme.BUTTON);
+    g.fill(bx, by, bx + (int) (bwid * Math.min(1.0, per == 0 ? 0 : (double) into / per)), by + 10, ZianTheme.GOLD_DARK);
+    g.renderOutline(bx, by, bwid, 10, ZianTheme.GOLD_DARK);
+    String xp = complete
+        ? Tr.s("zianutilities.pase.ui.xp_extra", "%s / %s XP para el extra %s", num(into), num(per), state.extra() + 1)
+        : Tr.s("zianutilities.pase.ui.xp_next", "%s / %s XP para el nivel %s", num(into), num(per), state.level() + 1);
+    g.drawCenteredString(font, xp, bx + bwid / 2, by + 14, ZianTheme.TEXT);
+  }
+
+  private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
     boolean extra = state.page().extra();
-    g.drawCenteredString(font, extra ? Tr.s("zianutilities.pase.ui.col_extra", "Extra") : Tr.s("zianutilities.pase.ui.col_level", "Nivel"), x + LEVEL_COL / 2, GRID_Y, ZianTheme.GOLD);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.col_free", "Gratis"), freeX + cellW / 2, GRID_Y, ZianTheme.GOLD);
-    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.col_paid", "De pago"), paidX + cellW / 2, GRID_Y, ZianTheme.GOLD);
-    List<Component> tip = List.of();
-    int y = GRID_Y + 12;
-    for (Row row : state.page().rows()) {
-      boolean mine = !extra && row.level() == state.level() + 1;
-      g.fill(x, y, x + w, y + ROW - 1, mine ? ZianTheme.BUTTON_GOLD_HOVER : ZianTheme.BUTTON_GOLD);
-      g.drawCenteredString(font, String.valueOf(row.level()), x + LEVEL_COL / 2, y + (ROW - 1 - 8) / 2, ZianTheme.GOLD_TEXT);
-      tip = merge(tip, cell(g, row.free(), freeX, y, cellW, mx, my));
-      tip = merge(tip, cell(g, row.paid(), paidX, y, cellW, mx, my));
-      y += ROW;
+    int cw = cardW(), x0 = cardsX(), hy = py + PAD, fy = hy + HDR_H + GAP, sy = fy + CARD_H + GAP;
+    int curLevel = extra ? state.extra() : state.level();
+    List<Row> rows = state.page().rows();
+    for (int i = 0; i < rows.size(); i++) {
+      Row row = rows.get(i);
+      int cx = x0 + i * (cw + GAP) + cw / 2;
+      boolean hito = !extra && row.level() % 10 == 0, you = row.level() == curLevel && curLevel > 0;
+      String h = extra ? Tr.s("zianutilities.pase.ui.hdr_extra", "Extra %s", row.level()) : Tr.s("zianutilities.pase.ui.hdr_level", "Nivel %s", row.level());
+      if (you) h += " " + Tr.s("zianutilities.pase.ui.hdr_you", "(tú)");
+      if (hito) h += " " + Tr.s("zianutilities.pase.ui.hdr_milestone", "· hito");
+      wrapped(g, h, cx, hy + 1, cw, you || hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, 2);
     }
-    // Notices go between the grid and the footer, centered in whatever room is left.
-    List<String> notes = new ArrayList<>();
-    if (!state.page().available()) notes.add(Tr.s("zianutilities.pase.ui.notice_unavailable", "Los premios de esta temporada aún no están disponibles"));
-    if (extra) notes.add(Tr.s("zianutilities.pase.ui.notice_extra", "Los niveles extra son solo del pase de pago"));
-    if (!state.premium()) notes.add(Tr.s("zianutilities.pase.ui.notice_buy", "La pista de pago se compra en la tienda del servidor"));
-    int room = footY() - gridBottom(), top = gridBottom() + Math.max(0, (room - notes.size() * 10) / 2);
-    for (int i = 0; i < notes.size(); i++) g.drawCenteredString(font, notes.get(i), width / 2, top + i * 10, ZianTheme.WARNING);
+    int lx = left() + PAD + LABEL_W / 2, paidY = extra ? fy : sy;
+    if (!extra) g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.row_free", "GRATIS"), lx, fy + CARD_H / 2 - 4, ZianTheme.GOLD);
+    g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.row_premium", "PREMIUM"), lx, paidY + CARD_H / 2 - 4, LILAC);
+    List<Component> tip = List.of();
+    for (int i = 0; i < rows.size(); i++) {
+      Row row = rows.get(i);
+      int cx = x0 + i * (cw + GAP);
+      boolean hito = !extra && row.level() % 10 == 0;
+      if (!extra) tip = merge(tip, card(g, row.free(), row.level(), false, hito, cx, fy, cw, mx, my));
+      tip = merge(tip, card(g, row.paid(), row.level(), true, hito, cx, paidY, cw, mx, my));
+    }
     return tip;
+  }
+
+  /** The notice sits in the footer, left of the buttons, and wraps to two lines at most. */
+  private void drawNotice(GuiGraphics g, int x, int w) {
+    int pending = 0;
+    for (Row r : state.page().rows()) {
+      if (r.free().state() == CellState.REVIEW) pending++;
+      if (r.paid().state() == CellState.REVIEW) pending++;
+    }
+    String text;
+    if (!state.page().available()) text = Tr.s("zianutilities.pase.ui.notice_unavailable", "Los premios de esta temporada aún no están disponibles");
+    else if (pending > 0) text = pending == 1 ? Tr.s("zianutilities.pase.ui.pending_one", "1 recompensa pendiente: un admin la está revisando") : Tr.s("zianutilities.pase.ui.pending_many", "%s recompensas pendientes: un admin las está revisando", pending);
+    else if (state.page().extra()) text = Tr.s("zianutilities.pase.ui.notice_extra", "Los niveles extra son solo del pase de pago");
+    else if (!state.premium()) text = Tr.s("zianutilities.pase.ui.notice_buy", "La pista de pago se compra en la tienda del servidor");
+    else return;
+    var lines = font.split(Component.literal(text), w - CLAIM_W - 2 * NAV_W - 4 * GAP);
+    int n = Math.min(2, lines.size()), ty = footY() + (FOOT_H - n * 9) / 2 + 1;
+    for (int i = 0; i < n; i++) g.drawString(font, lines.get(i), x, ty + i * 9, ORANGE);
   }
 
   private static List<Component> merge(List<Component> a, List<Component> b) { return b.isEmpty() ? a : b; }
 
-  private List<Component> cell(GuiGraphics g, Cell c, int x, int y, int w, int mx, int my) {
-    int h = ROW - 1;
-    if (c.state() == CellState.NONE) {
-      g.fill(x, y, x + w, y + h, ZianTheme.PANEL);
+  private List<Component> card(GuiGraphics g, Cell c, int level, boolean paid, boolean hito, int x, int y, int w, int mx, int my) {
+    int h = CARD_H, track = paid ? LILAC : ZianTheme.GOLD;
+    CellState st = c.state();
+    if (st == CellState.NONE) {
+      g.renderOutline(x, y, w, h, ZianTheme.BUTTON);
       return List.of();
     }
-    int border = switch (c.state()) {
+    int border = switch (st) {
       case AVAILABLE -> ZianTheme.GOLD;
-      case REVIEW -> ZianTheme.WARNING;
-      case CLAIMED -> ZianTheme.GOLD_DARK;
-      default -> ZianTheme.BUTTON_DISABLED;
+      case REVIEW -> ORANGE;
+      default -> hito ? track : ZianTheme.BUTTON_DISABLED;
     };
-    g.fill(x, y, x + w, y + h, c.state() == CellState.LOCKED ? ZianTheme.PANEL : ZianTheme.BUTTON);
+    g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
     g.renderOutline(x, y, w, h, border);
-    boolean dim = c.state() == CellState.FUTURE || c.state() == CellState.CLAIMED;
-    if (c.state() == CellState.LOCKED) {
-      g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.locked", "Bloqueado"), x + w / 2, y + (h - 8) / 2, ZianTheme.TEXT_DISABLED);
-    } else {
-      int cx = x + 3, right = x + w - (c.state() == CellState.CLAIMED ? 14 : 3);
-      for (Reward r : c.rewards()) {
-        int used = chip(g, r, cx, y, right - cx, dim);
-        if (used <= 0) {
-          g.drawString(font, "…", cx, y + (h - 8) / 2, ZianTheme.TEXT_MUTED);
-          break;
-        }
-        cx += used + 4;
-      }
-      if (c.state() == CellState.CLAIMED) g.drawString(font, "✔", x + w - 11, y + (h - 8) / 2, ZianTheme.INFO);
-    }
+    if (hito) g.renderOutline(x + 1, y + 1, w - 2, h - 2, border);
+    g.fill(x, y, x + w, y + 3, track);
+    int cx = x + w / 2, inner = w - 6;
+    boolean dim = st == CellState.CLAIMED || st == CellState.FUTURE || st == CellState.LOCKED;
+    g.drawCenteredString(font, String.valueOf(level), cx, y + 5, hito ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED);
+    int bx = cx - 10, by = y + 15;
+    g.fill(bx, by, bx + 20, by + 20, ZianTheme.PANEL);
+    g.renderOutline(bx, by, 20, 20, ZianTheme.BUTTON_DISABLED);
+    Reward first = c.rewards().get(0);
+    ItemStack stack = first.kind() == Kind.ITEM ? item(first.text()) : ItemStack.EMPTY;
+    if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
+    else g.drawCenteredString(font, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD);
+    String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
+    wrapped(g, name, cx, y + 38, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 2);
+    if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, 0x66000000);
+    int sc = switch (st) {
+      case CLAIMED -> GREEN;
+      case AVAILABLE -> ZianTheme.GOLD;
+      case REVIEW -> ORANGE;
+      default -> ZianTheme.TEXT_MUTED;
+    };
+    String label = switch (st) {
+      case CLAIMED -> Tr.s("zianutilities.pase.ui.card_claimed", "Reclamada");
+      case AVAILABLE -> Tr.s("zianutilities.pase.ui.card_available", "Disponible");
+      case REVIEW -> Tr.s("zianutilities.pase.ui.card_pending", "Pendiente");
+      case LOCKED -> Tr.s("zianutilities.pase.ui.card_shop", "Bloqueado · tienda");
+      default -> Tr.s("zianutilities.pase.ui.card_locked", "Bloqueada");
+    };
+    int lines = Math.min(2, font.split(Component.literal(label), inner).size());
+    wrapped(g, label, cx, y + h - 3 - lines * 9, inner, sc, 2);
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
     List<Component> tip = new ArrayList<>();
     for (Reward r : c.rewards()) tip.add(Component.literal(describe(r)));
-    tip.add(Component.literal(stateText(c.state())));
+    tip.add(Component.literal(stateText(st)));
     return tip;
   }
 
-  /** Draws one reward and returns its width, or 0 if it does not fit in {@code room}. */
-  private int chip(GuiGraphics g, Reward r, int x, int y, int room, boolean dim) {
-    int color = dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT;
-    ItemStack stack = r.kind() == com.zianblk.zianutilities.core.pase.PaseScreenModel.Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
-    if (!stack.isEmpty()) {
-      String count = r.amount() > 1 ? "x" + r.amount() : "";
-      int wd = 14 + (count.isEmpty() ? 0 : 2 + font.width(count));
-      if (wd > room) return 0;
-      g.pose().pushPose();
-      g.pose().translate(x, y, 0);
-      g.pose().scale(0.875f, 0.875f, 1);
-      g.renderItem(stack, 0, 0);
-      g.pose().popPose();
-      if (!count.isEmpty()) g.drawString(font, count, x + 16, y + (ROW - 1 - 8) / 2, color);
-      return wd;
-    }
-    String text = short_(r);
-    int wd = font.width(text);
-    if (wd > room) return 0;
-    g.drawString(font, text, x, y + (ROW - 1 - 8) / 2, color);
-    return wd;
+  private String shortName(Reward r, ItemStack stack) {
+    return switch (r.kind()) {
+      case ITEM -> (stack.isEmpty() ? nice(r.text()) : stack.getHoverName().getString()) + (r.amount() > 1 ? " ×" + r.amount() : "");
+      case COINS -> num(r.amount()) + " " + nice(r.text());
+      case POKEMON -> r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text());
+      case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
+    };
   }
 
   private static ItemStack item(String id) {
     ResourceLocation key = ResourceLocation.tryParse(id);
     return key == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY);
-  }
-
-  private String short_(Reward r) {
-    return switch (r.kind()) {
-      case ITEM -> r.amount() > 1 ? r.amount() + "x " + nice(r.text()) : nice(r.text());
-      case COINS -> num(r.amount()) + " " + nice(r.text());
-      case POKEMON -> r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text());
-      case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
-    };
   }
 
   private String describe(Reward r) {
@@ -267,27 +316,27 @@ public final class PaseScreen extends ResponsiveScreen {
     };
   }
 
-  private void drawMissions(GuiGraphics g, int x, int w) {
-    int y = GRID_Y;
+  private void drawMissions(GuiGraphics g, int x, int top, int w, int bottom) {
+    int y = top;
     long left = Math.max(0, state.resetSeconds() - (System.nanoTime() - received) / 1_000_000_000L);
     String reset = Tr.s("zianutilities.pase.ui.reset", "Reinicio en %s", String.format(Locale.ROOT, "%02d:%02d:%02d", left / 3600, left / 60 % 60, left % 60));
     g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.missions_title", "Misiones de hoy"), width / 2, y, ZianTheme.GOLD);
     g.drawCenteredString(font, reset, width / 2, y + 11, ZianTheme.TEXT_MUTED);
-    y += 26;
+    y += 28;
     if (state.missions().isEmpty()) {
       g.drawCenteredString(font, Tr.s("zianutilities.pase.ui.no_missions", "Hoy no hay misiones."), width / 2, y + 6, ZianTheme.TEXT_MUTED);
       return;
     }
-    int step = Math.min(ROW + 8, Math.max(ROW, (footY() - 6 - y) / state.missions().size()));
+    int step = Math.min(28, Math.max(16, (bottom - y) / state.missions().size()));
     for (PaseNetwork.Mission m : state.missions()) {
-      int h = step - 3;
-      g.fill(x, y, x + w, y + h, ZianTheme.BUTTON_GOLD);
+      int h = step - 4;
+      g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
       g.renderOutline(x, y, w, h, m.done() ? ZianTheme.GOLD : ZianTheme.BUTTON_DISABLED);
       int ty = y + (h - 8) / 2;
       g.drawString(font, missionName(m.type()), x + 6, ty, m.done() ? ZianTheme.GOLD_TEXT : ZianTheme.TEXT);
       String xp = Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(m.xp()));
       int xpW = font.width(xp), barW = Math.max(40, w / 3), barX = x + w - 6 - xpW - 8 - barW;
-      g.fill(barX, y + h / 2 - 4, barX + barW, y + h / 2 + 4, ZianTheme.BUTTON);
+      g.fill(barX, y + h / 2 - 4, barX + barW, y + h / 2 + 4, ZianTheme.PANEL);
       g.fill(barX, y + h / 2 - 4, barX + barW * Math.min(m.progress(), m.target()) / Math.max(1, m.target()), y + h / 2 + 4, ZianTheme.GOLD_DARK);
       String prog = m.done() ? "✔" : num(m.progress()) + "/" + num(m.target());
       g.drawCenteredString(font, prog, barX + barW / 2, y + h / 2 - 4, ZianTheme.TEXT);
