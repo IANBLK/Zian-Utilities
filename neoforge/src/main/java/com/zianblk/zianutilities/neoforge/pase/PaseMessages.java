@@ -256,8 +256,8 @@ final class PaseMessages {
 
   static Component dimensionChanged(String dim, boolean open) {
     return open
-        ? Tr.c("zianutilities.pase.admin.dimension_opened", "Dimensión %s abierta: sus misiones entran en el sorteo desde ahora; el progreso ya empezado se conserva.", dim).withStyle(ChatFormatting.GREEN)
-        : Tr.c("zianutilities.pase.admin.dimension_closed", "Dimensión %s cerrada: sus misiones dejan de salir desde ahora; el progreso ya empezado se conserva.", dim).withStyle(ChatFormatting.GREEN);
+        ? Tr.c("zianutilities.pase.admin.dimension_opened", "Dimensión %s abierta: sus misiones entran en el sorteo desde el próximo reinicio; lo sorteado hoy y esta semana no cambia.", dim).withStyle(ChatFormatting.GREEN)
+        : Tr.c("zianutilities.pase.admin.dimension_closed", "Dimensión %s cerrada: sus misiones dejan de salir desde el próximo reinicio; lo sorteado hoy y esta semana no cambia.", dim).withStyle(ChatFormatting.GREEN);
   }
 
   static Component dimensionNoChange(String dim, boolean open) {
@@ -277,6 +277,19 @@ final class PaseMessages {
   /** A risk in the config that does not stop it (a delivery of ingots, a dimension or id this server does not have). */
   static Component configWarning(String text) {
     return Tr.c("zianutilities.pase.admin.config_warning", "[Pase] Aviso de configuración: %s", text).withStyle(ChatFormatting.YELLOW);
+  }
+
+  /** The lines of /ZianUtilities pase misiones: the settings the pass runs with now and the missions pinned for today and this week. */
+  static List<Component> missionsSummary(int perDay, int perWeek, int dailyCap, int weeklyCap, String reset, String resetDay, boolean roulette, String dims, int dailyPool, int weeklyPool,
+      String today, String week) {
+    return List.of(
+        Tr.c("zianutilities.pase.admin.missions_settings", "Misiones: %s al día y %s a la semana · tope diario %s y semanal %s · reinicio a las %s (semanal: %s) · ruleta %s",
+            perDay, perWeek, dailyCap, weeklyCap, reset, resetDay,
+            roulette ? Tr.c("zianutilities.pase.admin.missions_on", "activada") : Tr.c("zianutilities.pase.admin.missions_off", "desactivada")).withStyle(ChatFormatting.GOLD),
+        Tr.c("zianutilities.pase.admin.missions_dims", "Dimensiones abiertas: %s", dims).withStyle(ChatFormatting.GRAY),
+        Tr.c("zianutilities.pase.admin.missions_pool", "Misiones activas en el pool: %s diarias y %s semanales", dailyPool, weeklyPool).withStyle(ChatFormatting.GRAY),
+        Tr.c("zianutilities.pase.admin.missions_today", "Hoy: %s", today).withStyle(ChatFormatting.GRAY),
+        Tr.c("zianutilities.pase.admin.missions_week", "Esta semana: %s", week).withStyle(ChatFormatting.GRAY));
   }
 
   static Component reloaded() {

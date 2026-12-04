@@ -149,8 +149,12 @@ public final class PaseModule {
         store.saveSeasons(seasons);
       }
     }
+    PaseEngine previous = engine;
     engine = new PaseEngine(config.rules(), seasons, store, CLOCK);
     engine.warn = LOG::warn;
+    /* The missions already drawn for today and this week survive a reload; after a restart they come back from boards.json. */
+    if (previous != null) engine.usePins(previous.pins());
+    else PaseBoardStore.load(dataDir(), engine.pins());
   }
 
   static void stop() {
@@ -234,6 +238,10 @@ public final class PaseModule {
       if (server == null) return "servidor no arrancado";
       var rollback = config;
       var oldEngine = engine;
+      if (oldEngine != null) {
+        oldEngine.pinNow();
+        PaseBoardStore.save(dataDir(), oldEngine.pins());
+      }
       config = next;
       problem = next.enabled() ? "" : "disabled in config";
       try {

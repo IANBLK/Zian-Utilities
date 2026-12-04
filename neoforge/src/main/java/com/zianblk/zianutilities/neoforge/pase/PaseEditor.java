@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.zianblk.zianutilities.core.config.ConfigHistory;
 import com.zianblk.zianutilities.core.config.WeightedList;
 import com.zianblk.zianutilities.core.config.WeightedList.Problem;
+import com.zianblk.zianutilities.core.pase.MissionsDraft;
 import com.zianblk.zianutilities.core.pase.PaseReward;
 import com.zianblk.zianutilities.core.pase.RewardChecks;
 import com.zianblk.zianutilities.core.pase.SeasonDraft;
@@ -35,7 +36,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /**
- * Server side of the rewards editor: one draft per OP, validated and saved here. Only OPs (admin.pase); command rewards also need
+ * Server side of the pass editor (the missions and settings tabs are in PaseMissionsEditor): one draft per OP, validated and saved here. Only OPs (admin.pase); command rewards also need
  * OP level 4 and the command in the whitelist file, which is never edited from the game. A save writes the season file atomically
  * with a copy in config-backups (10 kept) and a line in changes.jsonl, reads it back, and puts the old file back if it is not valid.
  * Nothing is saved while anything in the draft is wrong. Everything runs on the server thread.
@@ -50,13 +51,16 @@ final class PaseEditor {
 
   private PaseEditor() {}
 
-  private static final class Session {
+  static final class Session {
     final UUID token = UUID.randomUUID();
     final String seasonId;
     SeasonDraft draft;
     /** The file as it was read: a save refuses to overwrite a file somebody else changed meanwhile. */
     String fileText;
     Set<String> existingCommands;
+    /** The missions and settings (config/zianutilities-pase.json) and the file text they were read from, with the same check against a file changed meanwhile. */
+    MissionsDraft mdraft;
+    String configText;
     long seen;
     /** What the screen is showing: its stacks are the only ones sent. */
     Track focusTrack = Track.FREE;
@@ -115,6 +119,8 @@ final class PaseEditor {
     s.fileText = text;
     s.draft = SeasonDraft.of(parsed);
     s.existingCommands = commandsOf(parsed);
+    s.configText = StorageFiles.readString(PaseModule.configPath());
+    s.mdraft = PaseMissionsJson.read(s.configText);
     s.focusLevel = parsed.levels().isEmpty() ? 1 : new java.util.TreeMap<>(parsed.levels()).firstKey();
     return s;
   }
@@ -157,7 +163,7 @@ final class PaseEditor {
     }
   }
 
-  private record Notice(String text, boolean ok) {
+  record Notice(String text, boolean ok) {
     static final Notice NONE = new Notice("", true);
 
     static Notice ok(String key, String es, Object... args) { return new Notice(Tr.enc(key, es, args), true); }
@@ -168,6 +174,7 @@ final class PaseEditor {
   }
 
   private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    if (a.track() >= PaseEditorNetwork.DAILY || a.op() >= PaseEditorNetwork.M_REMOVE) return PaseMissionsEditor.apply(p, s, a);
     Track[] tracks = Track.values();
     if (a.track() < 0 || a.track() >= tracks.length) throw new IllegalArgumentException("track " + a.track());
     Track track = tracks[a.track()];
@@ -268,7 +275,7 @@ final class PaseEditor {
     return new ConfigHistory(PaseRewards.seasonFile(seasonId), dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC());
   }
 
-  private static void record(ConfigHistory history, ServerPlayer p, String summary) {
+  static void record(ConfigHistory history, ServerPlayer p, String summary) {
     try {
       history.record(p.getUUID(), p.getGameProfile().getName(), "pase", summary);
     } catch (IOException | RuntimeException failure) {
@@ -388,6 +395,6 @@ final class PaseEditor {
     }
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
-        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok);
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s));
   }
 }
