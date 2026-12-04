@@ -166,14 +166,14 @@ public final class PaseScreen extends ResponsiveScreen {
   }
 
   private void str(GuiGraphics g, String text, int x, int y, int color) {
-    str(g, text, x, y, color);
+    g.drawString(font, text, x, y, color);
     track(text, x, y, font.width(text), 8, null);
   }
 
   private void cstr(GuiGraphics g, String text, int cx, int y, int color) { cstr(g, text, cx, y, color, null); }
 
   private void cstr(GuiGraphics g, String text, int cx, int y, int color, int[] box) {
-    cstr(g, text, cx, y, color);
+    g.drawCenteredString(font, text, cx, y, color);
     track(text, cx - font.width(text) / 2, y, font.width(text), 8, box);
   }
 
