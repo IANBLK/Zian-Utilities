@@ -32,7 +32,11 @@ final class PaseBoardStore {
     try {
       if (!StorageFiles.exists(file)) return true;
       JsonObject root = JsonParser.parseString(StorageFiles.readString(file)).getAsJsonObject();
-      if (root.get("formatVersion").getAsInt() != FORMAT_VERSION) return false;
+      int found = root.get("formatVersion").getAsInt();
+      if (found != FORMAT_VERSION) {
+        PaseModule.LOG.warn("{} es de la versión {} y esta solo entiende la {}; se ignora y se sortea de nuevo", file.getFileName(), found, FORMAT_VERSION);
+        return false;
+      }
       pins.load(read(root.getAsJsonObject("days")), read(root.getAsJsonObject("weeks")));
       return true;
     } catch (IOException | RuntimeException bad) {
