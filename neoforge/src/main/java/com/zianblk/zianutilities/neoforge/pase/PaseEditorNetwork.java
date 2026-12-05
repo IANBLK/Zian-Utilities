@@ -219,5 +219,8 @@ public final class PaseEditorNetwork {
 
   public static void sendOpen() { PacketDistributor.sendToServer(new Open()); }
 
+  /** The hub button: the same as the command. */
+  public static void openFor(ServerPlayer p) { PaseEditor.open(p); }
+
   static void send(ServerPlayer p, State state) { PacketDistributor.sendToPlayer(p, state); }
 }

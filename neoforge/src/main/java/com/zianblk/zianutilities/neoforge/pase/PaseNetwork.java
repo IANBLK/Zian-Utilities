@@ -235,7 +235,7 @@ public final class PaseNetwork {
   }
 
   /** Opens the screen: same permission as /ZianUtilities pase ver. */
-  static void open(ServerPlayer p) {
+  public static void open(ServerPlayer p) {
     try {
       if (!PaseModule.active()) {
         p.sendSystemMessage(Messages.format(PaseMessages.off(PaseModule.problem)));

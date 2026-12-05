@@ -1196,5 +1196,12 @@
   "zianutilities.pase.editor.set_enabled_tip": "Turns the pass on or off. Off, nobody earns XP or rewards, but player data is kept. Turning it off asks to confirm",
   "zianutilities.pase.editor.title_off": "Pass editor · off",
   "zianutilities.pase.editor.pass_off_notice": "The pass is off: nobody earns XP. Turn it on here to edit rewards and missions",
-  "zianutilities.pase.editor.head_settings_off": "Settings · the other tabs unlock with the pass"
+  "zianutilities.pase.editor.head_settings_off": "Settings · the other tabs unlock with the pass",
+  "zianutilities.hub.pase.open": "Open pass",
+  "zianutilities.hub.pase.title": "Battle pass",
+  "zianutilities.hub.pase.desc": "Missions, levels and rewards of the season.",
+  "zianutilities.hub.pase.off_tip": "The battle pass is off on this server",
+  "zianutilities.hub.pase_editor.open": "Open editor",
+  "zianutilities.hub.pase_editor.title": "Pass editor",
+  "zianutilities.hub.pase_editor.desc": "Rewards, missions and settings. OPs only."
 }

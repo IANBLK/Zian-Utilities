@@ -17,7 +17,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private static final int WHITE = 0xFFF4F7FA;
     private static final int MUTED = 0xFF9FAAB5;
     private final ZianHubNetwork.State state;
-    private StyledButton questsButton;
+    private StyledButton questsButton, paseButton, editorButton;
 
     public ZianHubScreen(ZianHubNetwork.State state) {
         super(Component.translatableWithFallback("ui.zianutilities.a70668d5b7db", "Zian Utilities"));
@@ -37,11 +37,21 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int cardHeight() { return 168; }
 
+    /** The second row (pass and its editor): same columns and button height, shorter cards. */
+    private int rowTwoHeight() { return 104; }
+
+    private int rowTwoY() { return firstY() + cardHeight() + 12; }
+
+    private boolean isOp() {
+        var player = Minecraft.getInstance().player;
+        return player != null && player.hasPermissions(2);
+    }
+
     private int firstX() {
         return (width - 3 * cardWidth() - 24) / 2;
     }
 
-    private int firstY() { return Math.max(58, height / 2 - cardHeight() / 2); }
+    private int firstY() { return Math.max(44, (height - cardHeight() - 12 - rowTwoHeight() - 30) / 2); }
 
     private int secondX() { return firstX() + cardWidth() + 12; }
 
@@ -63,6 +73,12 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
             firstY() + cardHeight() - 29, w - 20, 19,
             Component.translatableWithFallback("ui.zianutilities.0f1f8d42fc40", "Abrir crianza"), ZianHubNetwork::requestBreeding));
         breeding.active = state.breedingEnabled();
+        paseButton = addRenderableWidget(new StyledButton(firstX() + 10, rowTwoY() + rowTwoHeight() - 29, w - 20, 19,
+            Component.translatableWithFallback("zianutilities.hub.pase.open", "Abrir pase"), ZianHubNetwork::requestPase));
+        paseButton.active = state.paseEnabled();
+        editorButton = null;
+        if (isOp()) editorButton = addRenderableWidget(new StyledButton(secondX() + 10, rowTwoY() + rowTwoHeight() - 29, w - 20, 19,
+            Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
         addRenderableWidget(new StyledButton(width-68,12,56,19,Component.translatableWithFallback("ui.zianutilities.4b0816bbd5e9", "Cerrar"),this::onClose));
     }
 
@@ -81,11 +97,29 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         drawCard(graphics, firstX(), firstY(), cardWidth(), cardHeight(), GOLD);
         drawCard(graphics, secondX(), secondY(), cardWidth(), cardHeight(), 0xFFB590E8);
         drawCard(graphics, thirdX(), firstY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
+        drawCard(graphics, firstX(), rowTwoY(), cardWidth(), rowTwoHeight(), 0xFFE0A458);
+        if (isOp()) drawCard(graphics, secondX(), rowTwoY(), cardWidth(), rowTwoHeight(), 0xFFE0A458);
+        drawPaseContent(graphics);
         drawQuestContent(graphics);
         drawGachaContent(graphics);
         drawBreedingContent(graphics);
-        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,firstY()+cardHeight()+18),MUTED);
+        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,rowTwoY()+rowTwoHeight()+8),MUTED);
         renderWidgets(graphics, mouseX, mouseY, partialTick);
+        if (!state.paseEnabled() && paseButton != null && paseButton.isMouseOver(mouseX, mouseY))
+            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")));
+    }
+
+    private void drawPaseContent(GuiGraphics graphics) {
+        int x = firstX(), y = rowTwoY();
+        graphics.renderItem(new ItemStack(Items.NETHER_STAR), x + 11, y + 11);
+        graphics.drawString(font, Component.translatableWithFallback("zianutilities.hub.pase.title", "Pase de batalla"), x + 35, y + 13, WHITE, false);
+        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase.desc", "Misiones, niveles y premios de la temporada."), x + 11, y + 34, cardWidth() - 22, MUTED);
+        status(graphics, x, y, state.paseEnabled(), rowTwoHeight());
+        if (!isOp()) return;
+        x = secondX();
+        graphics.renderItem(new ItemStack(Items.WRITABLE_BOOK), x + 11, y + 11);
+        graphics.drawString(font, Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"), x + 35, y + 13, WHITE, false);
+        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase_editor.desc", "Premios, misiones y ajustes. Solo OP."), x + 11, y + 34, cardWidth() - 22, MUTED);
     }
 
     private void drawQuestContent(GuiGraphics graphics) {
@@ -113,7 +147,8 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         graphics.drawWordWrap(font,Component.translatableWithFallback("ui.zianutilities.5d1776706890", "Elige padres de tu equipo.\n\nConsulta la posible cría y gestiona tus crianzas."),x+11,y+40,cardWidth()-22,MUTED);
         status(graphics,x,y,state.breedingEnabled());
     }
-    private void status(GuiGraphics graphics,int x,int y,boolean enabled){graphics.drawString(font,enabled?Tr.c("zianutilities.hub.available", "Disponible"):Tr.c("zianutilities.hub.unavailable", "No disponible"),x+11,y+cardHeight()-48,enabled?0xFF88D5AD:MUTED,false);}
+    private void status(GuiGraphics graphics,int x,int y,boolean enabled){status(graphics,x,y,enabled,cardHeight());}
+    private void status(GuiGraphics graphics,int x,int y,boolean enabled,int cardH){graphics.drawString(font,enabled?Tr.c("zianutilities.hub.available", "Disponible"):Tr.c("zianutilities.hub.unavailable", "No disponible"),x+11,y+cardH-48,enabled?0xFF88D5AD:MUTED,false);}
 
     private static void drawCard(GuiGraphics graphics, int x, int y, int w, int h, int accent) {
         graphics.fill(x, y, x + w, y + h, 0xFF59616B);
