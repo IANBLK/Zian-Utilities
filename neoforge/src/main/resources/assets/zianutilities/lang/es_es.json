@@ -992,7 +992,7 @@
   "zianutilities.pase.ui.tip_click_claim": "Clic para reclamar",
   "zianutilities.pase.ui.state_locked_head": "Requiere Pase Premium",
   "zianutilities.pase.ui.state_locked_shop": "Se compra en la tienda del servidor",
-  "zianutilities.pase.ui.state_retry": "No se pudo entregar (¿inventario lleno?): pulsa Reintentar entrega",
+  "zianutilities.pase.ui.state_retry": "No se pudo entregar (¿inventario lleno?): libera espacio y reclama otra vez",
   "zianutilities.pase.ui.roulette_title": "Ruleta de premios · Nivel extra %s",
   "zianutilities.pase.ui.roulette_skip": "Haz clic o pulsa Esc para saltar",
   "zianutilities.pase.ui.roulette_delivered": "Entregado",

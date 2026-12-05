@@ -537,7 +537,7 @@ public final class PaseScreen extends ResponsiveScreen {
       case FUTURE -> Tr.s("zianutilities.pase.ui.state_future", "Aún no alcanzado");
       case LOCKED -> Tr.s("zianutilities.pase.ui.state_locked", "Pista de pago: se compra en la tienda");
       case REVIEW -> Tr.s("zianutilities.pase.ui.state_review", "En revisión por un admin");
-      case RETRY -> Tr.s("zianutilities.pase.ui.state_retry", "No se pudo entregar (¿inventario lleno?): pulsa Reintentar entrega");
+      case RETRY -> Tr.s("zianutilities.pase.ui.state_retry", "No se pudo entregar (¿inventario lleno?): libera espacio y reclama otra vez");
       case NONE -> "";
     };
   }
