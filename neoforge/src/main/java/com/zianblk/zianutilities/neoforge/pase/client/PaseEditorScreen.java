@@ -1773,7 +1773,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       text = Tr.s("zianutilities.pase.editor.dirty", "Hay cambios sin guardar");
       color = ZianTheme.GOLD_TEXT;
     } else if (cal()) {
-      text = Tr.s("zianutilities.calendar.editor.hint", "Lo que cambies solo afecta a lo que se reclame desde que guardes; lo ya reclamado no cambia");
+      text = Tr.s("zianutilities.calendar.editor.hint", "Lo que cambies solo afecta a lo que se reclame desde que guardes");
       color = ZianTheme.TEXT_MUTED;
     } else if (has(mv().unavailable())) {
       text = Tr.s("zianutilities.pase.editor.missions_unavailable", "Las pestañas de misiones no están disponibles: el archivo del pase no se puede editar aquí");

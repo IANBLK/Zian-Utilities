@@ -1390,7 +1390,7 @@
   "zianutilities.calendar.editor.goto": "Go to day…",
   "zianutilities.calendar.editor.head_settings": "Trainer's Journal settings · they apply from when you save",
   "zianutilities.calendar.editor.head_day": "Day %s%s · %s of 4",
-  "zianutilities.calendar.editor.hint": "What you change only affects what is claimed from when you save; what was already claimed does not change",
+  "zianutilities.calendar.editor.hint": "Changes only affect prizes claimed after you save",
   "zianutilities.calendar.editor.bad_day": "That day does not exist in the current cycle",
   "zianutilities.calendar.editor.bad_cycle": "The cycle must be 7 or 28 days",
   "zianutilities.calendar.editor.saved": "Saved. What players already claimed does not change",

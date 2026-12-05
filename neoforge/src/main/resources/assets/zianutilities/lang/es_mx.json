@@ -1390,7 +1390,7 @@
   "zianutilities.calendar.editor.goto": "Ir al día…",
   "zianutilities.calendar.editor.head_settings": "Ajustes del Diario del entrenador · valen desde que guardes",
   "zianutilities.calendar.editor.head_day": "Día %s%s · %s de 4",
-  "zianutilities.calendar.editor.hint": "Lo que cambies solo afecta a lo que se reclame desde que guardes; lo ya reclamado no cambia",
+  "zianutilities.calendar.editor.hint": "Lo que cambies solo afecta a lo que se reclame desde que guardes",
   "zianutilities.calendar.editor.bad_day": "Ese día no existe en el ciclo actual",
   "zianutilities.calendar.editor.bad_cycle": "El ciclo debe ser de 7 o de 28 días",
   "zianutilities.calendar.editor.saved": "Guardado. Lo que los jugadores ya han reclamado no cambia",
