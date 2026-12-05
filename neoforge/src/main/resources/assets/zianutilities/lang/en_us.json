@@ -1180,5 +1180,7 @@
   "zianutilities.pase.editor.number_range_ex": "Type a number between %s and %s (for example %s)",
   "zianutilities.pase.editor.dim_overworld": "Overworld",
   "zianutilities.pase.editor.dim_nether": "Nether",
-  "zianutilities.pase.editor.dim_end": "End"
+  "zianutilities.pase.editor.dim_end": "End",
+  "zianutilities.pase.editor.add_challenge": "+ Challenge",
+  "zianutilities.pase.editor.form_new_challenge": "New challenge"
 }

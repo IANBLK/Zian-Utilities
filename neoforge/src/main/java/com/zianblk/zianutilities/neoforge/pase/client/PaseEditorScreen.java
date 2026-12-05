@@ -374,7 +374,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private void addBar() {
     int x = left(), y = footY(), bw = (cw() - 3 * GAP) / 4;
     if (groupM()) {
-      if (tab != 5 && mode == Mode.NONE) add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_mission", "+ Misión"), mode == Mode.MADD, true, this::openForm,
+      if (tab != 5 && mode == Mode.NONE) add(new Btn(x, y, bw, tab == 4 ? Tr.s("zianutilities.pase.editor.add_challenge", "+ Reto") : Tr.s("zianutilities.pase.editor.add_mission", "+ Misión"), mode == Mode.MADD, true, this::openForm,
           List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_mission_tip", "Añade una misión al pool; se usa desde el próximo sorteo")))));
       return;
     }
@@ -777,16 +777,20 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (registry == null || q.isEmpty()) return List.of();
     boolean tag = q.startsWith("#");
     String needle = tag ? q.substring(1) : q;
-    List<String> found = new ArrayList<>();
-    if (tag) registry.getTagNames().forEach(k -> found.add("#" + k.location()));
-    else registry.keySet().forEach(id -> found.add(id.toString()));
-    List<String> out = new ArrayList<>();
-    for (String c : found) if (c.toLowerCase(Locale.ROOT).contains(needle)) out.add(c);
+    List<String> ids = new ArrayList<>(), tags = new ArrayList<>();
+    if (!tag) registry.keySet().forEach(id -> ids.add(id.toString()));
+    registry.getTagNames().forEach(k -> tags.add("#" + k.location()));
+    List<String> out = new ArrayList<>(), tagOut = new ArrayList<>();
+    for (String c : ids) if (c.toLowerCase(Locale.ROOT).contains(needle)) out.add(c);
+    for (String c : tags) if (c.toLowerCase(Locale.ROOT).contains(needle)) tagOut.add(c);
     out.sort(java.util.Comparator.comparing((String c) -> c.startsWith("minecraft:") || c.startsWith("#minecraft:") ? 0 : 1).thenComparing((String c) -> {
       String bare = c.startsWith("#") ? c.substring(1) : c;
       return bare.substring(bare.indexOf(':') + 1).startsWith(needle) || bare.startsWith(needle) ? 0 : 1;
     }).thenComparing(c -> c));
-    return out.subList(0, Math.min(3, out.size()));
+    /* Without a leading # the ids come first and the tags that contain the text after them. */
+    tagOut.sort(java.util.Comparator.comparing((String c) -> c.startsWith("#minecraft:") ? 0 : 1).thenComparing(c -> c));
+    out.addAll(tagOut);
+    return out.subList(0, Math.min(5, out.size()));
   }
 
   /** Up to three suggestions under the filter box; a click puts one in place of the word being typed. They change with every letter, so they are swapped without rebuilding the screen. */
@@ -796,7 +800,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (mode != Mode.MADD && mode != Mode.MEDIT || !takesFilter(fType)) return;
     int cut = Math.max(fFilter.lastIndexOf(' '), fFilter.lastIndexOf(','));
     String head = fFilter.substring(0, cut + 1), token = fFilter.substring(cut + 1);
-    int sx = mode == Mode.MADD ? formX() + 100 : formX(), sw = panelX() + panelW() - MARGIN - sx;
+    int sx = formX() + 130, sw = panelX() + panelW() - MARGIN - sx;
     int i = 0;
     for (String c : candidates(token)) {
       Btn b = new Btn(sx, formLine(5 + i++), sw, c, false, true, () -> {
@@ -1107,7 +1111,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   }
 
   private void drawForm(GuiGraphics g, int px, int py, int pw) {
-    String title = mode == Mode.MADD ? Tr.s("zianutilities.pase.editor.form_new", "Nueva misión") : Tr.s("zianutilities.pase.editor.form_edit", "Editar misión %s", fId);
+    String title = mode == Mode.MADD ? (tab == 4 ? Tr.s("zianutilities.pase.editor.form_new_challenge", "Nuevo reto") : Tr.s("zianutilities.pase.editor.form_new", "Nueva misión")) : Tr.s("zianutilities.pase.editor.form_edit", "Editar misión %s", fId);
     str(g, ellipsize(title, pw - 94 - 12), px + 6, py + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {px, py, px + pw - 94, py + BTN_H});
     String[] labels = {Tr.s("zianutilities.pase.editor.form_id", "Id"), Tr.s("zianutilities.pase.editor.form_type", "Tipo"), Tr.s("zianutilities.pase.editor.form_dim", "Dimensión"),
         Tr.s("zianutilities.pase.editor.form_filter", "Filtro"), Tr.s("zianutilities.pase.editor.form_name", "Nombre"), Tr.s("zianutilities.pase.editor.form_target", "Objetivo"),
