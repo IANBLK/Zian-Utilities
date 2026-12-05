@@ -100,8 +100,9 @@ public abstract class ResponsiveScreen extends Screen {
       g.pose().popPose();
     }
     /* The tooltip is drawn with the canvas scale (like the buttons), and placed and wrapped in canvas coordinates. */
-    String key = itemTooltip != null ? "item:" + itemTooltip : tooltip.isEmpty() ? null : tooltip.stream().map(Component::getString).collect(java.util.stream.Collectors.joining("\n"));
-    if (!tooltipReady(key)) return;
+    /* The wait belongs to the control under the pointer (its box), not to the text, which may change live; item tooltips come out at once, as in vanilla. */
+    String key = itemTooltip != null || tooltip.isEmpty() ? null : tooltipRect != null ? java.util.Arrays.toString(tooltipRect) : tooltip.get(0).getString();
+    if (itemTooltip == null && !tooltipReady(key)) return;
     int cx = (int) Math.floor(layout.mouseX(mouseX)), cy = (int) Math.floor(layout.mouseY(mouseY));
     g.pose().pushPose();
     try {
