@@ -1281,7 +1281,7 @@
   "zianutilities.pase.editor.add_to_list_tip": "Allows this command in rewards. It asks to confirm and is written in the change log",
   "zianutilities.pase.editor.example_tip": "Click to use this example",
   "zianutilities.pase.editor.placeholders": "{player}: the name of the player who gets the reward. {uuid}: their UUID. E.g.: give {player} minecraft:diamond 5",
-  "zianutilities.pase.editor.allowed_hint": "New command, no slash; e.g.: give {player} minecraft:diamond 5",
+  "zianutilities.pase.editor.allowed_hint": "New command, no slash",
   "zianutilities.pase.editor.allowed_add_tip": "Adds the command to the list. It asks to confirm and is written in the change log",
   "zianutilities.pase.editor.allowed_remove_tip": "Remove from the list. It asks to confirm; not possible while a reward uses it",
   "zianutilities.pase.editor.allowed_title": "Allowed commands (%s)",

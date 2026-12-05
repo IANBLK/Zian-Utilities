@@ -1281,7 +1281,7 @@
   "zianutilities.pase.editor.add_to_list_tip": "Permite este comando en los premios. Pide confirmar y queda en el registro de cambios",
   "zianutilities.pase.editor.example_tip": "Clic para usar este ejemplo",
   "zianutilities.pase.editor.placeholders": "{player}: el nombre del jugador que recibe el premio. {uuid}: su UUID. Ej.: give {player} minecraft:diamond 5",
-  "zianutilities.pase.editor.allowed_hint": "Comando nuevo, sin barra; ej.: give {player} minecraft:diamond 5",
+  "zianutilities.pase.editor.allowed_hint": "Comando nuevo, sin barra",
   "zianutilities.pase.editor.allowed_add_tip": "Añade el comando a la lista. Pide confirmar y queda en el registro de cambios",
   "zianutilities.pase.editor.allowed_remove_tip": "Quitar de la lista. Pide confirmar; no se puede si algún premio lo usa",
   "zianutilities.pase.editor.allowed_title": "Comandos permitidos (%s)",

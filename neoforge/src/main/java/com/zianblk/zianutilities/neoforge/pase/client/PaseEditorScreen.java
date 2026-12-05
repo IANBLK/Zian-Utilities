@@ -967,7 +967,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     box.setMaxLength(256);
     box.setValue(allowedAdd);
     box.setEditable(op4);
-    box.setHint(Component.literal(op4 ? Tr.s("zianutilities.pase.editor.allowed_hint", "Comando nuevo, sin barra; ej.: give {player} minecraft:diamond 5") : Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")));
+    box.setHint(Component.literal(op4 ? Tr.s("zianutilities.pase.editor.allowed_hint", "Comando nuevo, sin barra") : Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")));
     box.setResponder(t -> allowedAdd = t);
     addRenderableWidget(box);
     add(new Btn(px + pw - 120, fy, 120, Tr.s("zianutilities.pase.editor.add_confirm", "Añadir"), true, op4, () -> act(PaseEditorNetwork.CMD_ADD, 0, 0, allowedAdd.trim()),
