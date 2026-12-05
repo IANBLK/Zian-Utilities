@@ -1,6 +1,8 @@
 package com.zianblk.zianutilities.neoforge.pase.client;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.RewardChecks;
 import com.zianblk.zianutilities.neoforge.Tr;
@@ -30,13 +32,13 @@ import net.minecraft.world.item.Items;
  * any more is marked as not valid. Layout: 520x352 canvas, 6 px side margin, every button 18 px high, lists scroll.
  */
 public final class PaseEditorScreen extends ResponsiveScreen {
-  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 8, NUM_W = 60, ACTIVE_W = 60;
+  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 7, BAR_GAP = 6, NUM_W = 60, ACTIVE_W = 60;
   private static final int RED = 0xFFFF6B6B, GREEN = 0xFF88D5AD;
   private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
   /** Test benches only: lets the command button be pressed without OP 4, to check that the server refuses it. */
   private static final boolean FORCE_COMMAND = Boolean.getBoolean("zian.editor.forceCommandButton");
 
-  private enum Mode { NONE, ITEM, COIN, COMMAND, MADD, MEDIT }
+  private enum Mode { NONE, ITEM, COIN, COMMAND, MADD, MEDIT, POKEMON, ALLOWED }
 
   private PaseEditorNetwork.State state;
   private int tab, level = 1, levelScroll, rowScroll, resultScroll;
@@ -54,6 +56,15 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   /** True from pressing Add or Apply until the server answers: an accepted mission closes the form, a refused one keeps it open with the reason. */
   private boolean submitting;
   private EditBox idBox, filterBox, nameBox, targetBox, xpBox, weightBox;
+  /** The Pokémon form: random or one species, the filters and the numbers typed. */
+  private boolean pkRandom = true, pkShiny, pkAlpha;
+  private int pkLegend;
+  private String pkSpecies = "", pkLevel = "30", pkIvMin = "0", pkIvMax = "31", pkPerfect = "0";
+  private EditBox pkSpeciesBox;
+  private List<String> speciesIds;
+  /** The random prize being built (null = none): its options as reward JSON and their weights. The add buttons feed it instead of the level. */
+  private List<JsonObject> rd;
+  private List<Integer> rdWeights;
   private final List<AbstractButton> results = new ArrayList<>();
   private List<ResourceLocation> matches = List.of();
 
@@ -61,6 +72,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     super(Component.translatableWithFallback("zianutilities.pase.editor.title", "Editor de premios"));
     this.state = state;
     level = state.levels().isEmpty() ? 1 : state.levels().get(0).level();
+    if (!state.active()) tab = 5;
   }
 
   public static void receive(PaseEditorNetwork.State state) {
@@ -69,10 +81,14 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       if (mc.screen instanceof PaseEditorScreen old && old.state.session().equals(state.session())) {
         old.state = state;
         old.localNotice = null;
+        if (state.ok() && state.notice().contains("cmdlist.added")) old.allowedAdd = "";
         if (old.editRow >= old.listSize()) old.editRow = -1;
         if (old.submitting) {
           old.submitting = false;
-          if (state.ok()) old.mode = Mode.NONE;
+          if (state.ok()) {
+            old.mode = Mode.NONE;
+            old.rd = null;
+          }
         }
         old.rebuildWidgets();
       } else mc.setScreen(new PaseEditorScreen(state));
@@ -97,7 +113,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private int footY() { return oy() + VIEW_H - MARGIN - BTN_H; }
 
-  private int mainBottom() { return footY() - GAP - 2; }
+  /** The first row of the add buttons (rewards tabs only: they have two rows). */
+  private int bar1Y() { return footY() - BTN_H - BAR_GAP; }
+
+  private int mainBottom() { return (groupM() ? footY() : bar1Y()) - GAP - 2; }
 
   private boolean loot() { return tab == 2; }
 
@@ -148,10 +167,12 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   /** The stack of an item row: the one the server sent, or the plain item when the server left it out. */
   private static ItemStack iconOf(RowView r) {
     if (r.kind() == PaseEditorNetwork.POKEMON) {
-      /* A neutral icon: a Cobblemon Poke Ball when the mod is there, an egg otherwise. */
-      var ball = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("cobblemon", "poke_ball"));
-      return new ItemStack(ball == Items.AIR ? Items.EGG : ball);
+      /* A Cobblemon Poke Ball when the mod is there, an egg otherwise. */
+      ItemStack ball = RewardIcons.pokemon();
+      return ball.isEmpty() ? new ItemStack(Items.EGG) : ball;
     }
+    if (r.kind() == PaseEditorNetwork.COMMAND) return RewardIcons.command();
+    if (r.kind() == PaseEditorNetwork.RANDOM) return RewardIcons.random();
     if (!r.stack().isEmpty() || r.kind() != PaseEditorNetwork.ITEM) return r.stack();
     return coinStack(r.text());
   }
@@ -201,17 +222,18 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     int invalid = groupM() ? mv().invalid() : state.invalid();
     if (invalid > 0) saveTip = List.of(Component.literal(Tr.s("zianutilities.pase.editor.save_blocked", "Corrige las filas no válidas para poder guardar")));
     else if (!dirty) saveTip = List.of(Component.literal(Tr.s("zianutilities.pase.editor.save_none", "No hay cambios que guardar")));
-    add(new Btn(rx, hy, 80, Tr.s("zianutilities.pase.editor.save", "Guardar"), true, dirty && invalid == 0, () -> act(PaseEditorNetwork.SAVE, 0, 0, ""), saveTip));
+    add(new Btn(rx, hy, 80, Tr.s("zianutilities.pase.editor.save", "Guardar"), true, dirty && invalid == 0 && state.active(), () -> act(PaseEditorNetwork.SAVE, 0, 0, ""), saveTip));
     rx -= GAP + 76;
-    add(new Btn(rx, hy, 76, Tr.s("zianutilities.pase.editor.undo", "Deshacer"), false, true, () -> act(PaseEditorNetwork.UNDO, 0, 0, ""),
+    add(new Btn(rx, hy, 76, Tr.s("zianutilities.pase.editor.undo", "Deshacer"), false, state.active(), () -> act(PaseEditorNetwork.UNDO, 0, 0, ""),
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.undo_tip", "Vuelve al archivo anterior al último guardado")))));
     int ty = tabY(), tx = x;
     String[] tabs = {Tr.s("zianutilities.pase.editor.tab_free", "Gratis"), Tr.s("zianutilities.pase.editor.tab_premium", "Premium"), Tr.s("zianutilities.pase.editor.tab_loot", "Extra (sorteo)"),
         Tr.s("zianutilities.pase.editor.tab_missions", "Misiones"), Tr.s("zianutilities.pase.editor.tab_weekly", "Semanales"), Tr.s("zianutilities.pase.editor.tab_settings", "Ajustes")};
     for (int i = 0; i < tabs.length; i++) {
       int t = i, tw = font.width(tabs[i]) + 2 * MARGIN + 4;
-      add(new Btn(tx, ty, tw, tabs[i], tab == i, i < 3 || !has(mv().unavailable()), () -> {
+      add(new Btn(tx, ty, tw, tabs[i], tab == i, state.active() ? i < 3 || !has(mv().unavailable()) : i == 5, () -> {
         tab = t;
+        rd = null;
         localNotice = null;
         editRow = -1;
         mField = "";
@@ -229,6 +251,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (mode == Mode.NONE) {
       if (tab == 5) settingButtons();
       else if (groupM()) missionButtons();
+      else if (rd != null) draftButtons();
       else rowButtons();
     } else panelButtons();
     addBar();
@@ -237,7 +260,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private void add(AbstractButton button) { addRenderableWidget(button); }
 
   private void scroll(int dir) {
-    if (mode == Mode.ITEM) {
+    if (mode == Mode.ALLOWED) {
+      resultScroll = Math.max(0, Math.min(Math.max(0, state.commands().size() - visibleResults()), resultScroll + dir * 3));
+      rebuildWidgets();
+    } else if (mode == Mode.ITEM) {
       resultScroll = Math.max(0, Math.min(Math.max(0, matches.size() - visibleResults()), resultScroll + dir * 3));
       showResults();
     } else if (mode == Mode.NONE) {
@@ -259,6 +285,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       int n = levelScroll + i + 1, c = count(n);
       add(new Btn(x, y + BTN_H + GAP + i * LEVEL_STEP, SIDE_W, Tr.s("zianutilities.pase.editor.level", "Nivel %s", n) + (c > 0 ? " · " + c : ""), n == level, true, () -> {
         level = n;
+        rd = null;
         editRow = -1;
         rowScroll = 0;
         mode = Mode.NONE;
@@ -372,22 +399,48 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private static long stepNow(RowView r) { return (r.kind() == PaseEditorNetwork.COINS ? 10 : 1) * (hasShiftDown() ? 10 : 1); }
 
   private void addBar() {
-    int x = left(), y = footY(), bw = (cw() - 3 * GAP) / 4;
+    int x = left(), y = footY(), bw = (cw() - 3 * BAR_GAP) / 4;
     if (groupM()) {
       if (tab != 5 && mode == Mode.NONE) add(new Btn(x, y, bw, tab == 4 ? Tr.s("zianutilities.pase.editor.add_challenge", "+ Reto") : Tr.s("zianutilities.pase.editor.add_mission", "+ Misión"), mode == Mode.MADD, true, this::openForm,
           List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_mission_tip", "Añade una misión al pool; se usa desde el próximo sorteo")))));
       return;
     }
+    y = bar1Y();
     add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_hand", "+ Ítem de la mano"), false, true, this::addHand,
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_hand_tip", "Añade el ítem que llevas en la mano, con nombre, lore y todos sus componentes")))));
-    add(new Btn(x + (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_item", "+ Ítem por id"), mode == Mode.ITEM, true, () -> open(Mode.ITEM), null));
-    add(new Btn(x + 2 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_coin", "+ Moneda"), mode == Mode.COIN, true, () -> open(Mode.COIN), null));
+    add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_item", "+ Ítem por id"), mode == Mode.ITEM, true, () -> open(Mode.ITEM), null));
+    add(new Btn(x + 2 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_coin", "+ Moneda"), mode == Mode.COIN, true, () -> open(Mode.COIN), null));
     boolean cmd = state.op4() || FORCE_COMMAND;
-    add(new Btn(x + 3 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_command", "+ Comando"), mode == Mode.COMMAND, cmd, () -> open(Mode.COMMAND),
+    add(new Btn(x + 3 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_command", "+ Comando"), mode == Mode.COMMAND, cmd, () -> open(Mode.COMMAND),
         cmd ? null : List.of(Component.literal(Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")))));
+    y = footY();
+    add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_pokemon", "+ Pokémon"), mode == Mode.POKEMON, true, () -> open(Mode.POKEMON),
+        List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_pokemon_tip", "Añade un Pokémon: una especie concreta o uno al azar con filtros (legendario, shiny, alfa, nivel, IV)")))));
+    add(new Btn(x + 2 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.allowed_button", "Comandos permitidos"), mode == Mode.ALLOWED, rd == null, this::openAllowed,
+        List.of(Component.literal(Tr.s("zianutilities.pase.editor.allowed_tip", "La lista de comandos que un premio puede ejecutar. Solo un OP de nivel 4 la cambia")))));
+    if (rd == null) {
+      boolean can = tab < 2;
+      add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_random", "+ Premio aleatorio"), false, can, () -> {
+        rd = new ArrayList<>();
+        rdWeights = new ArrayList<>();
+        mode = Mode.NONE;
+        localNotice = null;
+        rebuildWidgets();
+      }, List.of(Component.literal(can ? Tr.s("zianutilities.pase.editor.add_random_tip", "Un premio que se sortea entre varias opciones con pesos cuando el jugador alcanza el nivel")
+          : Tr.s("zianutilities.pase.editor.add_random_loot", "El sorteo de los niveles extra ya es aleatorio: solo en las pistas gratis y premium")))));
+    } else {
+      add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.random_create", "Crear premio"), true, !rd.isEmpty(), this::submitRandom,
+          List.of(Component.literal(Tr.s("zianutilities.pase.editor.random_create_tip", "Añade el premio aleatorio a este nivel con las opciones de la lista")))));
+      add(new Btn(x + 3 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.random_cancel", "Cancelar premio"), false, true, () -> {
+        rd = null;
+        mode = Mode.NONE;
+        rebuildWidgets();
+      }, null));
+    }
   }
 
   private void open(Mode next) {
+    if (mode == Mode.ALLOWED && next != Mode.ALLOWED) PaseEditorNetwork.send(state.session(), PaseEditorNetwork.CMD_VIEW, tab, 0, 0, 0, "");
     mode = next;
     resultScroll = 0;
     rebuildWidgets();
@@ -428,8 +481,22 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         setInitialFocus(box);
         boolean cmd = state.op4() || FORCE_COMMAND;
         add(new Btn(px, fy + BTN_H + GAP, 120, Tr.s("zianutilities.pase.editor.add_confirm", "Añadir"), true, cmd, () -> addJson(commandJson(command.trim()), 10), null));
+        boolean unlisted = state.op4() && !command.isBlank() && state.notice().contains("zianutilities.editor.err.command_list");
+        if (unlisted) add(new Btn(px + 124, fy + BTN_H + GAP, 170, Tr.s("zianutilities.pase.editor.add_to_list", "Añadir a la lista"), true, true, () -> act(PaseEditorNetwork.CMD_ADD, 0, 0, command.trim()),
+            List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_to_list_tip", "Permite este comando en los premios. Pide confirmar y queda en el registro de cambios")))));
+        int ey = fy + 3 * (BTN_H + GAP);
+        String[] examples = {"give {player} minecraft:diamond 5", "xp add {player} 5 levels", "lp user {player} permission set zian.vip true", "eco give {player} 100"};
+        for (int i = 0; i < examples.length; i++) {
+          String example = examples[i];
+          add(new Btn(px, ey + (i + 1) * (BTN_H + GAP), pw, example, false, true, () -> {
+            command = example;
+            rebuildWidgets();
+          }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.example_tip", "Clic para usar este ejemplo")), Component.literal(placeholders()).withStyle(net.minecraft.ChatFormatting.GRAY))));
+        }
       }
       case MADD, MEDIT -> formButtons();
+      case POKEMON -> pokemonButtons();
+      case ALLOWED -> allowedButtons();
       default -> {}
     }
   }
@@ -475,15 +542,25 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       case 2 -> Tr.s("zianutilities.pase.mission_short.kill_mobs", "Matar monstruos");
       case 3 -> Tr.s("zianutilities.pase.mission_short.breed_animals", "Criar animales");
       case 4 -> Tr.s("zianutilities.pase.mission_short.trade", "Comerciar");
-      case 5 -> Tr.s("zianutilities.pase.mission_short.explore", "Explorar");
+      case 5 -> Tr.s("zianutilities.pase.mission_short.explore", "Descubrir biomas o estructuras");
       case 6 -> Tr.s("zianutilities.pase.mission_short.fish", "Pescar");
       case 7 -> Tr.s("zianutilities.pase.mission_short.deliver", "Entregar objetos");
+      case 8 -> Tr.s("zianutilities.pase.mission_short.travel", "Recorrer bloques");
       default -> "?";
     };
   }
 
   /** Kinds that take a block, item or entity filter (the others ignore it). */
-  private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6; }
+  private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6 && type != 8; }
+
+  /** What the target means for a kind of mission (the tooltip of the target field). */
+  private static String targetTip(int type) {
+    return switch (type) {
+      case 5 -> Tr.s("zianutilities.pase.editor.target_explore_tip", "Cuántos biomas o estructuras nuevos hay que descubrir. Ej.: 3");
+      case 8 -> Tr.s("zianutilities.pase.editor.target_travel_tip", "Bloques a recorrer a pie, a caballo o con élitros (sin AFK, vehículos ni teletransportes). Ej.: 800");
+      default -> Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32");
+    };
+  }
 
   /** The readable name of a vanilla dimension; any other keeps its id (the id is always in the tooltip). */
   private static String dimName(String dim) {
@@ -537,7 +614,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   /** A number that is typed with a click: the button, or the box while it is being edited. */
   private void numberCell(int x, int y, int idx, String field, String label) {
     String tip = switch (field) {
-      case "target" -> Tr.s("zianutilities.pase.editor.cell_target_tip", "Objetivo: cuántas veces o unidades. Ej.: 32. Clic para escribir el número");
+      case "target" -> targetTip(mrows().get(idx).type()) + " · " + Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número");
       case "xp" -> Tr.s("zianutilities.pase.editor.cell_xp_tip", "XP que paga al completarla. Ej.: 300. Clic para escribir el número");
       default -> Tr.s("zianutilities.pase.editor.cell_weight_tip", "Peso en el sorteo; 0 no sale. Ej.: 10. Clic para escribir el número");
     };
@@ -560,6 +637,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     List<String> pr = m.settingProblems();
     String tipDay = Tr.s("zianutilities.pase.editor.set_per_day_tip", "Cuántas misiones diarias recibe cada jugador. Ej.: 4");
     List<SRow> out = new ArrayList<>();
+    out.add(new SRow(Tr.s("zianutilities.pase.editor.set_enabled", "Pase activo"), 4, "enabled", state.active() ? 1 : 0,
+        state.active() ? Tr.s("zianutilities.pase.editor.pass_on", "Encendido") : Tr.s("zianutilities.pase.editor.pass_off_label", "Apagado"), "",
+        Tr.s("zianutilities.pase.editor.set_enabled_tip", "Enciende o apaga el pase. Apagado, nadie gana XP ni premios, pero los datos de los jugadores se conservan. Apagarlo pide confirmar"), -1));
+    if (!state.active()) return out;
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_day", "Misiones diarias por día"), 0, "perDay", m.perDay(), num(m.perDay()), pr.get(0), tipDay, 4));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_week", "Retos semanales por semana"), 0, "perWeek", m.perWeek(), num(m.perWeek()), pr.get(1),
         Tr.s("zianutilities.pase.editor.set_per_week_tip", "Cuántos retos semanales recibe cada jugador. Ej.: 3"), 3));
@@ -608,6 +689,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         }
         case 1 -> add(new Btn(x, by, SET_W, r.text, false, true, () -> act(PaseEditorNetwork.M_SETTING, 0, r.value % 7 + 1, r.key), tip));
         case 2 -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.M_SETTING, 0, r.value != 0 ? 0 : 1, r.key), tip));
+        case 4 -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.ENABLE, 0, r.value != 0 ? 0 : 1, ""), tip));
         default -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.M_DIM, 0, r.value != 0 ? 0 : 1, r.key), tip));
       }
     }
@@ -730,7 +812,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     idBox.setEditable(add);
     List<String> dims = dimChoices();
     add(new Btn(fx, formLine(1), 220, typeLabel(fType), false, true, () -> {
-      fType = (fType + 1) % 8;
+      fType = (fType + 1) % MissionType.values().length;
       if (!takesFilter(fType)) fFilter = "";
       rebuildWidgets();
     }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Qué hay que hacer. Clic para cambiar el tipo")))));
@@ -816,7 +898,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String[] tips = {Tr.s("zianutilities.pase.editor.form_id_tip", "Nombre técnico único, sin espacios. Ej.: mine-iron"), null, null,
         Tr.s("zianutilities.pase.editor.form_filter_tip", "Bloque, ítem, entidad o etiqueta (#) según el tipo; vacío = cualquiera. Ej.: #minecraft:iron_ores"),
         Tr.s("zianutilities.pase.editor.form_name_tip", "Nombre que verán los jugadores (opcional). Ej.: Minar hierro"),
-        Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32"),
+        targetTip(fType),
         Tr.s("zianutilities.pase.editor.form_xp_tip", "XP que paga al completarla. Ej.: 300"),
         Tr.s("zianutilities.pase.editor.form_weight_tip", "Probabilidad relativa en el sorteo; 0 no sale. Ej.: 10")};
     int fx = formX();
@@ -862,6 +944,363 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     act(mode == Mode.MADD ? PaseEditorNetwork.M_ADD : PaseEditorNetwork.M_EDIT, fIndex, weight, o.toString());
   }
 
+
+
+  // ---------------------------------------------------------------- allowed commands
+
+  private String placeholders() {
+    return Tr.s("zianutilities.pase.editor.placeholders", "{player}: el nombre del jugador que recibe el premio. {uuid}: su UUID. Ej.: give {player} minecraft:diamond 5");
+  }
+
+  private void openAllowed() {
+    resultScroll = 0;
+    PaseEditorNetwork.send(state.session(), PaseEditorNetwork.CMD_VIEW, tab, 0, 0, 1, "");
+    open(Mode.ALLOWED);
+  }
+
+  private String allowedAdd = "";
+
+  private void allowedButtons() {
+    int px = panelX(), pw = panelW(), fy = rowsY();
+    boolean op4 = state.op4();
+    box = new EditBox(font, px, fy, pw - 124, BTN_H, Component.literal(""));
+    box.setMaxLength(256);
+    box.setValue(allowedAdd);
+    box.setEditable(op4);
+    box.setHint(Component.literal(op4 ? Tr.s("zianutilities.pase.editor.allowed_hint", "Comando nuevo, sin barra") : Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")));
+    box.setResponder(t -> allowedAdd = t);
+    addRenderableWidget(box);
+    add(new Btn(px + pw - 120, fy, 120, Tr.s("zianutilities.pase.editor.add_confirm", "Añadir"), true, op4, () -> act(PaseEditorNetwork.CMD_ADD, 0, 0, allowedAdd.trim()),
+        List.of(Component.literal(op4 ? Tr.s("zianutilities.pase.editor.allowed_add_tip", "Añade el comando a la lista. Pide confirmar y queda en el registro de cambios") : Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")))));
+    int y = fy + BTN_H + GAP;
+    List<String> list = state.commands();
+    resultScroll = Math.max(0, Math.min(Math.max(0, list.size() - visibleResults()), resultScroll));
+    for (int i = 0; i < visibleResults() && resultScroll + i < list.size(); i++) {
+      String c = list.get(resultScroll + i);
+      int ry = y + i * ROW_STEP + (ROW_H - BTN_H) / 2;
+      add(new Btn(px, ry, pw - 22, c, false, true, () -> {}, List.of(Component.literal(c), Component.literal(placeholders()).withStyle(net.minecraft.ChatFormatting.GRAY))));
+      add(new Btn(px + pw - 18, ry, 18, "✕", false, op4, () -> act(PaseEditorNetwork.CMD_REMOVE, 0, 0, c),
+          List.of(Component.literal(op4 ? Tr.s("zianutilities.pase.editor.allowed_remove_tip", "Quitar de la lista. Pide confirmar; no se puede si algún premio lo usa") : Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")))));
+    }
+  }
+
+  private List<Component> cmdTip(int mx, int my) {
+    int fy = rowsY();
+    if (my >= fy && my < fy + BTN_H && mx >= panelX()) return List.of(Component.literal(placeholders()));
+    return List.of();
+  }
+
+  // ---------------------------------------------------------------- Pokémon and random prizes
+
+  private int pkLine(int n) { return rowsY() + n * (BTN_H + GAP); }
+
+  /** The first line after the species block: 2 for a random species (one filter line), 4 for a concrete one (three suggestions). */
+  private int pkNext() { return pkRandom ? 2 : 4; }
+
+  private static String nice(String id) {
+    String s = id.substring(id.indexOf(':') + 1).replace('_', ' ');
+    return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
+  }
+
+  private List<String> species() {
+    if (speciesIds == null) {
+      try {
+        speciesIds = com.zianblk.zianutilities.neoforge.pase.PaseMons.speciesIds();
+      } catch (RuntimeException | LinkageError unavailable) {
+        speciesIds = List.of();
+      }
+    }
+    return speciesIds;
+  }
+
+  /** {label, tip} of the lines of the Pokémon form, indexed by line number (null = the line has no label). */
+  private String[][] pkLabels() {
+    String[][] lines = new String[pkNext() + 5][];
+    lines[0] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_species", "Especie"), Tr.s("zianutilities.pase.editor.pk_mode_tip", "Aleatoria: el servidor sortea la especie entre las que cumplan los filtros. Concreta: una especie que eliges. Clic para cambiar")};
+    if (pkRandom) lines[1] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_legend", "Legendario"), Tr.s("zianutilities.pase.editor.pk_legend_tip", "Qué especies pueden salir: cualquiera, solo legendarios y míticos, o ninguno. Clic para cambiar")};
+    int n = pkNext();
+    lines[n] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_shiny", "Shiny y alfa"), Tr.s("zianutilities.pase.editor.pk_shiny_tip", "Si el Pokémon sale shiny. Clic para cambiar")};
+    lines[n + 1] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_level", "Nivel"), Tr.s("zianutilities.pase.editor.pk_level_tip", "Nivel del Pokémon (1-100); no pasa del tope de nivel del jugador. Ej.: 30")};
+    lines[n + 2] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_iv", "Rango de IV"), Tr.s("zianutilities.pase.editor.pk_iv_tip", "IV mínimo y máximo de cada stat (0-31); cada stat sale al azar dentro del rango. Ej.: 20 y 31")};
+    lines[n + 3] = new String[] {Tr.s("zianutilities.pase.editor.pk_label_perfect", "IV perfectos"), Tr.s("zianutilities.pase.editor.pk_perfect_tip", "Cuántos stats salen con 31 como mínimo (0-6); pide un IV máximo de 31. Ej.: 3")};
+    return lines;
+  }
+
+  private void drawPokemonForm(GuiGraphics g, int px, int py, int pw) {
+    str(g, ellipsize(Tr.s("zianutilities.pase.editor.pick_pokemon", "Nuevo Pokémon: especie y filtros"), pw - 94 - 12), px + 6, py + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {px, py, px + pw - 94, py + BTN_H});
+    String[][] lines = pkLabels();
+    for (int i = 0; i < lines.length; i++) {
+      if (lines[i] == null) continue;
+      int ly = pkLine(i);
+      str(g, ellipsize(lines[i][0], 84), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 90, ly + BTN_H});
+    }
+  }
+
+  private List<Component> pkTip(int mx, int my) {
+    String[][] lines = pkLabels();
+    int fx = formX();
+    for (int i = 0; i < lines.length; i++) {
+      int ly = pkLine(i);
+      boolean box = i == pkNext() + 1 ? mx < fx + 60 : i >= pkNext() + 2 ? mx < fx + (i == pkNext() + 2 ? 110 : 50) : false;
+      if (lines[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || box)) return List.of(Component.literal(lines[i][1]));
+    }
+    return List.of();
+  }
+
+  private String legendLabel(int v) {
+    return switch (v) {
+      case 1 -> Tr.s("zianutilities.pase.editor.pk_legend_only", "Solo legendarios");
+      case 2 -> Tr.s("zianutilities.pase.editor.pk_legend_none", "Sin legendarios");
+      default -> Tr.s("zianutilities.pase.editor.pk_legend_any", "Cualquiera");
+    };
+  }
+
+  private String yesNo(boolean v) { return v ? Tr.s("zianutilities.pase.editor.yes", "Sí") : Tr.s("zianutilities.pase.editor.no", "No"); }
+
+  private void pokemonButtons() {
+    int fx = formX(), fw = panelX() + panelW() - MARGIN - fx;
+    add(new Btn(fx, pkLine(0), 110, pkRandom ? Tr.s("zianutilities.pase.editor.pk_random", "Aleatoria") : Tr.s("zianutilities.pase.editor.pk_fixed", "Concreta"), false, true, () -> {
+      pkRandom = !pkRandom;
+      rebuildWidgets();
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.pk_mode_tip", "Aleatoria: el servidor sortea la especie entre las que cumplan los filtros. Concreta: una especie que eliges. Clic para cambiar")))));
+    pkSpeciesBox = null;
+    if (!pkRandom) {
+      pkSpeciesBox = formBox(fx + 114, pkLine(0), fw - 114, 64, pkSpecies, t -> {
+        pkSpecies = t;
+        showPkSuggestions();
+      }, false);
+      pkSpeciesBox.setHint(Component.literal(Tr.s("zianutilities.pase.editor.pk_species_hint", "Escribe parte del nombre, ej.: pika")));
+      setInitialFocus(pkSpeciesBox);
+    } else {
+      add(new Btn(fx, pkLine(1), 220, legendLabel(pkLegend), false, true, () -> {
+        pkLegend = (pkLegend + 1) % 3;
+        rebuildWidgets();
+      }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.pk_legend_tip", "Qué especies pueden salir: cualquiera, solo legendarios y míticos, o ninguno. Clic para cambiar")))));
+    }
+    int n = pkNext();
+    add(new Btn(fx, pkLine(n), 108, Tr.s("zianutilities.pase.editor.pk_shiny", "Shiny: %s", yesNo(pkShiny)), pkShiny, true, () -> {
+      pkShiny = !pkShiny;
+      rebuildWidgets();
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.pk_shiny_tip", "Si el Pokémon sale shiny. Clic para cambiar")))));
+    add(new Btn(fx + 112, pkLine(n), 108, Tr.s("zianutilities.pase.editor.pk_alpha", "Alfa: %s", yesNo(pkAlpha)), pkAlpha, true, () -> {
+      pkAlpha = !pkAlpha;
+      rebuildWidgets();
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.pk_alpha_tip", "Si el Pokémon sale alfa. Clic para cambiar")))));
+    formBox(fx, pkLine(n + 1), 60, 3, pkLevel, t -> pkLevel = t, true);
+    EditBox min = formBox(fx, pkLine(n + 2), 50, 2, pkIvMin, t -> pkIvMin = t, true);
+    min.setHint(Component.literal(Tr.s("zianutilities.pase.editor.pk_iv_min_hint", "mín")));
+    EditBox max = formBox(fx + 56, pkLine(n + 2), 50, 2, pkIvMax, t -> pkIvMax = t, true);
+    max.setHint(Component.literal(Tr.s("zianutilities.pase.editor.pk_iv_max_hint", "máx")));
+    formBox(fx, pkLine(n + 3), 50, 1, pkPerfect, t -> pkPerfect = t, true);
+    add(new Btn(fx, pkLine(n + 4), 120, rd != null ? Tr.s("zianutilities.pase.editor.pk_to_list", "Añadir a la lista") : Tr.s("zianutilities.pase.editor.add_confirm", "Añadir"), true, true, this::submitPokemon, null));
+    showPkSuggestions();
+  }
+
+  /** Up to three species that contain what was typed (the ones that start with it first); a click puts one in the box. */
+  private void showPkSuggestions() {
+    for (AbstractButton b : suggestions) removeWidget(b);
+    suggestions.clear();
+    if (mode != Mode.POKEMON || pkRandom) return;
+    String q = pkSpecies.trim().toLowerCase(Locale.ROOT);
+    if (q.isEmpty()) return;
+    List<String> starts = new ArrayList<>(), contains = new ArrayList<>();
+    for (String id : species()) {
+      String bare = id.substring(id.indexOf(':') + 1);
+      if (id.equals(q) || bare.equals(q)) continue;
+      if (bare.startsWith(q)) starts.add(id);
+      else if (id.contains(q)) contains.add(id);
+    }
+    starts.addAll(contains);
+    int fx = formX(), fw = panelX() + panelW() - MARGIN - fx;
+    for (int i = 0; i < Math.min(3, starts.size()); i++) {
+      String id = starts.get(i);
+      Btn b = new Btn(fx, pkLine(1 + i), fw, nice(id) + " · " + id, false, true, () -> {
+        pkSpecies = id;
+        pkSpeciesBox.setValue(id);
+        setFocused(pkSpeciesBox);
+      }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.suggest_tip", "Clic para usar esta sugerencia"))));
+      suggestions.add(b);
+      addRenderableWidget(b);
+    }
+  }
+
+  private String pkRangeError(long level, long min, long max, long perfect) {
+    if (level < 1 || level > 100) return Tr.s("zianutilities.pase.editor.number_range_ex", "Escribe un número entre %s y %s (por ejemplo %s)", num(1), num(100), num(30));
+    if (min < 0 || min > 31 || max < 0 || max > 31) return Tr.s("zianutilities.pase.editor.number_range_ex", "Escribe un número entre %s y %s (por ejemplo %s)", num(0), num(31), num(31));
+    if (min > max) return Tr.s("zianutilities.pase.editor.pk_iv_order", "El IV mínimo no puede ser mayor que el máximo");
+    if (perfect < 0 || perfect > 6) return Tr.s("zianutilities.pase.editor.number_range_ex", "Escribe un número entre %s y %s (por ejemplo %s)", num(0), num(6), num(0));
+    if (perfect > 0 && max < 31) return Tr.s("zianutilities.pase.editor.pk_perfect_conflict", "Los IV perfectos piden un IV máximo de 31");
+    if (!pkRandom && pkSpecies.isBlank()) return Tr.s("zianutilities.pase.editor.pk_need_species", "Escribe la especie o elige «Aleatoria»");
+    return null;
+  }
+
+  private void submitPokemon() {
+    long level = digits(pkLevel, -1), min = digits(pkIvMin, -1), max = digits(pkIvMax, -1), perfect = digits(pkPerfect, -1);
+    String bad = pkRangeError(level, min, max, perfect);
+    if (bad != null) {
+      localNotice = bad;
+      rebuildWidgets();
+      return;
+    }
+    JsonObject o = new JsonObject();
+    o.addProperty("type", "pokemon");
+    if (!pkRandom) o.addProperty("species", pkSpecies.trim().toLowerCase(Locale.ROOT));
+    o.addProperty("legendary", pkRandom ? new String[] {"any", "only", "none"}[pkLegend] : "any");
+    o.addProperty("level", level);
+    o.addProperty("shiny", pkShiny);
+    o.addProperty("alpha", pkAlpha);
+    if (min > 0) o.addProperty("iv_min", min);
+    if (max < 31) o.addProperty("iv_max", max);
+    if (perfect > 0) o.addProperty("min_perfect_ivs", perfect);
+    addJson(o.toString(), 10);
+  }
+
+  /** A one-line text of a reward given as the season file writes it (the editor's rows and the options of a random prize). */
+  private String describeJson(JsonObject o) {
+    String type = o.has("type") ? o.get("type").getAsString() : "";
+    switch (type) {
+      case "item" -> {
+        String id = o.get("item").getAsString();
+        ItemStack s = RewardIcons.item(id);
+        return (s.isEmpty() ? nice(id) : s.getHoverName().getString()) + (o.has("count") && o.get("count").getAsInt() > 1 ? " x" + num(o.get("count").getAsInt()) : "");
+      }
+      case "coins" -> {
+        ItemStack coin = coinStack(o.get("currency").getAsString());
+        return num(o.get("amount").getAsLong()) + " " + (coin.isEmpty() ? nice(o.get("currency").getAsString()) : coin.getHoverName().getString());
+      }
+      case "command" -> {
+        return Tr.s("zianutilities.pase.editor.command_row", "Comando: /%s", o.get("command").getAsString());
+      }
+      case "pokemon" -> {
+        return pokemonSummary(o);
+      }
+      default -> {
+        return type;
+      }
+    }
+  }
+
+  private String pokemonSummary(JsonObject o) {
+    List<String> parts = new ArrayList<>();
+    parts.add(o.has("species") ? Tr.s("zianutilities.pase.editor.pokemon_row", "Pokémon: %s", nice(o.get("species").getAsString())) : Tr.s("zianutilities.pase.editor.pokemon_any", "Pokémon aleatorio"));
+    String legend = o.has("legendary") ? o.get("legendary").getAsString() : "any";
+    if (legend.equals("only")) parts.add(legendLabel(1));
+    else if (legend.equals("none")) parts.add(legendLabel(2));
+    parts.add(Tr.s("zianutilities.pase.editor.pk_level", "Nv %s", o.has("level") ? o.get("level").getAsInt() : 1));
+    if (o.has("shiny") && o.get("shiny").getAsBoolean()) parts.add("Shiny");
+    if (o.has("alpha") && o.get("alpha").getAsBoolean()) parts.add(Tr.s("zianutilities.pase.editor.pk_alpha_short", "Alfa"));
+    int min = o.has("iv_min") ? o.get("iv_min").getAsInt() : 0, max = o.has("iv_max") ? o.get("iv_max").getAsInt() : 31;
+    if (o.has("ivs")) parts.add(Tr.s("zianutilities.pase.editor.pk_iv_fixed", "IV %s", o.get("ivs").getAsInt()));
+    else if (min > 0 || max < 31) parts.add(Tr.s("zianutilities.pase.editor.pk_iv_range", "IV %s-%s", min, max));
+    if (o.has("min_perfect_ivs")) parts.add(Tr.s("zianutilities.pase.editor.pk_perfect", "%s IV perfectos mín.", o.get("min_perfect_ivs").getAsInt()));
+    return String.join(" · ", parts);
+  }
+
+  private static JsonObject parseObject(String text) {
+    try {
+      return JsonParser.parseString(text).getAsJsonObject();
+    } catch (RuntimeException broken) {
+      return null;
+    }
+  }
+
+  /** What the row shows for a Pokémon or random reward: the server sends it as light JSON. */
+  private String rowSummary(RowView r) {
+    JsonObject o = parseObject(r.text());
+    try {
+      if (o == null) return r.text();
+      if (r.kind() == PaseEditorNetwork.POKEMON) return pokemonSummary(o);
+      return Tr.s("zianutilities.pase.editor.random_row", "Premio aleatorio · %s opciones", o.getAsJsonArray("table").size());
+    } catch (RuntimeException broken) {
+      return r.text();
+    }
+  }
+
+  private static String percent(long weight, long total) {
+    double pct = total <= 0 ? 0 : 100.0 * weight / total;
+    String s = String.format(Locale.ROOT, pct < 10 && pct != Math.rint(pct) ? "%.1f" : "%.0f", pct);
+    String lang = Minecraft.getInstance().options.languageCode;
+    return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es") ? s.replace('.', ',') : s;
+  }
+
+  /** The options of a random reward with their chance, as tooltip lines. */
+  private List<Component> randomTip(JsonArray table) {
+    List<Component> tip = new ArrayList<>();
+    tip.add(Component.literal(Tr.s("zianutilities.pase.editor.random_tip_head", "Premio aleatorio: el servidor sortea una opción al reclamar")));
+    long total = 0;
+    for (var e : table) total += e.getAsJsonObject().get("weight").getAsLong();
+    for (var e : table) {
+      JsonObject entry = e.getAsJsonObject();
+      tip.add(Component.literal(Tr.s("zianutilities.pase.ui.random_chance", "  %s %% · %s", percent(entry.get("weight").getAsLong(), total), describeJson(entry.getAsJsonObject("reward")))).withStyle(net.minecraft.ChatFormatting.GRAY));
+    }
+    return tip;
+  }
+
+  private void draftButtons() {
+    int px = panelX(), pw = panelW(), y = rowsY();
+    for (int i = 0; i < rd.size(); i++) {
+      int idx = i, by = y + i * ROW_STEP + (ROW_H - BTN_H) / 2, remove = px + pw - MARGIN - 18, plus = remove - GAP - 18, box = plus - GAP - 110, minus = box - GAP - 18;
+      add(new Btn(remove, by, 18, "✕", false, true, () -> {
+        rd.remove(idx);
+        rdWeights.remove(idx);
+        rebuildWidgets();
+      }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.remove", "Quitar de la lista")))));
+      add(new Btn(plus, by, 18, "+", false, true, () -> {
+        rdWeights.set(idx, Math.min(1_000_000, rdWeights.get(idx) + (hasShiftDown() ? 10 : 1)));
+        rebuildWidgets();
+      }, null));
+      long total = 0;
+      for (int w : rdWeights) total += w;
+      add(new Btn(box, by, 110, Tr.s("zianutilities.pase.editor.random_weight", "Peso %s · %s %%", num(rdWeights.get(i)), percent(rdWeights.get(i), total)), false, true, () -> {},
+          List.of(Component.literal(Tr.s("zianutilities.pase.editor.random_weight_tip", "Peso en el sorteo y probabilidad de esta opción. Con Mayús los botones + y - suman 10")))));
+      add(new Btn(minus, by, 18, "-", false, rdWeights.get(i) > 1, () -> {
+        rdWeights.set(idx, Math.max(1, rdWeights.get(idx) - (hasShiftDown() ? 10 : 1)));
+        rebuildWidgets();
+      }, null));
+    }
+  }
+
+  private void drawDraft(GuiGraphics g, int px, int pw) {
+    if (rd.isEmpty()) {
+      String empty = Tr.s("zianutilities.pase.editor.random_empty", "Añade las opciones del sorteo con los botones de abajo (ítem, moneda, comando o Pokémon)");
+      str(g, ellipsize(empty, pw - 12), px + 6, rowsY() + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, rowsY(), px + pw, rowsY() + ROW_H});
+    }
+    int nameRight = px + pw - MARGIN - 18 - GAP - 18 - GAP - 110 - GAP - 18 - GAP;
+    for (int i = 0; i < rd.size(); i++) {
+      int ry = rowsY() + i * ROW_STEP;
+      g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
+      g.renderOutline(px, ry, pw, ROW_H, ZianTheme.GOLD_DARK);
+      ItemStack icon = draftIcon(rd.get(i));
+      if (!icon.isEmpty()) g.renderItem(icon, px + 4, ry + (ROW_H - 16) / 2);
+      str(g, ellipsize(describeJson(rd.get(i)), nameRight - px - 28), px + 26, ry + (ROW_H - 8) / 2, ZianTheme.TEXT, new int[] {px + 24, ry, nameRight, ry + ROW_H});
+    }
+  }
+
+  private ItemStack draftIcon(JsonObject o) {
+    return switch (o.get("type").getAsString()) {
+      case "item" -> RewardIcons.item(o.get("item").getAsString());
+      case "coins" -> coinStack(o.get("currency").getAsString());
+      case "command" -> RewardIcons.command();
+      default -> RewardIcons.pokemon().isEmpty() ? new ItemStack(Items.EGG) : RewardIcons.pokemon();
+    };
+  }
+
+  private void submitRandom() {
+    JsonArray table = new JsonArray();
+    for (int i = 0; i < rd.size(); i++) {
+      JsonObject entry = new JsonObject();
+      entry.addProperty("weight", rdWeights.get(i));
+      entry.add("reward", rd.get(i));
+      table.add(entry);
+    }
+    JsonObject o = new JsonObject();
+    o.addProperty("type", "random");
+    o.add("table", table);
+    localNotice = null;
+    submitting = true;
+    act(PaseEditorNetwork.ADD, 0, 10, o.toString());
+  }
+
   // ---------------------------------------------------------------- adding
 
   private void addHand() {
@@ -904,6 +1343,18 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   }
 
   private void addJson(String json, int lootWeight) {
+    if (rd != null) {
+      if (rd.size() >= com.zianblk.zianutilities.core.pase.PaseReward.MAX_TABLE) {
+        localNotice = Tr.s("zianutilities.pase.editor.random_full", "Un premio aleatorio admite como mucho %s opciones", com.zianblk.zianutilities.core.pase.PaseReward.MAX_TABLE);
+      } else {
+        rd.add(parseObject(json));
+        rdWeights.add(10);
+        localNotice = null;
+      }
+      mode = Mode.NONE;
+      rebuildWidgets();
+      return;
+    }
     mode = Mode.NONE;
     rebuildWidgets();
     act(PaseEditorNetwork.ADD, 0, lootWeight, json);
@@ -1017,7 +1468,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), hy = headY();
     int room = w - 64 - 80 - 76 - 3 * GAP;
-    String title = groupM() ? Tr.s("zianutilities.pase.editor.title_pase", "Editor del pase · %s", state.seasonId()) : Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId());
+    String title = !state.active() ? Tr.s("zianutilities.pase.editor.title_off", "Editor del pase · apagado") : groupM() ? Tr.s("zianutilities.pase.editor.title_pase", "Editor del pase · %s", state.seasonId()) : Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId());
     str(g, ellipsize(title, room - 6), x + 2, hy + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {x, hy, x + room, hy + BTN_H});
     drawNotice(g, x, w);
     int px = panelX(), pw = panelW(), py = mainY();
@@ -1025,8 +1476,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     ItemStack tipStack = ItemStack.EMPTY;
     if (mode == Mode.NONE) {
       drawPanelHead(g, px, py, pw);
-      List<RowView> rows = groupM() ? List.of() : rows();
+      List<RowView> rows = groupM() || rd != null ? List.of() : rows();
       if (groupM()) tip = drawMissionArea(g, mx, my, px, pw);
+      else if (rd != null) drawDraft(g, px, pw);
       else if (rows.isEmpty()) {
         String empty = Tr.s("zianutilities.pase.editor.empty", "Sin recompensas aquí; añade una con los botones de abajo");
         str(g, ellipsize(empty, pw - 12), px + 6, rowsY() + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, rowsY(), px + pw, rowsY() + ROW_H});
@@ -1044,6 +1496,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         str(g, ellipsize(name, geo.nameRight - GAP - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, geo.nameRight - GAP + 2, ry + ROW_H});
         if (mx >= px && mx < geo.nameRight && my >= ry && my < ry + ROW_H) {
           if (bad) tip = List.of(Tr.dec(r.problem()), Component.literal(r.text()).withStyle(net.minecraft.ChatFormatting.GRAY));
+          else if (r.kind() == PaseEditorNetwork.RANDOM && parseObject(r.text()) != null && parseObject(r.text()).has("table")) tip = randomTip(parseObject(r.text()).getAsJsonArray("table"));
           else if (!r.stack().isEmpty()) tipStack = r.stack();
           else tip = List.of(Component.literal(name));
         }
@@ -1051,10 +1504,12 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     } else {
       drawPickerHead(g, px, py, pw);
       if (mode == Mode.MADD || mode == Mode.MEDIT) tip = formTip(mx, my);
+      else if (mode == Mode.POKEMON) tip = pkTip(mx, my);
+      else if (mode == Mode.COMMAND) tip = cmdTip(mx, my);
     }
     super.renderCanvas(g, mx, my, partial);
     /* The hint is drawn here because the box hides its own while it has the focus, which is the normal state of this one. */
-    if (gotoBox != null && mode == Mode.NONE && levels() && gotoBox.getValue().isEmpty())
+    if (gotoBox != null && levels() && gotoBox.getValue().isEmpty())
       g.drawString(font, Tr.s("zianutilities.pase.editor.goto", "Ir al nivel…"), gotoBox.getX() + 4, gotoBox.getY() + (BTN_H - 8) / 2, ZianTheme.TEXT_DISABLED);
     for (AbstractButton b : results) if (b instanceof ItemBtn ib && ib.isHovered()) tipStack = ib.stack;
     if (tip.isEmpty() && tipStack.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) tip = List.of(Component.literal(noticeFull));
@@ -1071,7 +1526,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         yield coin.isEmpty() ? r.text() : coin.getHoverName().getString();
       }
       case PaseEditorNetwork.COMMAND -> Tr.s("zianutilities.pase.editor.command_row", "Comando: /%s", r.text());
-      default -> r.text().isEmpty() ? Tr.s("zianutilities.pase.editor.pokemon_any", "Pokémon aleatorio") : Tr.s("zianutilities.pase.editor.pokemon_row", "Pokémon: %s", r.text());
+      default -> rowSummary(r);
     };
   }
 
@@ -1103,7 +1558,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String what;
     if (tab == 3) what = Tr.s("zianutilities.pase.editor.head_daily", "Misiones diarias · en el pool: %s · disponibles: %s · por día: %s", num(mv().daily().size()), num(mv().eligibleDaily()), num(mv().perDay()));
     else if (tab == 4) what = Tr.s("zianutilities.pase.editor.head_weekly", "Retos semanales · en el pool: %s · disponibles: %s · por semana: %s", num(mv().weekly().size()), num(mv().eligibleWeekly()), num(mv().perWeek()));
-    else if (tab == 5) what = Tr.s("zianutilities.pase.editor.head_settings", "Ajustes de misiones y reinicios · el pool y los topes cuentan desde el próximo sorteo");
+    else if (tab == 5) what = state.active() ? Tr.s("zianutilities.pase.editor.head_settings", "Ajustes de misiones y reinicios · el pool y los topes cuentan desde el próximo sorteo")
+        : Tr.s("zianutilities.pase.editor.head_settings_off", "Ajustes · el resto de pestañas se activa con el pase");
+    else if (rd != null) what = Tr.s("zianutilities.pase.editor.head_random", "Premio aleatorio · nivel %s · opciones: %s de %s", level, rd.size(), com.zianblk.zianutilities.core.pase.PaseReward.MAX_TABLE);
     else if (loot()) what = Tr.s("zianutilities.pase.editor.head_loot", "Sorteo de los niveles extra · intervalo: %s · entradas: %s", state.extraEvery(), num(state.loot().size()));
     else if (tab == 0) what = Tr.s("zianutilities.pase.editor.head_free", "Nivel %s · pista gratis · %s de 4", level, rows().size());
     else what = Tr.s("zianutilities.pase.editor.head_premium", "Nivel %s · pista premium · %s de 4", level, rows().size());
@@ -1127,9 +1584,15 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       drawForm(g, px, py, pw);
       return;
     }
+    if (mode == Mode.POKEMON) {
+      drawPokemonForm(g, px, py, pw);
+      return;
+    }
     String title;
     if (mode == Mode.ITEM) title = Tr.s("zianutilities.pase.editor.pick_item", "Elige un ítem (de cualquier mod) · resultados: %s", num(matches.size()));
     else if (mode == Mode.COIN) title = Tr.s("zianutilities.pase.editor.pick_coin", "Elige una moneda de AveCoins");
+    else if (mode == Mode.POKEMON) title = Tr.s("zianutilities.pase.editor.pick_pokemon", "Nuevo Pokémon: especie y filtros");
+    else if (mode == Mode.ALLOWED) title = Tr.s("zianutilities.pase.editor.allowed_title", "Comandos permitidos (%s)", num(state.commands().size()));
     else title = Tr.s("zianutilities.pase.editor.pick_command", "Escribe el comando");
     str(g, ellipsize(title, pw - 94 - 12), px + 6, py + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {px, py, px + pw - 94, py + BTN_H});
     if (mode == Mode.COMMAND) {
@@ -1138,6 +1601,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       else hint = Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4");
       int hy = rowsY() + 2 * (BTN_H + GAP);
       str(g, ellipsize(hint, pw - 12), px + 6, hy + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, hy, px + pw, hy + BTN_H});
+      int ey = rowsY() + 3 * (BTN_H + GAP);
+      str(g, ellipsize(Tr.s("zianutilities.pase.editor.examples", "Ejemplos (clic para usar uno; {player} es el jugador que recibe el premio)"), pw - 12), px + 6, ey + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {px, ey, px + pw, ey + BTN_H});
     }
   }
 
@@ -1156,6 +1621,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     } else if (has(state.notice())) {
       text = Tr.decS(state.notice());
       color = state.ok() ? GREEN : RED;
+    } else if (!state.active()) {
+      text = Tr.s("zianutilities.pase.editor.pass_off_notice", "El pase está apagado: nadie gana XP. Actívalo aquí para editar premios y misiones");
+      color = ZianTheme.GOLD_TEXT;
     } else if (invalid > 0) {
       text = Tr.s("zianutilities.pase.editor.invalid", "Corrige para guardar (%s): %s", invalid, Tr.decS(first));
       color = RED;

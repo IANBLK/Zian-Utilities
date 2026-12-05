@@ -39,9 +39,10 @@ final class PaseMessages {
       case KILL_MOBS -> one ? Tr.c("zianutilities.pase.mission.kill_mobs.one", "Derrotar 1 monstruo") : Tr.c("zianutilities.pase.mission.kill_mobs", "Derrotar %s monstruos", n);
       case BREED_ANIMALS -> one ? Tr.c("zianutilities.pase.mission.breed_animals.one", "Criar animales 1 vez") : Tr.c("zianutilities.pase.mission.breed_animals", "Criar animales %s veces", n);
       case TRADE -> one ? Tr.c("zianutilities.pase.mission.trade.one", "Comerciar 1 vez con aldeanos o niveles distintos") : Tr.c("zianutilities.pase.mission.trade", "Comerciar %s veces con aldeanos o niveles distintos", n);
-      case EXPLORE -> one ? Tr.c("zianutilities.pase.mission.explore.one", "Descubrir 1 bioma o estructura nuevo") : Tr.c("zianutilities.pase.mission.explore", "Descubrir %s biomas o estructuras nuevos", n);
+      case EXPLORE -> one ? Tr.c("zianutilities.pase.mission.explore.one", "Descubre 1 bioma o estructura nuevo") : Tr.c("zianutilities.pase.mission.explore", "Descubre %s biomas o estructuras nuevos", n);
       case FISH -> one ? Tr.c("zianutilities.pase.mission.fish.one", "Pescar 1 vez sin quedarte quieto") : Tr.c("zianutilities.pase.mission.fish", "Pescar %s veces sin quedarte quieto", n);
       case DELIVER_ITEMS -> one ? Tr.c("zianutilities.pase.mission.deliver.one", "Entregar 1 objeto") : Tr.c("zianutilities.pase.mission.deliver", "Entregar %s objetos", n);
+      case TRAVEL -> one ? Tr.c("zianutilities.pase.mission.travel.one", "Recorre 1 bloque") : Tr.c("zianutilities.pase.mission.travel", "Recorre %s bloques", n);
     };
   }
 
@@ -61,17 +62,22 @@ final class PaseMessages {
       case KILL_MOBS -> Tr.c("zianutilities.pase.mission_short.kill_mobs", "Matar monstruos");
       case BREED_ANIMALS -> Tr.c("zianutilities.pase.mission_short.breed_animals", "Criar animales");
       case TRADE -> Tr.c("zianutilities.pase.mission_short.trade", "Comerciar");
-      case EXPLORE -> Tr.c("zianutilities.pase.mission_short.explore", "Explorar");
+      case EXPLORE -> Tr.c("zianutilities.pase.mission_short.explore", "Descubrir biomas o estructuras");
       case FISH -> Tr.c("zianutilities.pase.mission_short.fish", "Pescar");
       case DELIVER_ITEMS -> Tr.c("zianutilities.pase.mission_short.deliver", "Entregar objetos");
+      case TRAVEL -> Tr.c("zianutilities.pase.mission_short.travel", "Recorrer bloques");
     };
   }
 
   /** The name of a mission: the admin's own {@code name}, or one made from its kind, its filter and its dimension. */
-  static Component missionTitle(MissionDef d) {
+  static Component missionTitle(MissionDef d) { return missionTitle(d, null); }
+
+  /** {@code lang}: the client language for the number (null = English). Explore and Travel read as a full sentence ("Descubre 3 biomas o estructuras nuevos", "Recorre 500 bloques"), never as "Explorar" alone. */
+  static Component missionTitle(MissionDef d, String lang) {
     if (!d.name().isEmpty()) return Component.literal(d.name());
     Component base;
-    if (d.filter().isEmpty() || !d.type().takesFilter()) base = missionShort(d.type());
+    if (d.type() == MissionType.EXPLORE || d.type() == MissionType.TRAVEL) base = missionName(d.type(), d.target(), lang);
+    else if (d.filter().isEmpty() || !d.type().takesFilter()) base = missionShort(d.type());
     else {
       Component what = subject(d);
       base = switch (d.type()) {
@@ -122,7 +128,7 @@ final class PaseMessages {
   }
 
   static Component missionDone(MissionDef def, long xp, String lang) {
-    return Tr.c("zianutilities.pase.msg.mission_done", "¡Misión completada: %s! (+%s XP)", missionTitle(def), num(xp, lang)).withStyle(ChatFormatting.GREEN);
+    return Tr.c("zianutilities.pase.msg.mission_done", "¡Misión completada: %s! (+%s XP)", missionTitle(def, lang), num(xp, lang)).withStyle(ChatFormatting.GREEN);
   }
 
   static Component delivered(int count, Component mission, String lang) {
@@ -206,8 +212,8 @@ final class PaseMessages {
       out.add(Tr.c("zianutilities.pase.view.missions", "  Misiones (reinicio a las %s)", resetTime).withStyle(ChatFormatting.GOLD));
       for (var m : v.missions()) {
         out.add(m.done()
-            ? Tr.c("zianutilities.pase.view.mission_done", "    ✔ %s · +%s XP", missionTitle(m.def()), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GREEN)
-            : Tr.c("zianutilities.pase.view.mission", "    ▸ %s %s/%s · +%s XP", missionTitle(m.def()), hl(num(m.progress(), lang), ChatFormatting.WHITE), hl(num(m.target(), lang), ChatFormatting.GRAY), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GRAY));
+            ? Tr.c("zianutilities.pase.view.mission_done", "    ✔ %s · +%s XP", missionTitle(m.def(), lang), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GREEN)
+            : Tr.c("zianutilities.pase.view.mission", "    ▸ %s %s/%s · +%s XP", missionTitle(m.def(), lang), hl(num(m.progress(), lang), ChatFormatting.WHITE), hl(num(m.target(), lang), ChatFormatting.GRAY), hl(num(m.xp(), lang), ChatFormatting.YELLOW)).withStyle(ChatFormatting.GRAY));
       }
     }
     return out;

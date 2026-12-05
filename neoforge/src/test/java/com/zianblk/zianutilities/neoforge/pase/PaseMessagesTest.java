@@ -57,6 +57,36 @@ class PaseMessagesTest {
             renders(c);
     }
 
+    @Test void exploreAndTravelReadAsFullSentencesEverywhere() {
+        var explore = PaseMessages.missionTitle(com.zianblk.zianutilities.core.pase.MissionDef.of("e", MissionType.EXPLORE, 3, 400, 10), "es_es");
+        assertEquals("Descubre 3 biomas o estructuras nuevos", explore.getString());
+        var travel = PaseMessages.missionTitle(com.zianblk.zianutilities.core.pase.MissionDef.of("t", MissionType.TRAVEL, 1500, 300, 10), "es_es");
+        assertEquals("Recorre 1.500 bloques", travel.getString());
+        assertEquals("Recorre 1 bloque", PaseMessages.missionName(MissionType.TRAVEL, 1, "es_es").getString());
+        assertTrue(validArguments(travel));
+    }
+
+    @Test void travelIsInTheDefaultFileButSwitchedOffAndOldPoolsAreNotTouched() {
+        var o = com.google.gson.JsonParser.parseString(PaseConfig.defaultJson()).getAsJsonObject();
+        for (String section : new String[] {"missions", "weekly"}) {
+            boolean found = false;
+            for (var e : o.getAsJsonObject(section).getAsJsonArray("pool")) {
+                var m = e.getAsJsonObject();
+                if (m.get("type").getAsString().equals("travel")) {
+                    found = true;
+                    assertFalse(m.get("enabled").getAsBoolean());
+                }
+            }
+            assertTrue(found, section);
+        }
+        assertTrue(PaseConfig.parse(PaseConfig.defaultJson()).rules().missions().stream().noneMatch(m -> m.type() == MissionType.TRAVEL));
+        assertTrue(PaseRulesPoolHasNoTravel());
+    }
+
+    private static boolean PaseRulesPoolHasNoTravel() {
+        return com.zianblk.zianutilities.core.pase.PaseRules.defaultPool().stream().noneMatch(m -> m.type() == MissionType.TRAVEL);
+    }
+
     @Test void problemReasonsAreTranslatableAndNeverRawEnglish() {
         for (String reason : new String[] {"disabled in config", "not started", "formatVersion no soportado", "", null}) renders(PaseMessages.off(reason));
         assertFalse(PaseMessages.off("disabled in config").getString().contains("disabled in config"));

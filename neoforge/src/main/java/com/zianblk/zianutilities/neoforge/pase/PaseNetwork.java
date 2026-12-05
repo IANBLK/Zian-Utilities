@@ -172,10 +172,27 @@ public final class PaseNetwork {
       b.writeVarInt(r.kind().ordinal());
       b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
+      if (r.kind() != Kind.RANDOM) return;
+      b.writeVarInt(r.choices().size());
+      for (PaseScreenModel.Choice c : r.choices()) {
+        writeReward(b, c.reward());
+        b.writeVarInt(c.weight());
+      }
     }
 
     private static Reward readReward(RegistryFriendlyByteBuf b) {
-      return new Reward(Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)], b.readUtf(PaseScreenModel.MAX_TEXT), b.readVarLong());
+      Kind kind = Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)];
+      String text = b.readUtf(PaseScreenModel.MAX_TEXT);
+      long amount = b.readVarLong();
+      if (kind != Kind.RANDOM) return new Reward(kind, text, amount);
+      int n = bounded(b.readVarInt(), PaseScreenModel.MAX_CHOICES);
+      List<PaseScreenModel.Choice> choices = new ArrayList<>();
+      for (int i = 0; i < n; i++) {
+        Reward inner = readReward(b);
+        if (inner.kind() == Kind.RANDOM) throw new IllegalArgumentException("Invalid pase packet: nested random prize");
+        choices.add(new PaseScreenModel.Choice(inner, b.readVarInt()));
+      }
+      return new Reward(kind, text, amount, choices);
     }
 
     private static void writeCell(RegistryFriendlyByteBuf b, Cell c) {
@@ -235,7 +252,7 @@ public final class PaseNetwork {
   }
 
   /** Opens the screen: same permission as /ZianUtilities pase ver. */
-  static void open(ServerPlayer p) {
+  public static void open(ServerPlayer p) {
     try {
       if (!PaseModule.active()) {
         p.sendSystemMessage(Messages.format(PaseMessages.off(PaseModule.problem)));
@@ -316,10 +333,10 @@ public final class PaseNetwork {
     int shownPage = open ? PaseScreenModel.pageOfLevel(rules, level + 1) : page;
     var model = PaseScreenModel.page(pp, rules, PaseRewards.rewardsOf(id), id, current, shownPage);
     List<Mission> missions = new ArrayList<>();
-    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def(), PaseSources.lang(p)), m.progress(), m.target(), m.xp(), m.done()));
     List<Mission> weekly = new ArrayList<>();
     var wv = PaseModule.engine.weekly(p.getUUID());
-    if (wv != null) for (var m : wv.lines()) if (weekly.size() < MAX_MISSIONS) weekly.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    if (wv != null) for (var m : wv.lines()) if (weekly.size() < MAX_MISSIONS) weekly.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def(), PaseSources.lang(p)), m.progress(), m.target(), m.xp(), m.done()));
     var now = PaseModule.CLOCK.instant();
     return new State(open, s.token.toString(), season, id, offered ? prev.id() : "", level, current ? v.xpIntoLevel() : xp % rules.xpPerLevel(), rules.xpPerLevel(), rules.levels(),
         current ? v.extraLevels() : 0, current ? rules.maxExtraLevels() : 0, current ? v.extraIntoLevel() : 0, rules.extraLevelXp(), pp.premium.contains(id), v.boost(),

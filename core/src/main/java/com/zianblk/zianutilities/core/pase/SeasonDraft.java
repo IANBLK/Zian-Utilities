@@ -73,7 +73,7 @@ public final class SeasonDraft {
 
   /** Adds a reward at the end of the list; a level reward gets a new unique id (it is part of the prize id). False when the list is full or the level does not exist. */
   public boolean add(Track track, int level, PaseReward reward, int weight) {
-    if (!valid(track, level)) return false;
+    if (!valid(track, level) || (track == Track.LOOT && reward.kind() == PaseReward.Kind.RANDOM)) return false;
     var list = list(track, level);
     if (list.size() >= (track == Track.LOOT ? MAX_LOOT : MAX_PER_LEVEL)) return false;
     list.add(row(track == Track.LOOT ? reward.withId(null) : reward.withId(newId(list)), weight));
@@ -137,6 +137,7 @@ public final class SeasonDraft {
       case COINS -> r.currency() + " x" + r.amount();
       case COMMAND -> "comando";
       case POKEMON -> "pokemon";
+      case RANDOM -> "premio aleatorio";
     };
   }
 

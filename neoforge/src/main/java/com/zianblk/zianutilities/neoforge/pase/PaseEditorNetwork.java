@@ -20,13 +20,13 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  */
 public final class PaseEditorNetwork {
   static final int MAX_LEVELS = 100, MAX_ROWS = 200, TEXT = 8000, ID = 64;
-  public static final byte ADD = 1, REMOVE = 2, MOVE = 3, WEIGHT = 4, ACTIVE = 5, QUANTITY = 6, SAVE = 7, UNDO = 8, DISCARD = 9, CLOSE = 10, REFRESH = 11;
+  public static final byte ADD = 1, REMOVE = 2, MOVE = 3, WEIGHT = 4, ACTIVE = 5, QUANTITY = 6, SAVE = 7, UNDO = 8, DISCARD = 9, CLOSE = 10, REFRESH = 11, ENABLE = 12, CMD_VIEW = 13, CMD_ADD = 14, CMD_REMOVE = 15;
   /** The tracks of an action: the ordinal of SeasonDraft.Track. */
   public static final byte FREE = 0, PREMIUM = 1, LOOT = 2, DAILY = 3, WEEKLY = 4, SETTINGS = 5;
   /** Mission and settings actions (the track says which pool). M_ADD/M_EDIT: {@code text} is the mission as JSON; M_NUM: {@code text} is the field (weight, target, xp); M_SETTING: {@code text} is the name in the file; M_DIM: {@code text} is the dimension, {@code value} 1 = open. */
   public static final byte M_REMOVE = 20, M_NUM = 21, M_ACTIVE = 22, M_SETTING = 23, M_DIM = 24, M_ADD = 25, M_EDIT = 26;
-  /** The kind of a row: the ordinal of PaseReward.Kind (ITEM, COINS, POKEMON, COMMAND). */
-  public static final byte ITEM = 0, COINS = 1, POKEMON = 2, COMMAND = 3;
+  /** The kind of a row: the ordinal of PaseReward.Kind (ITEM, COINS, POKEMON, COMMAND, RANDOM). For POKEMON and RANDOM {@code text} is the reward as light JSON (no components). */
+  public static final byte ITEM = 0, COINS = 1, POKEMON = 2, COMMAND = 3, RANDOM = 4;
 
   private PaseEditorNetwork() {}
 
@@ -44,7 +44,7 @@ public final class PaseEditorNetwork {
 
   /** {@code notice} is a Tr.enc text answering the last action ({@code ok} false = it was refused); {@code invalid} counts the rows that stop a save. */
   public record State(String session, String seasonId, int levelCap, int extraEvery, boolean op4, boolean dirty, List<LevelView> levels, List<RowView> loot,
-      int invalid, String firstProblem, String notice, boolean ok, MissionsView missions) implements CustomPacketPayload {
+      int invalid, String firstProblem, String notice, boolean ok, MissionsView missions, boolean active, List<String> commands) implements CustomPacketPayload {
     public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_editor_state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
@@ -67,6 +67,8 @@ public final class PaseEditorNetwork {
       b.writeUtf(s.notice, TEXT);
       b.writeBoolean(s.ok);
       writeMissions(b, s.missions);
+      b.writeBoolean(s.active);
+      writeStrings(b, s.commands);
     }
 
     private static void writeMissions(RegistryFriendlyByteBuf b, MissionsView m) {
@@ -140,7 +142,7 @@ public final class PaseEditorNetwork {
       List<LevelView> levels = new ArrayList<>();
       for (int i = 0; i < n; i++) levels.add(new LevelView(b.readVarInt(), readRows(b), readRows(b)));
       List<RowView> loot = readRows(b);
-      return new State(session, seasonId, cap, every, op4, dirty, List.copyOf(levels), loot, b.readVarInt(), b.readUtf(TEXT), b.readUtf(TEXT), b.readBoolean(), readMissions(b));
+      return new State(session, seasonId, cap, every, op4, dirty, List.copyOf(levels), loot, b.readVarInt(), b.readUtf(TEXT), b.readUtf(TEXT), b.readBoolean(), readMissions(b), b.readBoolean(), readStrings(b));
     }
 
     private static void writeRows(RegistryFriendlyByteBuf b, List<RowView> rows) {
@@ -202,7 +204,7 @@ public final class PaseEditorNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-editor-2").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-editor-3").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseEditorScreen.receive(state));
     r.playToServer(Open.TYPE, Open.CODEC, (open, ctx) -> {
       if (ctx.player() instanceof ServerPlayer p) PaseEditor.open(p);
@@ -217,6 +219,9 @@ public final class PaseEditorNetwork {
   }
 
   public static void sendOpen() { PacketDistributor.sendToServer(new Open()); }
+
+  /** The hub button: the same as the command. */
+  public static void openFor(ServerPlayer p) { PaseEditor.open(p); }
 
   static void send(ServerPlayer p, State state) { PacketDistributor.sendToPlayer(p, state); }
 }

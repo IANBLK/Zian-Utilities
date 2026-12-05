@@ -76,6 +76,9 @@ final class PaseCommands {
         .then(Commands.literal("ver").requires(PaseCommands::admin).executes(c -> seasonView(c.getSource())))
         .then(Commands.literal("nueva").requires(PaseCommands::admin).executes(c -> seasonNew(c.getSource()))));
     admin.then(Commands.literal("editor").requires(src -> UtilitiesPermissions.opOnly(src, "admin.pase")).executes(c -> editor(c.getSource())));
+    admin.then(Commands.literal("activar").requires(src -> UtilitiesPermissions.opOnly(src, "admin.pase")).executes(c -> activation(c.getSource(), true, true)));
+    admin.then(Commands.literal("desactivar").requires(src -> UtilitiesPermissions.opOnly(src, "admin.pase")).executes(c -> activation(c.getSource(), false, false))
+        .then(Commands.literal("confirmar").requires(src -> UtilitiesPermissions.opOnly(src, "admin.pase")).executes(c -> activation(c.getSource(), false, true))));
     admin.then(Commands.literal("recargar").requires(PaseCommands::admin).executes(c -> reload(c.getSource())));
     SuggestionProvider<CommandSourceStack> dimensions = (c, b) -> SharedSuggestionProvider.suggest(
         c.getSource().getServer().levelKeys().stream().map(k -> k.location().toString()), b);
@@ -331,6 +334,22 @@ final class PaseCommands {
       return 0;
     }
     PaseEditor.open(p);
+    return 1;
+  }
+
+  /** Turns the pass on or off. Turning it off asks to repeat the command with "confirmar", because the players stop earning XP. */
+  private static int activation(CommandSourceStack s, boolean on, boolean confirmed) {
+    if (!on && !confirmed) {
+      s.sendFailure(Messages.format(Tr.c("zianutilities.pase.activation.confirm_cmd", "Los jugadores dejarán de ganar XP. Para apagar el pase escribe /ZianUtilities pase admin desactivar confirmar")));
+      return 0;
+    }
+    ServerPlayer p = s.getPlayer();
+    PaseEditor.Notice n = PaseActivation.set(on, p == null ? new java.util.UUID(0, 0) : p.getUUID(), s.getTextName());
+    if (!n.ok()) {
+      s.sendFailure(Messages.format(Tr.dec(n.text())));
+      return 0;
+    }
+    say(s, Tr.dec(n.text()));
     return 1;
   }
 

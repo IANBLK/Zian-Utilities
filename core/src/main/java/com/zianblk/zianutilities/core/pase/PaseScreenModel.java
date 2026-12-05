@@ -23,9 +23,25 @@ public final class PaseScreenModel {
   public enum CellState { NONE, FUTURE, LOCKED, AVAILABLE, CLAIMED, REVIEW, RETRY }
 
   /** ITEM (text = id, amount = count), COINS (currency, amount), POKEMON (species or empty for a random one, level), HIDDEN (a command or a loot roll: nothing is revealed). */
-  public enum Kind { ITEM, COINS, POKEMON, HIDDEN }
+  public enum Kind { ITEM, COINS, POKEMON, HIDDEN, RANDOM }
 
-  public record Reward(Kind kind, String text, long amount) {}
+  /**
+   * RANDOM has no text: its {@code choices} are what the draw can give with their weights (the screen shows "?" and lists them with their chance).
+   * Commands inside a random prize stay HIDDEN.
+   */
+  public record Reward(Kind kind, String text, long amount, List<Choice> choices) {
+    public Reward {
+      choices = List.copyOf(choices);
+    }
+
+    public Reward(Kind kind, String text, long amount) { this(kind, text, amount, List.of()); }
+  }
+
+  /** One possible result of a random prize and its weight. */
+  public record Choice(Reward reward, int weight) {}
+
+  /** The options of a random prize a packet carries. */
+  public static final int MAX_CHOICES = PaseReward.MAX_TABLE;
 
   public record Cell(CellState state, List<Reward> rewards) {
     public Cell { rewards = List.copyOf(rewards); }
@@ -192,6 +208,11 @@ public final class PaseScreenModel {
       case COINS -> new Reward(Kind.COINS, cut(r.currency()), r.amount());
       case POKEMON -> new Reward(Kind.POKEMON, r.pokemon().species() == null ? "" : cut(r.pokemon().species()), r.pokemon().level());
       case COMMAND -> new Reward(Kind.HIDDEN, "", 0);
+      case RANDOM -> {
+        List<Choice> choices = new ArrayList<>();
+        for (LootTable.Entry e : r.table()) if (e.enabled() && choices.size() < MAX_CHOICES) choices.add(new Choice(reward(e.reward()), e.weight()));
+        yield new Reward(Kind.RANDOM, "", choices.size(), choices);
+      }
     };
   }
 

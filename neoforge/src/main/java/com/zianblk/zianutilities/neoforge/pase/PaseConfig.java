@@ -260,13 +260,13 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     missions.put("dailyCap", d.sourceCaps().get(PaseRules.MISSION));
     missions.put("perDay", d.missionsPerDay());
     missions.put("unlockedDimensions", d.unlockedDimensions());
-    missions.put("pool", poolJson(d.missions()));
+    missions.put("pool", poolJson(d.missions(), PaseRules.TRAVEL_OFF));
     root.put("missions", missions);
     var weekly = new LinkedHashMap<String, Object>();
     weekly.put("perWeek", d.weekly().perWeek());
     weekly.put("weeklyCap", d.weekly().weeklyCap());
     weekly.put("resetDay", d.weekly().resetDay().name());
-    weekly.put("pool", poolJson(d.weekly().pool()));
+    weekly.put("pool", poolJson(d.weekly().pool(), PaseRules.TRAVEL_OFF_WEEKLY));
     root.put("weekly", weekly);
     root.put("ui", Map.of("rouletteEnabled", true));
     root.put(BOSS, sourceJson(400, 1600));
@@ -275,9 +275,14 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     return new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
   }
 
-  static List<Object> poolJson(List<MissionDef> defs) {
+  static List<Object> poolJson(List<MissionDef> defs) { return poolJson(defs, List.of()); }
+
+  /** {@code off}: entries written with enabled=false (they stay in the file for the editor but never come up until switched on). */
+  static List<Object> poolJson(List<MissionDef> defs, List<MissionDef> off) {
     var pool = new ArrayList<Object>();
-    for (MissionDef m : defs) {
+    List<MissionDef> all = new ArrayList<>(defs);
+    all.addAll(off);
+    for (MissionDef m : all) {
       var e = new LinkedHashMap<String, Object>();
       e.put("id", m.id());
       e.put("type", key(m.type()));
@@ -285,7 +290,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
       e.put("target", m.target());
       e.put("xp", m.xp());
       e.put("weight", m.weight());
-      e.put("enabled", true);
+      e.put("enabled", !off.contains(m));
       e.put("requiresDimension", m.dimension());
       if (!m.name().isEmpty()) e.put("name", m.name());
       pool.add(e);
@@ -361,6 +366,14 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     } catch (JsonParseException broken) {
       return false;
     }
+  }
+
+  /** The file text with only "enabled" changed (the rest is kept); the caller parses it again before writing. */
+  static String withEnabled(String original, boolean enabled) {
+    JsonObject root = JsonParser.parseString(original).getAsJsonObject();
+    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION) throw new IllegalArgumentException("El archivo del pase no está en la versión " + FORMAT_VERSION);
+    root.addProperty("enabled", enabled);
+    return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root) + "\n";
   }
 
   static void writeAtomic(Path path, String text) throws IOException {

@@ -142,6 +142,10 @@ public record PaseRules(
         MissionDef.inDim(END, "w-explore-end", MissionType.EXPLORE, 3, 1000, 10));
   }
 
+  /** Travel missions are in the default config file but switched off (enabled=false): the admin turns them on. Not in the default pool. */
+  public static final List<MissionDef> TRAVEL_OFF = List.of(MissionDef.of("travel", MissionType.TRAVEL, 800, 350, 10));
+  public static final List<MissionDef> TRAVEL_OFF_WEEKLY = List.of(MissionDef.of("w-travel", MissionType.TRAVEL, 4000, 1000, 10));
+
   public long totalXp() { return (long) levels * xpPerLevel; }
 
   /** Cap of a source in base XP; missions are further limited to their share of the daily cap. */
