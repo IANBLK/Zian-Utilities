@@ -465,7 +465,7 @@ final class PaseMessages {
   }
 
   static Component playerUnknown(String text) {
-    return Tr.c("zianutilities.pase.admin.player_unknown", "No conozco al jugador «%s»: escribe su nombre (con el jugador conectado, hay sugerencias) o su UUID.", text).withStyle(ChatFormatting.RED);
+    return Tr.c("zianutilities.pase.admin.player_unknown", "Jugador «%s» desconocido; usa su UUID.", text).withStyle(ChatFormatting.RED);
   }
 
   static Component premiumDuplicate(String transaction) {

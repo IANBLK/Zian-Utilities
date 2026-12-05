@@ -152,9 +152,12 @@ final class PaseCommands {
   }
 
   /** The same claim, giving back what it did (null if it failed): the pass screen builds the roulette from it. */
-  static com.zianblk.zianutilities.core.pase.PrizeClaimer.Report claimReport(ServerPlayer player, java.util.function.Consumer<Component> fail) {
+  static com.zianblk.zianutilities.core.pase.PrizeClaimer.Report claimReport(ServerPlayer player, java.util.function.Consumer<Component> fail) { return claimReport(player, fail, z -> true); }
+
+  /** The same, only for the prizes {@code only} accepts (one card). */
+  static com.zianblk.zianutilities.core.pase.PrizeClaimer.Report claimReport(ServerPlayer player, java.util.function.Consumer<Component> fail, java.util.function.Predicate<Prize> only) {
     try {
-      return PaseRewards.claim(player);
+      return PaseRewards.claim(player, only);
     } catch (RuntimeException failure) {
       PaseModule.LOG.error("Reclamar premios falló para {}", player.getGameProfile().getName(), failure);
       fail.accept(PaseMessages.failed(String.valueOf(failure.getMessage())));
@@ -164,7 +167,7 @@ final class PaseCommands {
 
   private static final java.util.regex.Pattern UUID_TEXT = java.util.regex.Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
 
-  /** A UUID (Tebex sends it) or a player name, online or known to the server; null when it is neither. */
+  /** A UUID (Tebex sends it) or the name of an online player (or any name on an offline-mode server); null when it is neither. */
   static UUID playerId(String text, java.util.function.Function<String, UUID> byName) {
     if (UUID_TEXT.matcher(text).matches()) return UUID.fromString(text);
     return byName.apply(text);
@@ -175,15 +178,17 @@ final class PaseCommands {
     UUID id = playerId(text, name -> {
       ServerPlayer online = server.getPlayerList().getPlayerByName(name);
       if (online != null) return online.getUUID();
-      return server.getProfileCache() == null ? null : server.getProfileCache().get(name).map(com.mojang.authlib.GameProfile::getId).orElse(null);
+      /* No network on the main thread: an offline name only resolves on an offline-mode server (its UUID is derived from the name); otherwise the admin uses the UUID. */
+      return server.usesAuthentication() ? null : net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name);
     });
     if (id == null) s.sendFailure(Messages.format(PaseMessages.playerUnknown(text)));
     return id;
   }
 
-  /** The transaction of a premium given by hand: unique by the second, so every manual grant is one transaction and a repeated Tebex id stays idempotent. */
+  /** The transaction of a premium given by hand: milliseconds plus a short random suffix, so two grants in the same second never collide (a repeated Tebex id stays idempotent). */
   static String manualTransaction() {
-    return "manual-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(java.time.ZoneOffset.UTC).format(PaseModule.CLOCK.instant());
+    return "manual-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmssSSS").withZone(java.time.ZoneOffset.UTC).format(PaseModule.CLOCK.instant()) + "-"
+        + Integer.toHexString(java.util.concurrent.ThreadLocalRandom.current().nextInt(0x1000, 0x10000));
   }
 
   private static int premiumGive(CommandSourceStack s, String player, String season, String transaction) {
