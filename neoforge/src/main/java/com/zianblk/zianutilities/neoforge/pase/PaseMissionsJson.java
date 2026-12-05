@@ -51,6 +51,10 @@ final class PaseMissionsJson {
       String dim = m.has("requiresDimension") ? MissionDef.dimensionId(m.get("requiresDimension").getAsString()) : MissionDef.OVERWORLD;
       Mission mission = new Mission(m.get("id").getAsString(), m.get("type").getAsString(), filter, m.get("target").getAsInt(), m.has("xp") ? m.get("xp").getAsInt() : 0, dim,
           m.has("name") ? m.get("name").getAsString() : "");
+      /* The screen packet carries these texts: a hand-written file with a huge one is refused here with a clear reason. */
+      boolean tooLong = mission.id().length() > 64 || dim.length() > 128 || mission.name().length() > 64 || filter.size() > MissionsDraft.MAX_FILTER;
+      for (String f : filter) tooLong |= f.length() > 128;
+      if (tooLong) throw PaseRewardJson.bad("mission_too_long", "La misión %s del archivo tiene un id, nombre, dimensión o filtro demasiado largo para el editor; recórtalo a mano", mission.id().length() > 64 ? mission.id().substring(0, 64) : mission.id());
       out.add(MissionsDraft.row(mission, m.has("weight") ? m.get("weight").getAsInt() : 10, !m.has("enabled") || m.get("enabled").getAsBoolean()));
     }
     return out;
