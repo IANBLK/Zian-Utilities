@@ -268,4 +268,35 @@ class CalendarEngineTest {
         assertEquals(9, c.streak)
         assertEquals(10, CalendarEngine.claim(c, k, day(3), 0L, alive(1, 2, 3)).day())
     }
+
+    @Test fun `a claim dated in the future after a clock change cannot be repeated`() {
+        val c = player(); val k = cfg()
+        CalendarEngine.claim(c, k, day(10), 0L, none)
+        assertEquals(Status.ALREADY, CalendarEngine.claim(c, k, day(5), 0L, none).status())
+        assertEquals(1, c.claimed)
+        assertEquals(2, CalendarEngine.claim(c, k, day(11), 0L, none).day())
+    }
+
+    @Test fun `a finished calendar that holds stays finished even with the streak on and days missed`() {
+        val c = player(); val k = cfg(7, streak = true, hold = true); val a = (1..40).map { day(it) }.toSet()
+        for (d in 1..7) CalendarEngine.claim(c, k, day(d), 0L, a)
+        val cycle = c.cycle
+        assertEquals(Status.COMPLETED, CalendarEngine.claim(c, k, day(20), 0L, a).status())
+        assertEquals(cycle, c.cycle); assertEquals(7, c.claimed)
+        assertTrue(CalendarEngine.view(c, k, day(20), a).completed())
+    }
+
+    @Test fun `the view treats a claim dated in the future as already claimed today`() {
+        val c = player(); val k = cfg()
+        CalendarEngine.claim(c, k, day(10), 0L, none)
+        val v = CalendarEngine.view(c, k, day(5), none)
+        assertTrue(v.claimedToday()); assertFalse(v.canClaim()); assertEquals(SlotState.NEXT, v.slots()[1].state())
+    }
+
+    @Test fun `a finished cycle with a claim dated in the future does not start a new cycle in the view`() {
+        val c = player(); val k = cfg(7)
+        for (d in 10..16) CalendarEngine.claim(c, k, day(d), 0L, none)
+        val v = CalendarEngine.view(c, k, day(5), none)
+        assertEquals(1, v.cycle()); assertEquals(7, v.claimed())
+    }
 }

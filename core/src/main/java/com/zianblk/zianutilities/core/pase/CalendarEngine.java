@@ -49,8 +49,10 @@ public final class CalendarEngine {
    * {@code hold} off), starts a new cycle at day 1 (a new number, so nothing already given is given twice and nothing pending is lost).
    */
   public static int[] position(PlayerCalendar c, CalendarConfig cfg, String today, java.util.Set<String> alive) {
+    /* A finished calendar that holds stays finished: neither a lost streak nor a new day opens a new cycle (only the admin does). */
+    if (c.claimed >= cfg.cycleDays() && cfg.hold()) return new int[] {c.cycle, c.claimed, 0};
     if (broken(c, cfg, today, alive)) return new int[] {c.cycle + 1, 0, 1};
-    if (c.claimed >= cfg.cycleDays() && !today.equals(c.lastDay) && !cfg.hold()) return new int[] {c.cycle + 1, 0, 0};
+    if (c.claimed >= cfg.cycleDays() && c.lastDay.compareTo(today) < 0) return new int[] {c.cycle + 1, 0, 0};
     return new int[] {c.cycle, c.claimed, 0};
   }
 
@@ -81,7 +83,8 @@ public final class CalendarEngine {
   public static Result claim(PlayerCalendar c, CalendarConfig cfg, String today, long nowMillis, java.util.Set<String> alive) {
     if (c.locked()) return no(Status.LOCKED, 0, 0);
     if (!cfg.enabled()) return no(Status.DISABLED, 0, 0);
-    if (today.equals(c.lastDay)) return no(Status.ALREADY, c.claimed, 0);
+    /* A last claim dated after today (the clock went back) is also "already claimed": nobody claims twice because of a clock change. */
+    if (today.equals(c.lastDay) || c.lastDay.compareTo(today) > 0) return no(Status.ALREADY, c.claimed, 0);
     int[] pos = position(c, cfg, today, alive);
     if (pos[1] >= cfg.cycleDays()) return no(Status.COMPLETED, c.claimed, 0);
     int online = onlineMinutes(c, today);
@@ -147,7 +150,7 @@ public final class CalendarEngine {
   public static View view(PlayerCalendar c, CalendarConfig cfg, String today, java.util.Set<String> alive) {
     int[] pos = position(c, cfg, today, alive);
     int claimed = pos[1];
-    boolean claimedToday = today.equals(c.lastDay);
+    boolean claimedToday = c.lastDay.compareTo(today) >= 0 && !c.lastDay.isEmpty();
     int online = onlineMinutes(c, today), left = Math.max(0, cfg.minOnlineMinutes() - online);
     boolean completed = claimed >= cfg.cycleDays() && cfg.hold();
     boolean can = cfg.enabled() && !claimedToday && left == 0 && !c.locked() && !completed;
