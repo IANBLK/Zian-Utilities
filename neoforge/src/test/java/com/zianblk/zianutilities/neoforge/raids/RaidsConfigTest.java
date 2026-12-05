@@ -30,7 +30,7 @@ class RaidsConfigTest {
 
     @Test void failsClosedOnAnythingItDoesNotUnderstand() {
         for (String bad : new String[] {
-            "not json", "[]", "{}", "{\"formatVersion\":2}", "{\"formatVersion\":1,\"surprise\":true}",
+            "not json", "[]", "{}", "{\"formatVersion\":3}", "{\"formatVersion\":1,\"surprise\":true}",
             "{\"formatVersion\":1,\"enabled\":\"yes\"}", "{\"formatVersion\":1,\"duelFromTier\":9}",
             "{\"formatVersion\":1,\"rewardDelivery\":\"mail\"}", "{\"formatVersion\":1,\"tiers\":{\"x\":{}}}",
             "{\"formatVersion\":1,\"tiers\":{\"8\":{}}}", "{\"formatVersion\":1,\"tiers\":{\"5\":{\"timeLimitSeconds\":1}}}",

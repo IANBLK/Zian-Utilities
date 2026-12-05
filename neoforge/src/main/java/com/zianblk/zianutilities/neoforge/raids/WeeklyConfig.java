@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.raids.DuelParams;
 import com.zianblk.zianutilities.core.raids.RaidTierPolicy;
 import com.zianblk.zianutilities.core.raids.weekly.WeeklySchedule;
@@ -32,7 +33,8 @@ public record WeeklyConfig(
     boolean enabled, ZoneId zone, DayOfWeek day, LocalTime time, WeeklySchedule.PickOrder order,
     Entrance entrance, int attemptsPerWeek, int rewardsPerWeek, int turnSeconds, int maxTurnMinutes, boolean announce, List<Raid> raids
 ) {
-  public static final int FORMAT_VERSION = 1;
+  /** 2 adds extraRewards per raid and minPlayerLevel/minArmor in a raid's duel; a version 1 file reads as it is. */
+  public static final int FORMAT_VERSION = 2;
   private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,40}");
   private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
   private static final List<String> TIERS = List.of("TIER_ONE", "TIER_TWO", "TIER_THREE", "TIER_FOUR", "TIER_FIVE", "TIER_SIX", "TIER_SEVEN");
@@ -45,15 +47,15 @@ public record WeeklyConfig(
   private static final Set<String> POKEMON = Set.of("species", "gender", "ability", "nature", "level", "moves", "min_perfect_ivs", "evs", "held_item", "aspects", "form", "dmax_level", "gmax", "tera_type", "custom_properties");
   /** Keys of RaidBoss (its datapack format) that make sense on a pedestal; adventure nodes and dens do not. */
   private static final Set<String> BOSS = Set.of("pokemon", "boss", "raid_tier", "raid_type", "raid_feature", "loot_table", "weight", "key", "boss_bar_text", "scale", "force_dynamax", "music", "no_ai", "max_players", "max_clears", "ha_rate", "max_cheers", "raid_party_size", "health_multi", "multiplayer_health_multi", "shiny_rate", "currency", "max_catches", "script", "raid_ai", "marks", "lives", "players_share_lives", "energy", "required_damage", "catch_rate", "battle_format");
-  private static final Set<String> RAID = Set.of("id", "displayName", "mode", "boss", "duel", "limits");
-  private static final Set<String> DUEL = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "phases");
+  private static final Set<String> RAID = Set.of("id", "displayName", "mode", "boss", "duel", "limits", "extraRewards");
+  private static final Set<String> DUEL = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "phases", "minPlayerLevel", "minArmor");
 
   public enum Mode { DUEL, BATTLE }
 
   public record Entrance(String dimension, double x, double y, double z, float yaw) {}
 
   /** One raid of the rotation. raw is exactly what is frozen into weekly-state.json, with the effective limits written in. */
-  public record Raid(String id, String displayName, Mode mode, JsonObject boss, DuelParams duel, int attemptsPerWeek, int rewardsPerWeek, JsonObject raw) {
+  public record Raid(String id, String displayName, Mode mode, JsonObject boss, DuelParams duel, int attemptsPerWeek, int rewardsPerWeek, JsonObject raw, List<LootTable.Entry> extraRewards) {
     public int tier() { return RaidTierPolicy.tierOfOrdinal(TIERS.indexOf(boss.get("raid_tier").getAsString())); }
 
     public String species() { return boss.getAsJsonObject("pokemon").get("species").getAsString(); }
@@ -79,8 +81,8 @@ public record WeeklyConfig(
   private static WeeklyConfig parse0(String json) {
     JsonObject root = object(parseJson(json), "raíz");
     unknown(root, TOP, "raíz");
-    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION)
-      throw new IllegalArgumentException("formatVersion no soportado (se esperaba " + FORMAT_VERSION + ")");
+    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() < 1 || root.get("formatVersion").getAsInt() > FORMAT_VERSION)
+      throw new IllegalArgumentException("formatVersion no soportado (esta versión llega hasta " + FORMAT_VERSION + ")");
     boolean enabled = bool(root, "enabled", false);
 
     JsonObject rot = root.has("rotation") ? object(root.get("rotation"), "rotation") : new JsonObject();
@@ -187,7 +189,12 @@ public record WeeklyConfig(
     limits.addProperty("attemptsPerWeek", attempts);
     limits.addProperty("rewardsPerWeek", rewards);
     raw.add("limits", limits);
-    return new Raid(id, display, mode, boss, duel, attempts, rewards, raw);
+    List<LootTable.Entry> extra = List.of();
+    if (o.has("extraRewards")) {
+      extra = RaidsConfig.extraTable(o.get("extraRewards"), where + ".extraRewards");
+      raw.add("extraRewards", o.get("extraRewards").deepCopy());
+    }
+    return new Raid(id, display, mode, boss, duel, attempts, rewards, raw, extra);
   }
 
   private static DuelParams duelParams(int tier, JsonObject o, String where) {
@@ -246,7 +253,7 @@ public record WeeklyConfig(
   public static String defaultJson() {
     return """
         {
-          "formatVersion": 1,
+          "formatVersion": 2,
           "enabled": false,
           "rotation": { "dayOfWeek": "MONDAY", "time": "04:00", "zone": "", "pickOrder": "SEQUENTIAL", "announce": true },
           "entrance": { "dimension": "minecraft:overworld", "x": 0.5, "y": 80.0, "z": 0.5, "yaw": 180.0 },

@@ -6,12 +6,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.zianblk.zianutilities.core.raids.DuelParams;
 import com.zianblk.zianutilities.core.raids.DuelPhase;
+import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.raids.RaidTierPolicy;
+import com.zianblk.zianutilities.neoforge.pase.RaidExtraTable;
 import com.zianblk.zianutilities.core.storage.StorageFiles;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -23,11 +24,12 @@ import java.util.TreeMap;
  */
 public record RaidsConfig(
     boolean enabled, int duelFromTier, boolean respectGenerationFilter, boolean safeRewardDelivery,
-    Map<Integer, DuelParams> tiers
+    Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards
 ) {
-  public static final int FORMAT_VERSION = 1;
+  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; a version 1 file reads as it is (all new keys optional) and is written as 2 the next time the editor saves. */
+  public static final int FORMAT_VERSION = 2;
   private static final Set<String> TOP = Set.of("formatVersion", "enabled", "duelFromTier", "respectGenerationFilter", "rewardDelivery", "tiers");
-  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases");
+  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards");
   private static final Set<String> PHASE = Set.of("hpBelow", "damageMult", "intervalMult", "radius");
 
   public static RaidsConfig defaults() {
@@ -36,6 +38,10 @@ public record RaidsConfig(
 
   public DuelParams paramsFor(int tier) {
     return tiers.getOrDefault(tier, DuelParams.defaults(tier));
+  }
+
+  public List<LootTable.Entry> extraFor(int tier) {
+    return extraRewards.getOrDefault(tier, List.of());
   }
 
   public static RaidsConfig parse(String json) {
@@ -56,8 +62,8 @@ public record RaidsConfig(
       throw new IllegalArgumentException("JSON inválido: " + broken.getMessage(), broken);
     }
     unknown(root, TOP, "raíz");
-    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION)
-      throw new IllegalArgumentException("formatVersion no soportado (se esperaba " + FORMAT_VERSION + ")");
+    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() < 1 || root.get("formatVersion").getAsInt() > FORMAT_VERSION)
+      throw new IllegalArgumentException("formatVersion no soportado (esta versión llega hasta " + FORMAT_VERSION + ")");
     boolean enabled = bool(root, "enabled", false);
     int from = root.has("duelFromTier") ? root.get("duelFromTier").getAsInt() : 5;
     if (!RaidTierPolicy.validTier(from)) throw new IllegalArgumentException("duelFromTier debe estar entre 1 y 7");
@@ -75,9 +81,16 @@ public record RaidsConfig(
       }
       if (!RaidTierPolicy.validTier(tier)) throw new IllegalArgumentException("Tier fuera de rango: " + key);
     }
-    for (int tier = RaidTierPolicy.MIN_TIER; tier <= RaidTierPolicy.MAX_TIER; tier++)
-      tiers.put(tier, tierParams(tier, given.has(String.valueOf(tier)) ? given.getAsJsonObject(String.valueOf(tier)) : null));
-    return new RaidsConfig(enabled, from, generation, delivery.equals("safe"), Map.copyOf(tiers));
+    Map<Integer, List<LootTable.Entry>> extra = new TreeMap<>();
+    for (int tier = RaidTierPolicy.MIN_TIER; tier <= RaidTierPolicy.MAX_TIER; tier++) {
+      JsonObject o = given.has(String.valueOf(tier)) ? given.getAsJsonObject(String.valueOf(tier)) : null;
+      tiers.put(tier, tierParams(tier, o));
+      if (o != null && o.has("extraRewards")) {
+        var table = extraTable(o.get("extraRewards"), "tier " + tier + ".extraRewards");
+        if (!table.isEmpty()) extra.put(tier, table);
+      }
+    }
+    return new RaidsConfig(enabled, from, generation, delivery.equals("safe"), Map.copyOf(tiers), Map.copyOf(extra));
   }
 
   private static DuelParams tierParams(int tier, JsonObject o) {
@@ -85,6 +98,15 @@ public record RaidsConfig(
     if (o == null) return d;
     unknown(o, TIER, "tier " + tier);
     return duelParams(tier, o, d);
+  }
+
+  /** The extra rewards of a tier or weekly raid; every problem comes out as an IllegalArgumentException that names where it is. */
+  static List<LootTable.Entry> extraTable(JsonElement element, String where) {
+    try {
+      return RaidExtraTable.parse(element, where);
+    } catch (com.zianblk.zianutilities.neoforge.LocalizedException.Argument bad) {
+      throw new IllegalArgumentException(where + ": " + bad.getMessage(), bad);
+    }
   }
 
   /** The numbers of a duel over the given defaults; the caller has already checked the keys. Shared with the weekly raid. */
@@ -105,7 +127,8 @@ public record RaidsConfig(
         o.has("attackIntervalTicks") ? o.get("attackIntervalTicks").getAsInt() : d.attackIntervalTicks(),
         o.has("telegraphTicks") ? o.get("telegraphTicks").getAsInt() : d.telegraphTicks(),
         num(o, "maxDamagePerHitFraction", d.maxDamagePerHitFraction()),
-        o.has("cooldownMinutes") ? o.get("cooldownMinutes").getAsInt() : d.cooldownMinutes(), phases);
+        o.has("cooldownMinutes") ? o.get("cooldownMinutes").getAsInt() : d.cooldownMinutes(), phases,
+        o.has("minPlayerLevel") ? o.get("minPlayerLevel").getAsInt() : d.minPlayerLevel(), o.has("minArmor") ? o.get("minArmor").getAsInt() : d.minArmor());
   }
 
   private static double num(JsonObject o, String key, double fallback) {
@@ -125,29 +148,59 @@ public record RaidsConfig(
 
   /** The file written the first time: every tier from 5 up listed with the numbers in use. */
   public static String defaultJson() {
-    var gson = new com.google.gson.GsonBuilder().setPrettyPrinting().create();
-    var root = new LinkedHashMap<String, Object>();
-    root.put("formatVersion", FORMAT_VERSION);
-    root.put("enabled", false);
-    root.put("duelFromTier", 5);
-    root.put("respectGenerationFilter", true);
-    root.put("rewardDelivery", "safe");
-    var tiers = new LinkedHashMap<String, Object>();
-    for (int tier = 5; tier <= 7; tier++) {
-      DuelParams d = DuelParams.defaults(tier);
-      var t = new LinkedHashMap<String, Object>();
-      t.put("timeLimitSeconds", d.timeLimitSeconds());
-      t.put("bossHealth", d.bossHealth());
-      t.put("bossDamage", d.bossDamage());
-      t.put("attackIntervalTicks", d.attackIntervalTicks());
-      t.put("telegraphTicks", d.telegraphTicks());
-      t.put("maxDamagePerHitFraction", d.maxDamagePerHitFraction());
-      t.put("cooldownMinutes", d.cooldownMinutes());
-      t.put("phases", d.phases());
-      tiers.put(String.valueOf(tier), t);
+    return toJson(false);
+  }
+
+  /** The canonical file text (what the editor writes): every tier with every field, so what the admin sees is what runs. */
+  public String toJson() {
+    return gson().toJson(doc(this, true)) + "\n";
+  }
+
+  private static com.google.gson.Gson gson() {
+    return new com.google.gson.GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+  }
+
+  private static String toJson(boolean allTiers) {
+    RaidsConfig d = parse("{\"formatVersion\":" + FORMAT_VERSION + "}");
+    return gson().toJson(doc(d, allTiers)) + "\n";
+  }
+
+  /** The config as a JSON document with every field written; only the default file leaves out tiers 1 to 4. */
+  public static JsonObject doc(RaidsConfig c, boolean allTiers) {
+    var root = new JsonObject();
+    root.addProperty("formatVersion", FORMAT_VERSION);
+    root.addProperty("enabled", c.enabled());
+    root.addProperty("duelFromTier", c.duelFromTier());
+    root.addProperty("respectGenerationFilter", c.respectGenerationFilter());
+    root.addProperty("rewardDelivery", c.safeRewardDelivery() ? "safe" : "raiddens");
+    var tiers = new JsonObject();
+    for (int tier = allTiers ? RaidTierPolicy.MIN_TIER : 5; tier <= RaidTierPolicy.MAX_TIER; tier++) {
+      DuelParams d = c.paramsFor(tier);
+      var t = new JsonObject();
+      t.addProperty("timeLimitSeconds", d.timeLimitSeconds());
+      t.addProperty("bossHealth", d.bossHealth());
+      t.addProperty("bossDamage", d.bossDamage());
+      t.addProperty("attackIntervalTicks", d.attackIntervalTicks());
+      t.addProperty("telegraphTicks", d.telegraphTicks());
+      t.addProperty("maxDamagePerHitFraction", d.maxDamagePerHitFraction());
+      t.addProperty("cooldownMinutes", d.cooldownMinutes());
+      t.addProperty("minPlayerLevel", d.minPlayerLevel());
+      t.addProperty("minArmor", d.minArmor());
+      var phases = new JsonArray();
+      for (DuelPhase p : d.phases()) {
+        var o = new JsonObject();
+        o.addProperty("hpBelow", p.hpBelow());
+        o.addProperty("damageMult", p.damageMult());
+        o.addProperty("intervalMult", p.intervalMult());
+        o.addProperty("radius", p.radius());
+        phases.add(o);
+      }
+      t.add("phases", phases);
+      t.add("extraRewards", RaidExtraTable.toJson(c.extraFor(tier)));
+      tiers.add(String.valueOf(tier), t);
     }
-    root.put("tiers", tiers);
-    return gson.toJson(root) + "\n";
+    root.add("tiers", tiers);
+    return root;
   }
 
   public static RaidsConfig load(Path path) throws IOException {

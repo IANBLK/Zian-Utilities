@@ -85,7 +85,7 @@ class WeeklyConfigTest {
     @Test void failsClosedOnAnythingItDoesNotUnderstand() {
         String ok = raid("a", "");
         for (String bad : new String[] {
-            "not json", "[]", "{}", "{\"formatVersion\":2,\"raids\":[]}", "{\"formatVersion\":1,\"surprise\":1}",
+            "not json", "[]", "{}", "{\"formatVersion\":3,\"raids\":[]}", "{\"formatVersion\":1,\"surprise\":1}",
             file("\"enabled\":\"yes\",", ok), file("\"enabled\":true,", ""),
             file("\"rotation\":{\"dayOfWeek\":\"FUNDAY\"},", ok), file("\"rotation\":{\"time\":\"25:99\"},", ok),
             file("\"rotation\":{\"zone\":\"Mars/Olympus\"},", ok), file("\"rotation\":{\"pickOrder\":\"CHAOS\"},", ok),

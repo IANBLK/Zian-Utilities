@@ -6,9 +6,16 @@ import java.util.List;
 /** Scripted boss numbers for one tier. Everything is validated here so the engine never sees bad values. */
 public record DuelParams(
     int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks,
-    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases
+    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor
 ) {
+    /** Without requirements (0 = none): how every config written before the editor reads. */
+    public DuelParams(int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks, double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases) {
+        this(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, cooldownMinutes, phases, 0, 0);
+    }
+
     public DuelParams {
+        if (minPlayerLevel < 0 || minPlayerLevel > 1000) throw new IllegalArgumentException("minPlayerLevel must be 0..1000");
+        if (minArmor < 0 || minArmor > 40) throw new IllegalArgumentException("minArmor must be 0..40");
         if (timeLimitSeconds < 10 || timeLimitSeconds > 3600) throw new IllegalArgumentException("timeLimitSeconds must be 10..3600");
         if (!(bossHealth >= 1 && bossHealth <= 1_000_000)) throw new IllegalArgumentException("bossHealth must be 1..1000000");
         if (!(bossDamage >= 0.5 && bossDamage <= 1000)) throw new IllegalArgumentException("bossDamage must be 0.5..1000");
@@ -23,7 +30,7 @@ public record DuelParams(
 
     /** The weekly raid has its own attempt limits, so the per-tier cooldown does not apply to it. */
     public DuelParams withoutCooldown() {
-        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases);
+        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases, minPlayerLevel, minArmor);
     }
 
     public static List<DuelPhase> defaultPhases() {
