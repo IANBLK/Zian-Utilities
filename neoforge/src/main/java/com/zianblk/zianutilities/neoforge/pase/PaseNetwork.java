@@ -320,7 +320,7 @@ public final class PaseNetwork {
           if (a.season == 1 && !PaseScreenModel.previousOffered(PaseModule.store.get(p.getUUID()), PaseModule.config.rules(), prev)) throw new IllegalArgumentException("previous season not offered");
           String id = a.season == 0 ? PaseModule.seasons.current().id() : prev.id();
           var track = PaseScreenModel.checkClaim(PaseModule.config.rules(), a.season == 0, PaseModule.store.get(p.getUUID()).premium.contains(id), a.track, a.level);
-          var report = PaseRewards.claim(p, com.zianblk.zianutilities.core.pase.PrizeClaimer.only(id, track, a.level));
+          var report = PaseCommands.claimReport(p, failure -> p.sendSystemMessage(Messages.format(failure)), com.zianblk.zianutilities.core.pase.PrizeClaimer.only(id, track, a.level));
           if (report != null) roulette = PaseScreenModel.roulette(report, PaseRewards.rewardsOf(id), PaseModule.config.rouletteEnabled());
         }
         case KIND_DELIVER -> PaseSources.deliver(p, a.mission);
