@@ -168,7 +168,7 @@ public final class PaseNetwork {
       return new Mission(b.readUtf(ID_MAX), types[bounded(b.readVarInt(), types.length - 1)], ComponentSerialization.STREAM_CODEC.decode(b), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean());
     }
 
-    private static void writeReward(RegistryFriendlyByteBuf b, Reward r) {
+    static void writeReward(RegistryFriendlyByteBuf b, Reward r) {
       b.writeVarInt(r.kind().ordinal());
       b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
@@ -185,7 +185,7 @@ public final class PaseNetwork {
       }
     }
 
-    private static Reward readReward(RegistryFriendlyByteBuf b) {
+    static Reward readReward(RegistryFriendlyByteBuf b) {
       Kind kind = Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)];
       String text = b.readUtf(PaseScreenModel.MAX_TEXT);
       long amount = b.readVarLong();

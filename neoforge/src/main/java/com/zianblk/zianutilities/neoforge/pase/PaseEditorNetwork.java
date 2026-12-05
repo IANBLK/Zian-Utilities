@@ -21,8 +21,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public final class PaseEditorNetwork {
   static final int MAX_LEVELS = 10_000, MAX_ROWS = 200, TEXT = 8000, ID = 64;
   public static final byte ADD = 1, REMOVE = 2, MOVE = 3, WEIGHT = 4, ACTIVE = 5, QUANTITY = 6, SAVE = 7, UNDO = 8, DISCARD = 9, CLOSE = 10, REFRESH = 11, ENABLE = 12, CMD_VIEW = 13, CMD_ADD = 14, CMD_REMOVE = 15;
+  /** Calendar actions: C_ENABLE and C_STREAK take 0/1 in {@code value}, C_CYCLE 7 or 28, C_FINISH 0 restart / 1 hold, C_BIG toggles the day in {@code level}, C_MINUTES takes the minutes. */
+  public static final byte C_ENABLE = 30, C_CYCLE = 31, C_BIG = 32, C_MINUTES = 33, C_STREAK = 34, C_FINISH = 35;
   /** The tracks of an action: the ordinal of SeasonDraft.Track. */
   public static final byte FREE = 0, PREMIUM = 1, LOOT = 2, DAILY = 3, WEEKLY = 4, SETTINGS = 5;
+  /** The calendar tabs of the editor: its days (like a free track) and its settings. */
+  public static final byte CAL_DAYS = 6, CAL_SET = 7;
   /** Mission and settings actions (the track says which pool). M_ADD/M_EDIT: {@code text} is the mission as JSON; M_NUM: {@code text} is the field (weight, target, xp); M_SETTING: {@code text} is the name in the file; M_DIM: {@code text} is the dimension, {@code value} 1 = open. */
   public static final byte M_REMOVE = 20, M_NUM = 21, M_ACTIVE = 22, M_SETTING = 23, M_DIM = 24, M_ADD = 25, M_EDIT = 26;
   /** The kind of a row: the ordinal of PaseReward.Kind (ITEM, COINS, POKEMON, COMMAND, RANDOM). For POKEMON and RANDOM {@code text} is the reward as light JSON (no components). */
@@ -42,9 +46,14 @@ public final class PaseEditorNetwork {
   public record MissionsView(List<MissionRow> daily, List<MissionRow> weekly, int perDay, int perWeek, int dailyCap, int dailyCapMax, int weeklyCap, int resetHour, int resetMinute, int resetDay,
       boolean roulette, List<String> unlocked, List<String> known, int eligibleDaily, int eligibleWeekly, boolean dirty, int invalid, String firstProblem, List<String> settingProblems, String unavailable) {}
 
+  /** The calendar draft's settings. {@code problem} is a Tr.enc text, empty when the calendar file can be edited. */
+  public record CalView(boolean enabled, int cycleDays, boolean streak, boolean hold, int minOnline, List<Integer> bigDays, String problem) {
+    public static final CalView NONE = new CalView(false, 28, true, false, 0, List.of(7, 14, 21, 28), "");
+  }
+
   /** {@code notice} is a Tr.enc text answering the last action ({@code ok} false = it was refused); {@code invalid} counts the rows that stop a save. */
   public record State(String session, String seasonId, int levelCap, int extraEvery, boolean op4, boolean dirty, List<LevelView> levels, List<RowView> loot,
-      int invalid, String firstProblem, String notice, boolean ok, MissionsView missions, boolean active, List<String> commands) implements CustomPacketPayload {
+      int invalid, String firstProblem, String notice, boolean ok, MissionsView missions, boolean active, List<String> commands, CalView cal) implements CustomPacketPayload {
     public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_editor_state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
@@ -69,6 +78,14 @@ public final class PaseEditorNetwork {
       writeMissions(b, s.missions);
       b.writeBoolean(s.active);
       writeStrings(b, s.commands);
+      b.writeBoolean(s.cal.enabled);
+      b.writeVarInt(s.cal.cycleDays);
+      b.writeBoolean(s.cal.streak);
+      b.writeBoolean(s.cal.hold);
+      b.writeVarInt(s.cal.minOnline);
+      b.writeVarInt(s.cal.bigDays.size());
+      for (int d : s.cal.bigDays) b.writeVarInt(d);
+      b.writeUtf(s.cal.problem, TEXT);
     }
 
     private static void writeMissions(RegistryFriendlyByteBuf b, MissionsView m) {
@@ -134,6 +151,16 @@ public final class PaseEditorNetwork {
       return new MissionsView(daily, weekly, perDay, perWeek, dailyCap, dailyCapMax, weeklyCap, hour, minute, day, roulette, unlocked, known, eligibleDaily, eligibleWeekly, dirty, invalid, first, readStrings(b), b.readUtf(TEXT));
     }
 
+    private static CalView readCal(RegistryFriendlyByteBuf b) {
+      boolean enabled = b.readBoolean();
+      int cycle = b.readVarInt();
+      boolean streak = b.readBoolean(), hold = b.readBoolean();
+      int minutes = b.readVarInt(), n = bounded(b.readVarInt(), 28);
+      List<Integer> big = new ArrayList<>();
+      for (int i = 0; i < n; i++) big.add(b.readVarInt());
+      return new CalView(enabled, cycle, streak, hold, minutes, List.copyOf(big), b.readUtf(TEXT));
+    }
+
     private static State read(RegistryFriendlyByteBuf b) {
       String session = b.readUtf(36), seasonId = b.readUtf(ID);
       int cap = b.readVarInt(), every = b.readVarInt();
@@ -142,7 +169,7 @@ public final class PaseEditorNetwork {
       List<LevelView> levels = new ArrayList<>();
       for (int i = 0; i < n; i++) levels.add(new LevelView(b.readVarInt(), readRows(b), readRows(b)));
       List<RowView> loot = readRows(b);
-      return new State(session, seasonId, cap, every, op4, dirty, List.copyOf(levels), loot, b.readVarInt(), b.readUtf(TEXT), b.readUtf(TEXT), b.readBoolean(), readMissions(b), b.readBoolean(), readStrings(b));
+      return new State(session, seasonId, cap, every, op4, dirty, List.copyOf(levels), loot, b.readVarInt(), b.readUtf(TEXT), b.readUtf(TEXT), b.readBoolean(), readMissions(b), b.readBoolean(), readStrings(b), readCal(b));
     }
 
     private static void writeRows(RegistryFriendlyByteBuf b, List<RowView> rows) {
@@ -204,7 +231,7 @@ public final class PaseEditorNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-editor-3").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-editor-4").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseEditorScreen.receive(state));
     r.playToServer(Open.TYPE, Open.CODEC, (open, ctx) -> {
       if (ctx.player() instanceof ServerPlayer p) PaseEditor.open(p);

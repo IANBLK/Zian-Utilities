@@ -6,6 +6,7 @@ import com.cobblemon.mod.common.pokemon.Species;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.zianblk.zianutilities.core.generation.SpawnDecision;
+import com.zianblk.zianutilities.core.pase.CalendarEngine;
 import com.zianblk.zianutilities.core.pase.PaseReward;
 import com.zianblk.zianutilities.core.pase.PlayerPase;
 import com.zianblk.zianutilities.core.pase.Prize;
@@ -202,7 +203,8 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
   /** The Pokemon of a prize with its species already chosen (z.detail), at the level the cap allows. */
   static Pokemon build(ServerPlayer player, Prize z, SeasonRewards season) {
     var spec = z.reward.pokemon();
-    int level = spec.ignoreLevelCap() ? spec.level() : Math.min(spec.level(), Math.min(season.levelCap(), RctLevelCap.of(player)));
+    /* A calendar prize has no season: only the trainer cap of RCT limits it. */
+    int level = spec.ignoreLevelCap() ? spec.level() : Math.min(spec.level(), Math.min(season == null ? 100 : season.levelCap(), RctLevelCap.of(player)));
     long seed = com.zianblk.zianutilities.core.pase.LootTable.seed(player.getUUID(), z.id, 1);
     return PaseMons.build(z.detail, level, spec.ivs(), spec.ivMin(), spec.ivMax(), spec.minPerfectIvs(), spec.alpha(), spec.shiny(), pokemonId(player.getUUID(), z), seed, player.getUUID());
   }
@@ -211,9 +213,11 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
 
   @Override
   public String check(Prize z) {
-    SeasonRewards season = PaseRewards.rewardsOf(z.seasonId);
-    if (season == null) return "CONFIG_INVALID";
-    if (z.premiumOnly() && !PaseModule.store.get(player.getUUID()).premium.contains(z.seasonId)) return "NO_PREMIUM";
+    if (!CalendarEngine.isCalendarPrize(z)) {
+      SeasonRewards season = PaseRewards.rewardsOf(z.seasonId);
+      if (season == null) return "CONFIG_INVALID";
+      if (z.premiumOnly() && !PaseModule.store.get(player.getUUID()).premium.contains(z.seasonId)) return "NO_PREMIUM";
+    }
     switch (z.reward.kind()) {
       case ITEM -> {
         try {
@@ -312,7 +316,7 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
   // ---------------------------------------------------------------- Pokemon
 
   private PrizeClaimer.Outcome givePokemon(Prize z) throws Exception {
-    SeasonRewards season = PaseRewards.rewardsOf(z.seasonId);
+    SeasonRewards season = CalendarEngine.isCalendarPrize(z) ? null : PaseRewards.rewardsOf(z.seasonId);
     var step = PokemonDelivery.deliver(player, pokemonId(player.getUUID(), z), () -> build(player, z, season), (phase, reason) -> { });
     if (step == PokemonDelivery.Step.BLOCKED) return PrizeClaimer.Outcome.blocked("PC_FULL");
     SINCE.put(player.getUUID() + "|" + z.id, System.currentTimeMillis());
@@ -346,34 +350,36 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
 
   /** Every few seconds: Pokemon of online players still waiting for their read-back proof. */
   static void proveAll() {
-    for (ServerPlayer sp : new ArrayList<>(PaseModule.server.getPlayerList().getPlayers())) {
-      PlayerPase p = PaseModule.store.get(sp.getUUID());
-      if (p.locked) continue;
-      boolean changed = false;
-      for (Prize z : new ArrayList<>(p.prizes.values())) {
-        if (z.state != Prize.State.DELIVERING || z.reward.kind() != PaseReward.Kind.POKEMON) continue;
-        try {
-          boolean timedOut = System.currentTimeMillis() - SINCE.computeIfAbsent(sp.getUUID() + "|" + z.id, k -> System.currentTimeMillis()) > PROOF_MILLIS;
-          var o = prove(sp, z, timedOut);
-          if (o.state() == Prize.State.DELIVERING) continue;
-          z.state = o.state();
-          z.reason = o.reason();
-          z.updated = PaseModule.CLOCK.millis();
-          SINCE.remove(sp.getUUID() + "|" + z.id);
-          changed = true;
-          if (o.state() == Prize.State.DELIVERED) sp.sendSystemMessage(Messages.format(PaseMessages.rewardClaimed(describe(z, sp.registryAccess(), PaseSources.lang(sp)))));
-          else PaseModule.LOG.warn("El Pokémon del premio {} de {} no se pudo comprobar y queda por revisar ({})", z.id, p.id, o.reason());
-        } catch (Exception failure) {
-          PaseModule.LOG.error("Comprobación del premio {} de {} fallida; se reintenta", z.id, p.id, failure);
-        }
+    for (ServerPlayer sp : new ArrayList<>(PaseModule.server.getPlayerList().getPlayers())) proveFor(sp, PaseModule.store.get(sp.getUUID()), PaseModule.store::saveNow);
+  }
+
+  /** The same for one journal (the pass or the calendar of that player), saved with {@code save}. */
+  static void proveFor(ServerPlayer sp, PlayerPase p, PrizeClaimer.Saver save) {
+    if (p.locked) return;
+    boolean changed = false;
+    for (Prize z : new ArrayList<>(p.prizes.values())) {
+      if (z.state != Prize.State.DELIVERING || z.reward.kind() != PaseReward.Kind.POKEMON) continue;
+      try {
+        boolean timedOut = System.currentTimeMillis() - SINCE.computeIfAbsent(sp.getUUID() + "|" + z.id, k -> System.currentTimeMillis()) > PROOF_MILLIS;
+        var o = prove(sp, z, timedOut);
+        if (o.state() == Prize.State.DELIVERING) continue;
+        z.state = o.state();
+        z.reason = o.reason();
+        z.updated = PaseModule.CLOCK.millis();
+        SINCE.remove(sp.getUUID() + "|" + z.id);
+        changed = true;
+        if (o.state() == Prize.State.DELIVERED) sp.sendSystemMessage(Messages.format(PaseMessages.rewardClaimed(describe(z, sp.registryAccess(), PaseSources.lang(sp)))));
+        else PaseModule.LOG.warn("El Pokémon del premio {} de {} no se pudo comprobar y queda por revisar ({})", z.id, p.id, o.reason());
+      } catch (Exception failure) {
+        PaseModule.LOG.error("Comprobación del premio {} de {} fallida; se reintenta", z.id, p.id, failure);
       }
-      if (changed) {
-        p.dirty = true;
-        try {
-          PaseModule.store.saveNow(p);
-        } catch (java.io.IOException failure) {
-          PaseModule.LOG.error("No se pudo guardar la comprobación de premios de {}", p.id, failure);
-        }
+    }
+    if (changed) {
+      p.dirty = true;
+      try {
+        save.save(p);
+      } catch (java.io.IOException failure) {
+        PaseModule.LOG.error("No se pudo guardar la comprobación de premios de {}", p.id, failure);
       }
     }
   }

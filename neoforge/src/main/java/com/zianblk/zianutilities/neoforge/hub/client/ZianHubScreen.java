@@ -17,7 +17,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private static final int WHITE = 0xFFF4F7FA;
     private static final int MUTED = 0xFF9FAAB5;
     private final ZianHubNetwork.State state;
-    private StyledButton questsButton, paseButton, editorButton;
+    private StyledButton questsButton, paseButton, editorButton, calendarButton;
 
     public ZianHubScreen(ZianHubNetwork.State state) {
         super(Component.translatableWithFallback("ui.zianutilities.a70668d5b7db", "Zian Utilities"));
@@ -72,6 +72,9 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         paseButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase.open", "Abrir pase"), ZianHubNetwork::requestPase));
         paseButton.active = state.paseEnabled();
+        calendarButton = addRenderableWidget(new StyledButton(thirdX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.calendar.open", "Abrir diario"), ZianHubNetwork::requestCalendar));
+        calendarButton.active = state.calendarEnabled();
         editorButton = null;
         if (isOp()) editorButton = addRenderableWidget(new StyledButton(secondX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
@@ -95,7 +98,10 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         drawCard(graphics, thirdX(), firstY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
         drawCard(graphics, firstX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         if (isOp()) drawCard(graphics, secondX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
+        drawCard(graphics, thirdX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawPaseContent(graphics);
+        card(graphics, thirdX(), rowTwoY(), new ItemStack(Items.CLOCK), Component.translatableWithFallback("zianutilities.hub.calendar.title", "Diario del entrenador"),
+            Component.translatableWithFallback("zianutilities.hub.calendar.desc", "Entra cada día y reclama tu premio"), state.calendarEnabled());
         drawQuestContent(graphics);
         drawGachaContent(graphics);
         drawBreedingContent(graphics);
@@ -103,6 +109,8 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         renderWidgets(graphics, mouseX, mouseY, partialTick);
         if (!state.paseEnabled() && paseButton != null && paseButton.isMouseOver(mouseX, mouseY))
             queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")), paseButton.getX(), paseButton.getY(), paseButton.getWidth(), paseButton.getHeight());
+        if (!state.calendarEnabled() && calendarButton != null && calendarButton.isMouseOver(mouseX, mouseY))
+            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.calendar.off_tip", "El Diario del entrenador está apagado en este servidor")), calendarButton.getX(), calendarButton.getY(), calendarButton.getWidth(), calendarButton.getHeight());
     }
 
     private void drawPaseContent(GuiGraphics graphics) {
