@@ -37,8 +37,8 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int cardHeight() { return 168; }
 
-    /** The second row (pass and its editor): same columns and button height, shorter cards. */
-    private int rowTwoHeight() { return 104; }
+    /** The second row (pass and its editor): the very same card size and inner layout as the first. */
+    private int rowTwoHeight() { return cardHeight(); }
 
     private int rowTwoY() { return firstY() + cardHeight() + 12; }
 
@@ -51,7 +51,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         return (width - 3 * cardWidth() - 24) / 2;
     }
 
-    private int firstY() { return Math.max(44, (height - cardHeight() - 12 - rowTwoHeight() - 30) / 2); }
+    private int firstY() { return 44; }
 
     private int secondX() { return firstX() + cardWidth() + 12; }
 
@@ -59,7 +59,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private int thirdX() { return secondX() + cardWidth() + 12; }
 
     @Override
-    protected void init() {fitViewport(600,360);
+    protected void init() {fitViewport(600, 44 + 2 * 168 + 12 + 40);
         int w = cardWidth();
         questsButton = addRenderableWidget(new StyledButton(firstX() + 10,
             firstY() + cardHeight() - 29, w - 20, 19,
@@ -113,13 +113,13 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         int x = firstX(), y = rowTwoY();
         graphics.renderItem(new ItemStack(Items.NETHER_STAR), x + 11, y + 11);
         graphics.drawString(font, Component.translatableWithFallback("zianutilities.hub.pase.title", "Pase de batalla"), x + 35, y + 13, WHITE, false);
-        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase.desc", "Misiones, niveles y premios de la temporada."), x + 11, y + 34, cardWidth() - 22, MUTED);
-        status(graphics, x, y, state.paseEnabled(), rowTwoHeight());
+        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase.desc", "Misiones, niveles y premios de la temporada."), x + 11, y + 40, cardWidth() - 22, MUTED);
+        status(graphics, x, y, state.paseEnabled());
         if (!isOp()) return;
         x = secondX();
         graphics.renderItem(new ItemStack(Items.WRITABLE_BOOK), x + 11, y + 11);
         graphics.drawString(font, Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"), x + 35, y + 13, WHITE, false);
-        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase_editor.desc", "Premios, misiones y ajustes. Solo OP."), x + 11, y + 34, cardWidth() - 22, MUTED);
+        graphics.drawWordWrap(font, Component.translatableWithFallback("zianutilities.hub.pase_editor.desc", "Premios, misiones y ajustes. Solo OP."), x + 11, y + 40, cardWidth() - 22, MUTED);
     }
 
     private void drawQuestContent(GuiGraphics graphics) {

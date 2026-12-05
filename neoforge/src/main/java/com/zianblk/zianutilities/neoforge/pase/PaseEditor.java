@@ -215,6 +215,8 @@ final class PaseEditor {
         /* A new row never gets the exception for commands already in the file: it would let an OP 2 duplicate one. */
         Problem bad = check(p, s, r, Set.of());
         if (bad == null && r.kind() == PaseReward.Kind.COMMAND) bad = RewardChecks.checkForAdd(r, p.hasPermissions(4), PaseRewards.commands());
+        /* Only a new row must leave a species to give: the rows already in the file are not blocked for it (the generation filter can change). */
+        if (bad == null && PaseDelivery.speciesProblem(r) instanceof LocalizedException.Info info) bad = new Problem(-1, info.key(), info.es(), java.util.Arrays.stream(info.args()).map(o -> o instanceof Number ? o : (Object) String.valueOf(o)).toList());
         if (bad != null) return Notice.fail(bad);
         /* A reward added now is not owed to players who already reached that level (rule 7): the planner compares this with the level event. */
         if (track != Track.LOOT) r = r.withAddedAt(PaseModule.CLOCK.millis());
@@ -355,7 +357,6 @@ final class PaseEditor {
       if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.get(id) == Items.AIR) return new Problem(-1, RewardChecks.ERR_ITEM, RewardChecks.ES_ITEM, List.of(r.item()));
     }
     RuntimeException other = PaseDelivery.validate(r, p.registryAccess(), whitelist);
-    if (other == null) other = PaseDelivery.speciesProblem(r);
     if (other == null) return null;
     if (other instanceof LocalizedException.Info info) {
       List<Object> args = new ArrayList<>();
