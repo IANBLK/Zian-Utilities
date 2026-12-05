@@ -1182,5 +1182,19 @@
   "zianutilities.pase.editor.dim_nether": "Nether",
   "zianutilities.pase.editor.dim_end": "End",
   "zianutilities.pase.editor.add_challenge": "+ Challenge",
-  "zianutilities.pase.editor.form_new_challenge": "New challenge"
+  "zianutilities.pase.editor.form_new_challenge": "New challenge",
+  "zianutilities.pase.activation.no_server": "The server has not started the pass yet",
+  "zianutilities.pase.activation.already_on": "The pass was already on",
+  "zianutilities.pase.activation.already_off": "The pass was already off",
+  "zianutilities.pase.activation.failed": "The pass could not be changed: the previous file is kept (%s)",
+  "zianutilities.pase.activation.on": "Pass turned on: players now earn XP",
+  "zianutilities.pase.activation.off": "Pass turned off: nobody earns XP; player data is kept",
+  "zianutilities.pase.activation.confirm_off": "Players will stop earning XP and no rewards are given. Press \"Pass on\" again to turn it off",
+  "zianutilities.pase.activation.confirm_cmd": "Players will stop earning XP. To turn the pass off type /ZianUtilities pase admin desactivar confirmar",
+  "zianutilities.pase.editor.pass_off": "The pass is off: turn it on in Settings to edit the rest",
+  "zianutilities.pase.editor.set_enabled": "Pass on",
+  "zianutilities.pase.editor.set_enabled_tip": "Turns the pass on or off. Off, nobody earns XP or rewards, but player data is kept. Turning it off asks to confirm",
+  "zianutilities.pase.editor.title_off": "Pass editor · off",
+  "zianutilities.pase.editor.pass_off_notice": "The pass is off: nobody earns XP. Turn it on here to edit rewards and missions",
+  "zianutilities.pase.editor.head_settings_off": "Settings · the other tabs unlock with the pass"
 }

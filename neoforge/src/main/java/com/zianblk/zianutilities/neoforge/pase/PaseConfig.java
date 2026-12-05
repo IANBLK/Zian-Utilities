@@ -363,6 +363,14 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     }
   }
 
+  /** The file text with only "enabled" changed (the rest is kept); the caller parses it again before writing. */
+  static String withEnabled(String original, boolean enabled) {
+    JsonObject root = JsonParser.parseString(original).getAsJsonObject();
+    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION) throw new IllegalArgumentException("El archivo del pase no está en la versión " + FORMAT_VERSION);
+    root.addProperty("enabled", enabled);
+    return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root) + "\n";
+  }
+
   static void writeAtomic(Path path, String text) throws IOException {
     StorageFiles.createDirectories(path.getParent());
     Path temp = StorageFiles.createTempFile(path.getParent(), "zianutilities-pase-", ".tmp");

@@ -272,6 +272,7 @@ final class PaseMissionsEditor {
   private static final MissionsView EMPTY = new MissionsView(List.of(), List.of(), 0, 0, 0, 0, 0, 0, 0, 1, false, List.of(), List.of(), 0, 0, false, 0, "", NO_PROBLEMS, "");
 
   static MissionsView view(Session s) {
+    if (s.draft == null || !PaseModule.active()) return EMPTY;
     if (s.mdraft == null) return new MissionsView(List.of(), List.of(), 0, 0, 0, 0, 0, 0, 0, 1, false, List.of(), List.of(), 0, 0, false, 0, "", NO_PROBLEMS, s.mProblem.isEmpty() ? "-" : s.mProblem);
     if (!s.missionsFocus) return EMPTY;
     var d = s.mdraft;

@@ -53,7 +53,7 @@ final class PaseEditor {
 
   static final class Session {
     final UUID token = UUID.randomUUID();
-    final String seasonId;
+    String seasonId;
     SeasonDraft draft;
     /** The file as it was read: a save refuses to overwrite a file somebody else changed meanwhile. */
     String fileText;
@@ -78,16 +78,12 @@ final class PaseEditor {
     }
   }
 
-  private static boolean allowed(ServerPlayer p) { return PaseModule.active() && UtilitiesPermissions.opOnly(p, "admin.pase"); }
+  private static boolean allowed(ServerPlayer p) { return PaseModule.server != null && UtilitiesPermissions.opOnly(p, "admin.pase"); }
 
   private static void tell(ServerPlayer p, net.minecraft.network.chat.Component c) { p.sendSystemMessage(Messages.format(c)); }
 
   static void open(ServerPlayer p) {
     try {
-      if (!PaseModule.active()) {
-        tell(p, PaseMessages.off(PaseModule.problem));
-        return;
-      }
       if (!allowed(p)) {
         tell(p, Tr.c("zianutilities.pase.editor.no_permission", "Solo los OP pueden editar los premios del pase.").withStyle(ChatFormatting.RED));
         return;
@@ -97,7 +93,8 @@ final class PaseEditor {
         return;
       }
       SESSIONS.keySet().removeIf(id -> PaseModule.server.getPlayerList().getPlayer(id) == null);
-      Session s = load(PaseModule.seasons.current().id());
+      /* With the pass off the editor still opens: only the settings tab, to turn it on. */
+      Session s = PaseModule.active() ? load(PaseModule.seasons.current().id()) : new Session("", System.currentTimeMillis());
       s.seen = System.currentTimeMillis();
       SESSIONS.put(p.getUUID(), s);
       p.closeContainer();
@@ -186,6 +183,8 @@ final class PaseEditor {
   }
 
   private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    if (a.op() == PaseEditorNetwork.ENABLE) return enable(p, s, a.value() != 0);
+    if (!PaseModule.active() || s.draft == null) return a.op() == PaseEditorNetwork.REFRESH ? Notice.NONE : Notice.fail("zianutilities.pase.editor.pass_off", "El pase está apagado: actívalo en Ajustes para editar el resto");
     s.missionsFocus = a.track() >= PaseEditorNetwork.DAILY;
     if (a.track() >= PaseEditorNetwork.DAILY || a.op() >= PaseEditorNetwork.M_REMOVE) return PaseMissionsEditor.apply(p, s, a);
     Track[] tracks = Track.values();
@@ -243,6 +242,32 @@ final class PaseEditor {
       }
       default -> throw new IllegalArgumentException("op " + a.op());
     }
+  }
+
+  /** Turns the pass on or off. Turning it off needs a second press (the players stop earning XP); the editor then shows the new state. */
+  private static Notice enable(ServerPlayer p, Session s, boolean on) throws IOException {
+    if (!on && PaseModule.active() && !"off".equals(s.confirmed)) {
+      s.confirmed = "off";
+      return Notice.fail("zianutilities.pase.activation.confirm_off", "Los jugadores dejarán de ganar XP y no se reparten premios. Pulsa «Pase activo» otra vez para apagarlo");
+    }
+    s.confirmed = null;
+    Notice n = PaseActivation.set(on, p.getUUID(), p.getGameProfile().getName());
+    if (!n.ok()) return n;
+    if (PaseModule.active()) {
+      Session fresh = load(PaseModule.seasons.current().id());
+      s.seasonId = fresh.seasonId;
+      s.draft = fresh.draft;
+      s.fileText = fresh.fileText;
+      s.existingCommands = fresh.existingCommands;
+      s.mdraft = fresh.mdraft;
+      s.configText = fresh.configText;
+      s.mProblem = fresh.mProblem;
+      s.focusLevel = fresh.focusLevel;
+    } else {
+      s.draft = null;
+      s.mdraft = null;
+    }
+    return n;
   }
 
   /** Only items, coins and commands can be created from the screen; the reward comes as the season file writes it. */
@@ -397,6 +422,7 @@ final class PaseEditor {
   }
 
   private static PaseEditorNetwork.State state(ServerPlayer p, Session s, String notice, boolean ok) {
+    if (s.draft == null || !PaseModule.active()) return new PaseEditorNetwork.State(s.token.toString(), "", 0, 0, p.hasPermissions(4), false, List.of(), List.of(), 0, "", notice, ok, PaseMissionsEditor.view(s), false);
     var found = s.draft.validate(r -> check(p, s, r));
     Map<String, Problem> problems = new HashMap<>();
     for (var l : found) problems.putIfAbsent(l.track() + "|" + l.level() + "|" + l.problem().row(), l.problem());
@@ -408,6 +434,6 @@ final class PaseEditor {
     }
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
-        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s));
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s), true);
   }
 }

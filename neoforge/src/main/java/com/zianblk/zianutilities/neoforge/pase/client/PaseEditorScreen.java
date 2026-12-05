@@ -61,6 +61,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     super(Component.translatableWithFallback("zianutilities.pase.editor.title", "Editor de premios"));
     this.state = state;
     level = state.levels().isEmpty() ? 1 : state.levels().get(0).level();
+    if (!state.active()) tab = 5;
   }
 
   public static void receive(PaseEditorNetwork.State state) {
@@ -201,16 +202,16 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     int invalid = groupM() ? mv().invalid() : state.invalid();
     if (invalid > 0) saveTip = List.of(Component.literal(Tr.s("zianutilities.pase.editor.save_blocked", "Corrige las filas no válidas para poder guardar")));
     else if (!dirty) saveTip = List.of(Component.literal(Tr.s("zianutilities.pase.editor.save_none", "No hay cambios que guardar")));
-    add(new Btn(rx, hy, 80, Tr.s("zianutilities.pase.editor.save", "Guardar"), true, dirty && invalid == 0, () -> act(PaseEditorNetwork.SAVE, 0, 0, ""), saveTip));
+    add(new Btn(rx, hy, 80, Tr.s("zianutilities.pase.editor.save", "Guardar"), true, dirty && invalid == 0 && state.active(), () -> act(PaseEditorNetwork.SAVE, 0, 0, ""), saveTip));
     rx -= GAP + 76;
-    add(new Btn(rx, hy, 76, Tr.s("zianutilities.pase.editor.undo", "Deshacer"), false, true, () -> act(PaseEditorNetwork.UNDO, 0, 0, ""),
+    add(new Btn(rx, hy, 76, Tr.s("zianutilities.pase.editor.undo", "Deshacer"), false, state.active(), () -> act(PaseEditorNetwork.UNDO, 0, 0, ""),
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.undo_tip", "Vuelve al archivo anterior al último guardado")))));
     int ty = tabY(), tx = x;
     String[] tabs = {Tr.s("zianutilities.pase.editor.tab_free", "Gratis"), Tr.s("zianutilities.pase.editor.tab_premium", "Premium"), Tr.s("zianutilities.pase.editor.tab_loot", "Extra (sorteo)"),
         Tr.s("zianutilities.pase.editor.tab_missions", "Misiones"), Tr.s("zianutilities.pase.editor.tab_weekly", "Semanales"), Tr.s("zianutilities.pase.editor.tab_settings", "Ajustes")};
     for (int i = 0; i < tabs.length; i++) {
       int t = i, tw = font.width(tabs[i]) + 2 * MARGIN + 4;
-      add(new Btn(tx, ty, tw, tabs[i], tab == i, i < 3 || !has(mv().unavailable()), () -> {
+      add(new Btn(tx, ty, tw, tabs[i], tab == i, state.active() ? i < 3 || !has(mv().unavailable()) : i == 5, () -> {
         tab = t;
         localNotice = null;
         editRow = -1;
@@ -560,6 +561,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     List<String> pr = m.settingProblems();
     String tipDay = Tr.s("zianutilities.pase.editor.set_per_day_tip", "Cuántas misiones diarias recibe cada jugador. Ej.: 4");
     List<SRow> out = new ArrayList<>();
+    out.add(new SRow(Tr.s("zianutilities.pase.editor.set_enabled", "Pase activo"), 4, "enabled", state.active() ? 1 : 0,
+        state.active() ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva"), "",
+        Tr.s("zianutilities.pase.editor.set_enabled_tip", "Enciende o apaga el pase. Apagado, nadie gana XP ni premios, pero los datos de los jugadores se conservan. Apagarlo pide confirmar"), -1));
+    if (!state.active()) return out;
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_day", "Misiones diarias por día"), 0, "perDay", m.perDay(), num(m.perDay()), pr.get(0), tipDay, 4));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_week", "Retos semanales por semana"), 0, "perWeek", m.perWeek(), num(m.perWeek()), pr.get(1),
         Tr.s("zianutilities.pase.editor.set_per_week_tip", "Cuántos retos semanales recibe cada jugador. Ej.: 3"), 3));
@@ -608,6 +613,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         }
         case 1 -> add(new Btn(x, by, SET_W, r.text, false, true, () -> act(PaseEditorNetwork.M_SETTING, 0, r.value % 7 + 1, r.key), tip));
         case 2 -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.M_SETTING, 0, r.value != 0 ? 0 : 1, r.key), tip));
+        case 4 -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.ENABLE, 0, r.value != 0 ? 0 : 1, ""), tip));
         default -> add(new Btn(x, by, SET_W, r.text, r.value != 0, true, () -> act(PaseEditorNetwork.M_DIM, 0, r.value != 0 ? 0 : 1, r.key), tip));
       }
     }
@@ -1017,7 +1023,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), hy = headY();
     int room = w - 64 - 80 - 76 - 3 * GAP;
-    String title = groupM() ? Tr.s("zianutilities.pase.editor.title_pase", "Editor del pase · %s", state.seasonId()) : Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId());
+    String title = !state.active() ? Tr.s("zianutilities.pase.editor.title_off", "Editor del pase · apagado") : groupM() ? Tr.s("zianutilities.pase.editor.title_pase", "Editor del pase · %s", state.seasonId()) : Tr.s("zianutilities.pase.editor.title_season", "Editor de premios · %s", state.seasonId());
     str(g, ellipsize(title, room - 6), x + 2, hy + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {x, hy, x + room, hy + BTN_H});
     drawNotice(g, x, w);
     int px = panelX(), pw = panelW(), py = mainY();
@@ -1103,7 +1109,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String what;
     if (tab == 3) what = Tr.s("zianutilities.pase.editor.head_daily", "Misiones diarias · en el pool: %s · disponibles: %s · por día: %s", num(mv().daily().size()), num(mv().eligibleDaily()), num(mv().perDay()));
     else if (tab == 4) what = Tr.s("zianutilities.pase.editor.head_weekly", "Retos semanales · en el pool: %s · disponibles: %s · por semana: %s", num(mv().weekly().size()), num(mv().eligibleWeekly()), num(mv().perWeek()));
-    else if (tab == 5) what = Tr.s("zianutilities.pase.editor.head_settings", "Ajustes de misiones y reinicios · el pool y los topes cuentan desde el próximo sorteo");
+    else if (tab == 5) what = state.active() ? Tr.s("zianutilities.pase.editor.head_settings", "Ajustes de misiones y reinicios · el pool y los topes cuentan desde el próximo sorteo")
+        : Tr.s("zianutilities.pase.editor.head_settings_off", "Ajustes · el resto de pestañas se activa con el pase");
     else if (loot()) what = Tr.s("zianutilities.pase.editor.head_loot", "Sorteo de los niveles extra · intervalo: %s · entradas: %s", state.extraEvery(), num(state.loot().size()));
     else if (tab == 0) what = Tr.s("zianutilities.pase.editor.head_free", "Nivel %s · pista gratis · %s de 4", level, rows().size());
     else what = Tr.s("zianutilities.pase.editor.head_premium", "Nivel %s · pista premium · %s de 4", level, rows().size());
@@ -1156,6 +1163,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     } else if (has(state.notice())) {
       text = Tr.decS(state.notice());
       color = state.ok() ? GREEN : RED;
+    } else if (!state.active()) {
+      text = Tr.s("zianutilities.pase.editor.pass_off_notice", "El pase está apagado: nadie gana XP. Actívalo aquí para editar premios y misiones");
+      color = ZianTheme.GOLD_TEXT;
     } else if (invalid > 0) {
       text = Tr.s("zianutilities.pase.editor.invalid", "Corrige para guardar (%s): %s", invalid, Tr.decS(first));
       color = RED;

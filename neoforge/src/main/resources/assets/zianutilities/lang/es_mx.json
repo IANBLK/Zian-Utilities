@@ -1182,5 +1182,19 @@
   "zianutilities.pase.editor.dim_nether": "Nether",
   "zianutilities.pase.editor.dim_end": "End",
   "zianutilities.pase.editor.add_challenge": "+ Reto",
-  "zianutilities.pase.editor.form_new_challenge": "Nuevo reto"
+  "zianutilities.pase.editor.form_new_challenge": "Nuevo reto",
+  "zianutilities.pase.activation.no_server": "El servidor todavía no ha arrancado el pase",
+  "zianutilities.pase.activation.already_on": "El pase ya estaba activo",
+  "zianutilities.pase.activation.already_off": "El pase ya estaba apagado",
+  "zianutilities.pase.activation.failed": "No se pudo cambiar el pase: se conserva el archivo anterior (%s)",
+  "zianutilities.pase.activation.on": "Pase activado: los jugadores ya ganan XP",
+  "zianutilities.pase.activation.off": "Pase apagado: nadie gana XP; los datos de los jugadores se conservan",
+  "zianutilities.pase.activation.confirm_off": "Los jugadores dejarán de ganar XP y no se reparten premios. Pulsa «Pase activo» otra vez para apagarlo",
+  "zianutilities.pase.activation.confirm_cmd": "Los jugadores dejarán de ganar XP. Para apagar el pase escribe /ZianUtilities pase admin desactivar confirmar",
+  "zianutilities.pase.editor.pass_off": "El pase está apagado: actívalo en Ajustes para editar el resto",
+  "zianutilities.pase.editor.set_enabled": "Pase activo",
+  "zianutilities.pase.editor.set_enabled_tip": "Enciende o apaga el pase. Apagado, nadie gana XP ni premios, pero los datos de los jugadores se conservan. Apagarlo pide confirmar",
+  "zianutilities.pase.editor.title_off": "Editor del pase · apagado",
+  "zianutilities.pase.editor.pass_off_notice": "El pase está apagado: nadie gana XP. Actívalo aquí para editar premios y misiones",
+  "zianutilities.pase.editor.head_settings_off": "Ajustes · el resto de pestañas se activa con el pase"
 }
