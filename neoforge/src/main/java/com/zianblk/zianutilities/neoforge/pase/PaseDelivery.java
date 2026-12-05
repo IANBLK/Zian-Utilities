@@ -79,8 +79,6 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
           var s = r.pokemon();
           if (s.species() != null && species(s.species()) == null) return PaseRewardJson.bad("unknown_species", "Especie desconocida: %s", s.species());
           for (String id : s.pool()) if (species(id) == null) return PaseRewardJson.bad("unknown_species", "Especie desconocida: %s", id);
-          if (s.species() == null && candidates(s, generationFor(s)).isEmpty())
-            return PaseRewardJson.bad("no_species", "Con esos filtros no queda ninguna especie: prueba con «Cualquiera» en legendarios o desactiva el filtro de generación");
         }
         case RANDOM -> {
           for (var e : r.table()) {
@@ -95,6 +93,23 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
     } catch (CommandSyntaxException | RuntimeException bad) {
       return PaseRewardJson.bad("bad_item", "Objeto no válido «%s»: %s", String.valueOf(r.item()), String.valueOf(bad.getMessage()));
     }
+  }
+
+  /**
+   * Only the editor asks this (a season file is not refused for it: the generation filter can change while the server runs, and the delivery already waits then):
+   * a random Pokémon whose filters leave no species, also inside a random prize. Null when it is fine.
+   */
+  static RuntimeException speciesProblem(PaseReward r) {
+    if (r.kind() == PaseReward.Kind.RANDOM) {
+      for (var e : r.table()) {
+        RuntimeException inner = speciesProblem(e.reward());
+        if (inner != null) return inner;
+      }
+      return null;
+    }
+    if (r.kind() != PaseReward.Kind.POKEMON || r.pokemon().species() != null) return null;
+    if (!candidates(r.pokemon(), generationFor(r.pokemon())).isEmpty()) return null;
+    return PaseRewardJson.bad("no_species", "Con esos filtros no queda ninguna especie: prueba con «Cualquiera» en legendarios o desactiva el filtro de generación");
   }
 
   static ItemStack stack(PaseReward r, HolderLookup.Provider registries) throws CommandSyntaxException {

@@ -355,6 +355,7 @@ final class PaseEditor {
       if (id == null || !BuiltInRegistries.ITEM.containsKey(id) || BuiltInRegistries.ITEM.get(id) == Items.AIR) return new Problem(-1, RewardChecks.ERR_ITEM, RewardChecks.ES_ITEM, List.of(r.item()));
     }
     RuntimeException other = PaseDelivery.validate(r, p.registryAccess(), whitelist);
+    if (other == null) other = PaseDelivery.speciesProblem(r);
     if (other == null) return null;
     if (other instanceof LocalizedException.Info info) {
       List<Object> args = new ArrayList<>();
