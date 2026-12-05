@@ -613,9 +613,15 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   private String extraPath() { return tab == 2 ? "tier." + tier + ".extra" : "raid." + formIdx + ".extra"; }
 
+  /** The list as it is now; a raid or tier that has none reads as an empty one (looking at a screen never changes the draft). */
   private JsonArray extraList() {
     if (tab == 4 && (formIdx < 0 || formIdx >= raidList().size())) return new JsonArray();
     if (tab == 2 && state.raids().isEmpty()) return new JsonArray();
+    JsonObject o = extraOwner();
+    return o.has("extraRewards") && o.get("extraRewards").isJsonArray() ? o.getAsJsonArray("extraRewards") : new JsonArray();
+  }
+
+  private JsonArray extraListForWrite() {
     JsonObject o = extraOwner();
     if (!o.has("extraRewards") || !o.get("extraRewards").isJsonArray()) o.add("extraRewards", new JsonArray());
     return o.getAsJsonArray("extraRewards");
@@ -730,7 +736,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     JsonObject e = new JsonObject();
     e.addProperty("weight", weight);
     e.add("reward", reward);
-    JsonArray list = extraList();
+    JsonArray list = extraListForWrite();
     if (list.size() >= 100) {
       localNotice = Tr.s("zianutilities.raids.editor.list_full", "No caben más premios en esta lista");
     } else {
