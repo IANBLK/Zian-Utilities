@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
  * client sends small actions; it answers each one with the whole draft. Whatever the client sends is checked again on the server.
  */
 public final class PaseEditorNetwork {
-  static final int MAX_LEVELS = 100, MAX_ROWS = 200, TEXT = 8000, ID = 64;
+  static final int MAX_LEVELS = 10_000, MAX_ROWS = 200, TEXT = 8000, ID = 64;
   public static final byte ADD = 1, REMOVE = 2, MOVE = 3, WEIGHT = 4, ACTIVE = 5, QUANTITY = 6, SAVE = 7, UNDO = 8, DISCARD = 9, CLOSE = 10, REFRESH = 11, ENABLE = 12, CMD_VIEW = 13, CMD_ADD = 14, CMD_REMOVE = 15;
   /** The tracks of an action: the ordinal of SeasonDraft.Track. */
   public static final byte FREE = 0, PREMIUM = 1, LOOT = 2, DAILY = 3, WEEKLY = 4, SETTINGS = 5;
