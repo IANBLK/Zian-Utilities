@@ -172,6 +172,11 @@ public final class PaseNetwork {
       b.writeVarInt(r.kind().ordinal());
       b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
+      if (r.kind() == Kind.POKEMON) {
+        b.writeVarInt(r.flags());
+        b.writeVarInt(r.ivMin());
+        b.writeVarInt(r.ivMax());
+      }
       if (r.kind() != Kind.RANDOM) return;
       b.writeVarInt(r.choices().size());
       for (PaseScreenModel.Choice c : r.choices()) {
