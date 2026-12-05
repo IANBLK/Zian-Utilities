@@ -988,6 +988,7 @@
   "zianutilities.pase.ui.tip_missing_one": "%s XP left to reach: %s",
   "zianutilities.pase.ui.tip_missing_many": "%s XP left to reach: %s",
   "zianutilities.pase.ui.tip_missing_now": "Now: %s / %s XP of this level",
+  "zianutilities.pase.ui.tip_click_claim": "Click to claim",
   "zianutilities.pase.ui.state_locked_head": "Requires the Premium Pass",
   "zianutilities.pase.ui.state_locked_shop": "It is sold in the server shop",
   "zianutilities.pase.ui.state_retry": "Could not be delivered (full inventory?): press Retry delivery",

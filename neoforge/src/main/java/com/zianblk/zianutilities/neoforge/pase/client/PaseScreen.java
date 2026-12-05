@@ -318,7 +318,11 @@ public final class PaseScreen extends ResponsiveScreen {
     cstr(g, xp, bx + bwid / 2, by + 14, ZianTheme.TEXT);
   }
 
+  /** {x, y, w, h, level, track} of the cards drawn this frame that a click can claim (track: 0 free, 1 premium, 2 extra). */
+  private final List<int[]> claimable = new ArrayList<>();
+
   private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
+    claimable.clear();
     boolean extra = state.page().extra();
     int cw = cardW(), x0 = cardsX();
     int curLevel = extra ? state.extra() : state.level();
@@ -384,6 +388,7 @@ public final class PaseScreen extends ResponsiveScreen {
       g.renderOutline(x, y, w, h, ZianTheme.BUTTON);
       return List.of();
     }
+    if (st == CellState.AVAILABLE || st == CellState.RETRY) claimable.add(new int[] {x, y, w, h, level, !paid ? 0 : extraPage ? 2 : 1});
     int border = switch (st) {
       case AVAILABLE -> ZianTheme.GOLD;
       case REVIEW, RETRY -> ORANGE;
@@ -439,6 +444,7 @@ public final class PaseScreen extends ResponsiveScreen {
       tip.add(Component.literal(Tr.s("zianutilities.pase.ui.tip_missing_now", "Ahora: %s / %s XP del nivel", num(extraPage ? state.extraInto() : state.xpInto()), num(extraPage ? state.extraXp() : state.xpPerLevel()))).withStyle(ChatFormatting.GRAY));
       tip.add(Component.literal(stateText(st)).withStyle(ChatFormatting.GRAY));
     } else tip.add(Component.literal(stateText(st)));
+    if (st == CellState.AVAILABLE || st == CellState.RETRY) tip.add(Component.literal(Tr.s("zianutilities.pase.ui.tip_click_claim", "Clic para reclamar")).withStyle(ChatFormatting.GREEN));
     return tip;
   }
 
@@ -729,7 +735,16 @@ public final class PaseScreen extends ResponsiveScreen {
 
   @Override
   protected boolean canvasMouseClicked(double x, double y, int button) {
-    if (roulette == null) return super.canvasMouseClicked(x, y, button);
+    if (roulette == null) {
+      if (super.canvasMouseClicked(x, y, button)) return true;
+      if (tab == 0 && button == 0)
+        for (int[] c : claimable)
+          if (x >= c[0] && x < c[0] + c[2] && y >= c[1] && y < c[1] + c[3]) {
+            PaseNetwork.sendClaimOne(state, state.season(), state.page().index(), c[5], c[4]);
+            return true;
+          }
+      return false;
+    }
     if (spinning()) {
       rouletteSkipped = true;
       return true;

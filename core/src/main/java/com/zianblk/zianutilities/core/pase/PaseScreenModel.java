@@ -140,6 +140,18 @@ public final class PaseScreenModel {
     return new Roulette(pick.level, delivered, reward(pick.reward), fillers);
   }
 
+  /**
+   * A single card claim asked by the client: the track (0 free, 1 premium, 2 extra) and level must exist in that season, and the paid ones need the
+   * premium (the extra roll only exists in the current season). Anything else is refused: the server never trusts the card the client says it clicked.
+   */
+  public static Prize.Track checkClaim(PaseRules rules, boolean current, boolean premiumOwned, int track, int level) {
+    if (track < 0 || track >= Prize.Track.values().length) throw new IllegalArgumentException("track " + track);
+    Prize.Track t = Prize.Track.values()[track];
+    if (t == Prize.Track.EXTRA ? !current || level < 1 || level > rules.maxExtraLevels() : level < 1 || level > rules.levels()) throw new IllegalArgumentException("level " + level);
+    if (t != Prize.Track.FREE && !premiumOwned) throw new IllegalArgumentException("premium required");
+    return t;
+  }
+
   /** A page asked by the client: anything outside the range is refused, never clamped silently. */
   public static int checkPage(int page, int pages) {
     if (page < 0 || page >= pages) throw new IllegalArgumentException("page " + page);

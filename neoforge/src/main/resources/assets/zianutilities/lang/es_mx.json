@@ -988,6 +988,7 @@
   "zianutilities.pase.ui.tip_missing_one": "Falta %s XP para alcanzar: %s",
   "zianutilities.pase.ui.tip_missing_many": "Faltan %s XP para alcanzar: %s",
   "zianutilities.pase.ui.tip_missing_now": "Ahora: %s / %s XP del nivel",
+  "zianutilities.pase.ui.tip_click_claim": "Clic para reclamar",
   "zianutilities.pase.ui.state_locked_head": "Requiere Pase Premium",
   "zianutilities.pase.ui.state_locked_shop": "Se compra en la tienda del servidor",
   "zianutilities.pase.ui.state_retry": "No se pudo entregar (¿inventario lleno?): pulsa Reintentar entrega",
