@@ -10,6 +10,8 @@ public final class PlayerCalendar {
   public final UUID id;
   public int cycle = 1;
   public int claimed;
+  /** Claims in a row (only meaningful with the streak mode on). */
+  public int streak;
   public String lastDay = "";
   public String onlineDay = "";
   public int onlineSeconds;

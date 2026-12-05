@@ -6,10 +6,11 @@ import java.util.TreeSet;
 
 /**
  * The connection calendar, independent of the pass: whether it runs, the length of the cycle (7 or 28 days), which days are big ones, the
- * minutes a player must be online on a day before claiming, and the rewards of each day (the {@code free} list of the level with that number).
+ * minutes a player must be online on a day before claiming, the streak mode (missing a whole game day sends the player back to day 1), what happens after the last day
+ * ({@code hold}: stay there; otherwise a new cycle starts), and the rewards of each day (the {@code free} list of the level with that number).
  * Days beyond the cycle keep their rewards in the file but are not used.
  */
-public record CalendarConfig(boolean enabled, int cycleDays, Set<Integer> bigDays, int minOnlineMinutes, SeasonRewards rewards) {
+public record CalendarConfig(boolean enabled, int cycleDays, Set<Integer> bigDays, int minOnlineMinutes, boolean streak, boolean hold, SeasonRewards rewards) {
   public static final int MAX_DAYS = 28, MAX_MINUTES = 1440;
   public static final Set<Integer> DEFAULT_BIG = Set.of(7, 14, 21, 28);
 

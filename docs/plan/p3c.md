@@ -13,7 +13,8 @@ Rama `feat/p3c-calendario` (desde main ed219b4). Un commit por parte.
 ## Reglas
 
 - Día de juego = el del pase (hora de reinicio de `zianutilities-pase.json`), aunque el pase esté apagado.
-- Sin racha: cada reclamación avanza una casilla; faltar no quita nada. Tras el último día, ciclo nuevo en la casilla 1.
+- Racha (`streak`, por defecto activada, cambio pedido por Ian): faltar un día de juego completo (con el servidor encendido) vuelve a la casilla 1 con ciclo nuevo; lo entregado o pendiente no se pierde. Apagada: sin racha, sigue por donde iba. Un día sin servidor (sin tick) no rompe la racha de nadie: el módulo guarda los últimos 60 días vivos en `alive.json`.
+- Al reclamar las 28 (`onFinish`): `restart` (por defecto) ciclo nuevo al día siguiente, la racha sigue; `hold` se queda en la última casilla («Calendario completado») hasta que el admin reinicie. Nunca dos premios el mismo día.
 - Cambio de ciclo a mitad: si lo reclamado >= nuevo ciclo, el siguiente día de juego empieza ciclo nuevo en la casilla 1 (lo pendiente se conserva, lo ya dado no se repite). Si el ciclo crece, sigue donde iba.
 - Premios: mismo diario que el pase (`PrizeClaimer`), temporada ficticia `calendario-<ciclo>`; el ciclo nuevo usa otro número y por eso un premio entregado nunca se repite.
 - El archivo de datos del jugador solo se crea al reclamar (o al contar minutos si `minOnlineMinutes > 0`); los premios entregados de ciclos viejos se podan.

@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The rules of the connection calendar, with no Minecraft: one claim per game day, no streak (a missed day loses nothing, the next claim
- * gives the next day of the cycle), and after the last day a new cycle starts at day 1. A claim writes the claimed day and its prizes together;
+ * The rules of the connection calendar, with no Minecraft: one claim per game day; with the streak mode a whole missed game day (the server being alive) sends the player
+ * back to day 1, without it the next claim just gives the next day; after the last day a new cycle starts at day 1 (or the calendar holds, if configured). A claim writes the claimed day and its prizes together;
  * the caller saves that before anything is given, and {@link #revert} undoes it when the save fails.
  */
 public final class CalendarEngine {
@@ -29,12 +29,29 @@ public final class CalendarEngine {
   }
 
   /**
-   * The cycle and the last claimed day the player is really on. A finished cycle (or one longer than the cycle now configured, say 28 days
-   * lowered to 7) starts again at day 1 the next game day, so nothing already claimed is given twice and nothing pending is lost.
+   * True when the streak mode is on and the player let a whole game day pass, in which the server was alive, without claiming. A day the server
+   * was off never breaks anybody's streak; a gap longer than the {@link #ALIVE_DAYS} remembered is taken as broken.
    */
-  public static int[] position(PlayerCalendar c, int cycleDays, String today) {
-    if (c.claimed >= cycleDays && !today.equals(c.lastDay)) return new int[] {c.cycle + 1, 0};
-    return new int[] {c.cycle, c.claimed};
+  public static boolean broken(PlayerCalendar c, CalendarConfig cfg, String today, java.util.Set<String> alive) {
+    if (!cfg.streak() || c.lastDay.isEmpty() || c.lastDay.equals(today)) return false;
+    LocalDate last = LocalDate.parse(c.lastDay), now = LocalDate.parse(today);
+    if (!last.isBefore(now)) return false;
+    if (last.plusDays(ALIVE_DAYS).isBefore(now)) return true;
+    for (LocalDate d = last.plusDays(1); d.isBefore(now); d = d.plusDays(1)) if (alive.contains(d.toString())) return true;
+    return false;
+  }
+
+  /** Game days the server is remembered alive. */
+  public static final int ALIVE_DAYS = 60;
+
+  /**
+   * {cycle, last claimed day, 1 if the streak was lost}: where the player really is. A lost streak, or a finished cycle on the next game day (with
+   * {@code hold} off), starts a new cycle at day 1 (a new number, so nothing already given is given twice and nothing pending is lost).
+   */
+  public static int[] position(PlayerCalendar c, CalendarConfig cfg, String today, java.util.Set<String> alive) {
+    if (broken(c, cfg, today, alive)) return new int[] {c.cycle + 1, 0, 1};
+    if (c.claimed >= cfg.cycleDays() && !today.equals(c.lastDay) && !cfg.hold()) return new int[] {c.cycle + 1, 0, 0};
+    return new int[] {c.cycle, c.claimed, 0};
   }
 
   /** Minutes online today (0 on another day). */
@@ -51,25 +68,27 @@ public final class CalendarEngine {
     return c.onlineSeconds / 60 != before;
   }
 
-  public enum Status { OK, DISABLED, LOCKED, ALREADY, TOO_SOON, EMPTY_DAY }
+  public enum Status { OK, DISABLED, LOCKED, ALREADY, TOO_SOON, COMPLETED }
 
   /** {@code added} are the prizes this claim created; {@code previous} what {@link #revert} puts back. */
-  public record Result(Status status, int day, int minutesLeft, List<Prize> added, int[] previous, String previousDay) {
+  public record Result(Status status, int day, int minutesLeft, List<Prize> added, int[] previous, String previousDay, boolean streakLost) {
     public boolean ok() { return status == Status.OK; }
   }
 
-  private static Result no(Status s, int day, int left) { return new Result(s, day, left, List.of(), null, ""); }
+  private static Result no(Status s, int day, int left) { return new Result(s, day, left, List.of(), null, "", false); }
 
   /** Claims today's day. On OK the state and the new prizes are already in {@code c} (not saved, not delivered). */
-  public static Result claim(PlayerCalendar c, CalendarConfig cfg, String today, long nowMillis) {
+  public static Result claim(PlayerCalendar c, CalendarConfig cfg, String today, long nowMillis, java.util.Set<String> alive) {
     if (c.locked()) return no(Status.LOCKED, 0, 0);
     if (!cfg.enabled()) return no(Status.DISABLED, 0, 0);
     if (today.equals(c.lastDay)) return no(Status.ALREADY, c.claimed, 0);
+    int[] pos = position(c, cfg, today, alive);
+    if (pos[1] >= cfg.cycleDays()) return no(Status.COMPLETED, c.claimed, 0);
     int online = onlineMinutes(c, today);
-    if (online < cfg.minOnlineMinutes()) return no(Status.TOO_SOON, c.claimed + 1, cfg.minOnlineMinutes() - online);
-    int[] before = {c.cycle, c.claimed};
+    if (online < cfg.minOnlineMinutes()) return no(Status.TOO_SOON, pos[1] + 1, cfg.minOnlineMinutes() - online);
+    int[] before = {c.cycle, c.claimed, c.streak};
     String beforeDay = c.lastDay;
-    int[] pos = position(c, cfg.cycleDays(), today);
+    if (pos[2] == 1) c.streak = 0;
     c.cycle = pos[0];
     c.claimed = pos[1];
     int day = c.claimed + 1;
@@ -80,9 +99,10 @@ public final class CalendarEngine {
     PrizePlanner.add(c.journal, season, Prize.Track.FREE, day, rewards, nowMillis, Long.MAX_VALUE);
     for (Prize z : c.journal.prizes.values()) if (!existing.contains(z.id)) added.add(z);
     c.claimed = day;
+    c.streak++;
     c.lastDay = today;
     c.markDirty();
-    return new Result(Status.OK, day, 0, added, before, beforeDay);
+    return new Result(Status.OK, day, 0, added, before, beforeDay, pos[2] == 1);
   }
 
   /** The claim could not be saved: puts the state back and drops the prizes it created. */
@@ -91,6 +111,7 @@ public final class CalendarEngine {
     for (Prize z : r.added()) c.journal.prizes.remove(z.id);
     c.cycle = r.previous()[0];
     c.claimed = r.previous()[1];
+    c.streak = r.previous()[2];
     c.lastDay = r.previousDay();
   }
 
@@ -98,12 +119,16 @@ public final class CalendarEngine {
   public static void setDay(PlayerCalendar c, int day) {
     c.cycle++;
     c.claimed = day - 1;
+    c.streak = day - 1;
     c.lastDay = "";
     c.markDirty();
   }
 
   /** Admin: starts over at day 1, the same day if it was claimed today. */
-  public static void reset(PlayerCalendar c) { setDay(c, 1); }
+  public static void reset(PlayerCalendar c) {
+    setDay(c, 1);
+    c.streak = 0;
+  }
 
   /** Delivered prizes of earlier cycles are forgotten (the cycle number never repeats, so nothing can be planned again); pending ones stay. */
   public static void prune(PlayerCalendar c) {
@@ -116,14 +141,16 @@ public final class CalendarEngine {
   public record Slot(int day, SlotState state, boolean big, List<PaseReward> rewards) {}
 
   /** {@code canClaim}: pressing the button now would claim. {@code minutesLeft}: online minutes still missing today. */
-  public record View(int cycleDays, int cycle, int claimed, boolean claimedToday, boolean canClaim, int minutesLeft, int minRequired, int pending, int review, List<Slot> slots) {}
+  public record View(int cycleDays, int cycle, int claimed, boolean claimedToday, boolean canClaim, int minutesLeft, int minRequired, int pending, int review, int streak, boolean streakOn,
+      boolean streakLost, boolean completed, List<Slot> slots) {}
 
-  public static View view(PlayerCalendar c, CalendarConfig cfg, String today) {
-    int[] pos = position(c, cfg.cycleDays(), today);
+  public static View view(PlayerCalendar c, CalendarConfig cfg, String today, java.util.Set<String> alive) {
+    int[] pos = position(c, cfg, today, alive);
     int claimed = pos[1];
     boolean claimedToday = today.equals(c.lastDay);
     int online = onlineMinutes(c, today), left = Math.max(0, cfg.minOnlineMinutes() - online);
-    boolean can = cfg.enabled() && !claimedToday && left == 0 && !c.locked();
+    boolean completed = claimed >= cfg.cycleDays() && cfg.hold();
+    boolean can = cfg.enabled() && !claimedToday && left == 0 && !c.locked() && !completed;
     String season = seasonId(pos[0]);
     List<Slot> slots = new ArrayList<>();
     int pending = 0, review = 0;
@@ -145,6 +172,6 @@ public final class CalendarEngine {
       List<PaseReward> rewards = cfg.rewardsOf(d);
       slots.add(new Slot(d, st, cfg.isBig(d), rewards.size() > MAX_REWARDS ? rewards.subList(0, MAX_REWARDS) : rewards));
     }
-    return new View(cfg.cycleDays(), pos[0], claimed, claimedToday, can, left, cfg.minOnlineMinutes(), pending, review, List.copyOf(slots));
+    return new View(cfg.cycleDays(), pos[0], claimed, claimedToday, can, left, cfg.minOnlineMinutes(), pending, review, pos[2] == 1 ? 0 : c.streak, cfg.streak(), pos[2] == 1, completed, List.copyOf(slots));
   }
 }
