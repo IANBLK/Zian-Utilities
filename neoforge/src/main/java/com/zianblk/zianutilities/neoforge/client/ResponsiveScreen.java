@@ -99,26 +99,33 @@ public abstract class ResponsiveScreen extends Screen {
     } finally {
       g.pose().popPose();
     }
-    // Tooltip bounds are calculated by Minecraft in its actual logical viewport.
+    /* The tooltip is drawn with the canvas scale (like the buttons), and placed and wrapped in canvas coordinates. */
     String key = itemTooltip != null ? "item:" + itemTooltip : tooltip.isEmpty() ? null : tooltip.stream().map(Component::getString).collect(java.util.stream.Collectors.joining("\n"));
     if (!tooltipReady(key)) return;
-    if(itemTooltip!=null)g.renderTooltip(font,itemTooltip,mouseX,mouseY);
-    else {
-      List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
-      /* Room on the better side of the pointer: a tooltip that fits neither side is wrapped to the room there is (never off any edge). */
-      int screenW = minecraft.getWindow().getGuiScaledWidth(), room = Math.max(mouseX - 12, screenW - mouseX - 12) - 12;
-      int wrapW = Math.max(40, Math.min(TOOLTIP_MAX_WIDTH, Math.min(room, screenW - 12)));
-      for (Component c : tooltip) {
-        var wrapped = font.split(c, wrapW);
-        if (wrapped.isEmpty()) lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
-        else lines.addAll(wrapped);
+    int cx = (int) Math.floor(layout.mouseX(mouseX)), cy = (int) Math.floor(layout.mouseY(mouseY));
+    g.pose().pushPose();
+    try {
+      g.pose().translate(layout.x(), layout.y(), 0);
+      g.pose().scale((float) layout.scale(), (float) layout.scale(), 1);
+      if (itemTooltip != null) g.renderTooltip(font, itemTooltip, cx, cy);
+      else {
+        List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+        /* Room on the better side of the pointer: a tooltip that fits neither side is wrapped to the room there is (never off any edge). */
+        int canvasW = layout.width(), canvasH = layout.height(), room = Math.max(cx - 12, canvasW - cx - 12) - 12;
+        int wrapW = Math.max(40, Math.min(TOOLTIP_MAX_WIDTH, Math.min(room, canvasW - 12)));
+        for (Component c : tooltip) {
+          var wrapped = font.split(c, wrapW);
+          if (wrapped.isEmpty()) lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
+          else lines.addAll(wrapped);
+        }
+        int[] rect = tooltipRect;
+        g.renderTooltip(font, lines, (sw, sh, mx, my, tw, th) -> {
+          int[] at = placeTooltip(canvasW, canvasH, mx, my, tw, th, rect);
+          return new org.joml.Vector2i(at[0], at[1]);
+        }, cx, cy);
       }
-      int[] screenRect = tooltipRect == null ? null : new int[] {(int) Math.round(layout.x() + tooltipRect[0] * layout.scale()), (int) Math.round(layout.y() + tooltipRect[1] * layout.scale()),
-          (int) Math.round(tooltipRect[2] * layout.scale()), (int) Math.round(tooltipRect[3] * layout.scale())};
-      g.renderTooltip(font, lines, (sw, sh, mx, my, tw, th) -> {
-        int[] at = placeTooltip(sw, sh, mx, my, tw, th, screenRect);
-        return new org.joml.Vector2i(at[0], at[1]);
-      }, mouseX, mouseY);
+    } finally {
+      g.pose().popPose();
     }
   }
 
