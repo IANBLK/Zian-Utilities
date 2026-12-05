@@ -17,7 +17,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private static final int WHITE = 0xFFF4F7FA;
     private static final int MUTED = 0xFF9FAAB5;
     private final ZianHubNetwork.State state;
-    private StyledButton questsButton, paseButton, editorButton, calendarButton;
+    private StyledButton questsButton, paseButton, editorButton, calendarButton, raidEditorButton;
 
     public ZianHubScreen(ZianHubNetwork.State state) {
         super(Component.translatableWithFallback("ui.zianutilities.a70668d5b7db", "Zian Utilities"));
@@ -40,6 +40,8 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int rowTwoY() { return firstY() + cardHeight() + GAP; }
 
+    private int rowThreeY() { return rowTwoY() + cardHeight() + GAP; }
+
     private boolean isOp() {
         var player = Minecraft.getInstance().player;
         return player != null && player.hasPermissions(2);
@@ -58,7 +60,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private int buttonY(int cardY) { return cardY + cardHeight() - PAD - BTN_H; }
 
     @Override
-    protected void init() {fitViewport(600, 44 + 2 * (4 + PAD + 32 + 4 + 14 + 4 + 18 + 4 + 9 + 4 + BTN_H + PAD) + GAP + 40);
+    protected void init() {fitViewport(600, 44 + 2 * (4 + PAD + 32 + 4 + 14 + 4 + 18 + 4 + 9 + 4 + BTN_H + PAD) + GAP + 40 + (isOp() ? cardHeight() + GAP : 0));
         int w = cardWidth();
         questsButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(firstY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("ui.zianutilities.50e0b3199eee", "Abrir misiones"), ZianHubNetwork::requestQuests));
@@ -78,6 +80,9 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         editorButton = null;
         if (isOp()) editorButton = addRenderableWidget(new StyledButton(secondX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
+        raidEditorButton = null;
+        if (isOp()) raidEditorButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.raid_editor.open", "Abrir editor de raids"), ZianHubNetwork::requestRaidEditor));
         addRenderableWidget(new StyledButton(width-68,12,56,19,Component.translatableWithFallback("ui.zianutilities.4b0816bbd5e9", "Cerrar"),this::onClose));
     }
 
@@ -100,12 +105,17 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         if (isOp()) drawCard(graphics, secondX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawCard(graphics, thirdX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawPaseContent(graphics);
+        if (isOp()) {
+            drawCard(graphics, firstX(), rowThreeY(), cardWidth(), cardHeight(), 0xFFE07A5F);
+            card(graphics, firstX(), rowThreeY(), new ItemStack(Items.DIAMOND_SWORD), Component.translatableWithFallback("zianutilities.hub.raid_editor.title", "Editor de raids"),
+                Component.translatableWithFallback("zianutilities.hub.raid_editor.desc", "Duelos, tiers, premios extra y raid semanal. Solo OP."), true);
+        }
         card(graphics, thirdX(), rowTwoY(), new ItemStack(Items.CLOCK), Component.translatableWithFallback("zianutilities.hub.calendar.title", "Diario del entrenador"),
             Component.translatableWithFallback("zianutilities.hub.calendar.desc", "Entra cada día y reclama tu premio"), state.calendarEnabled());
         drawQuestContent(graphics);
         drawGachaContent(graphics);
         drawBreedingContent(graphics);
-        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,rowTwoY()+cardHeight()+8),MUTED);
+        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,(isOp()?rowThreeY():rowTwoY())+cardHeight()+8),MUTED);
         renderWidgets(graphics, mouseX, mouseY, partialTick);
         if (!state.paseEnabled() && paseButton != null && paseButton.isMouseOver(mouseX, mouseY))
             queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")), paseButton.getX(), paseButton.getY(), paseButton.getWidth(), paseButton.getHeight());
