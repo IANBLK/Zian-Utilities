@@ -11,7 +11,7 @@ public final class RewardChecks {
   public static final String ERR_ITEM = "zianutilities.editor.err.item", ES_ITEM = "El ítem «%s» no existe en este servidor (¿se quitó un mod?)";
   public static final String ERR_COIN = "zianutilities.editor.err.coin", ERR_OP4 = "zianutilities.editor.err.command_op4", ERR_LIST = "zianutilities.editor.err.command_list";
   public static final String ES_COIN = "La moneda «%s» no está en la lista de AveCoins", ES_OP4 = "El comando «%s» exige OP de nivel 4",
-      ES_LIST = "El comando «%s» no está en la lista blanca (solo se cambia por archivo)";
+      ES_LIST = "El comando «%s» no está en la lista blanca (un OP de nivel 4 puede añadirlo en «Comandos permitidos»)";
 
   private RewardChecks() {}
 

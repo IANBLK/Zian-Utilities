@@ -29,7 +29,7 @@ public final class Tr {
     }
 
     /** Parte pura de dec: {clave, respaldo, args...}, o null si el texto no es un enc valido. */
-    static String[] parse(String text) {
+    public static String[] parse(String text) {
         if (text == null || text.isEmpty() || text.charAt(0) != MARK) return null;
         String[] parts = text.substring(1).split(String.valueOf(SEP), -1);
         return parts.length < 2 || parts[0].isEmpty() ? null : parts;

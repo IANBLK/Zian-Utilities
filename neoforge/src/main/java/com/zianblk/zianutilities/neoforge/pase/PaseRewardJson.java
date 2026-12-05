@@ -301,17 +301,29 @@ final class PaseRewardJson {
   // ---------------------------------------------------------------- command whitelist
 
   /** The command templates a reward may run; no file or an empty list means command rewards are refused. */
-  static Set<String> parseWhitelist(String json) {
+  static Set<String> parseWhitelist(String json) { return Set.copyOf(parseWhitelistList(json)); }
+
+  /** The same, in the order of the file (what the "Comandos permitidos" panel shows). */
+  static List<String> parseWhitelistList(String json) {
     try {
       JsonObject root = root(json);
       unknown(root, Set.of("formatVersion", "allowed"), "raíz");
       version(root);
       Set<String> allowed = new LinkedHashSet<>();
       if (root.has("allowed")) for (JsonElement e : array(root, "allowed")) allowed.add(e.getAsString());
-      return Set.copyOf(allowed);
+      return List.copyOf(allowed);
     } catch (IllegalStateException | UnsupportedOperationException | ClassCastException e) {
       throw bad("type_generic", "Valor con tipo incorrecto: %s", String.valueOf(e.getMessage()));
     }
+  }
+
+  static String whitelistToJson(List<String> allowed) {
+    JsonObject root = new JsonObject();
+    root.addProperty("formatVersion", FORMAT_VERSION);
+    JsonArray list = new JsonArray();
+    allowed.forEach(list::add);
+    root.add("allowed", list);
+    return new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(root) + "\n";
   }
 
   static String whitelistDefaultJson() {

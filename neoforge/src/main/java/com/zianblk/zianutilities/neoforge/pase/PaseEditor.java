@@ -4,6 +4,7 @@ import com.google.gson.JsonParser;
 import com.zianblk.zianutilities.core.config.ConfigHistory;
 import com.zianblk.zianutilities.core.config.WeightedList;
 import com.zianblk.zianutilities.core.config.WeightedList.Problem;
+import com.zianblk.zianutilities.core.pase.CommandList;
 import com.zianblk.zianutilities.core.pase.MissionsDraft;
 import com.zianblk.zianutilities.core.pase.PaseReward;
 import com.zianblk.zianutilities.core.pase.RewardChecks;
@@ -65,6 +66,8 @@ final class PaseEditor {
     String mProblem = "";
     /** True while the screen shows a missions tab: only then is the missions view built and sent. */
     boolean missionsFocus;
+    /** True while the "Comandos permitidos" panel is open: only then the list is sent. */
+    boolean commandsFocus;
     /** What the last refused save asked to confirm (an immediate reset); only a second save of the very same draft goes through. */
     String confirmed;
     long seen;
@@ -190,6 +193,7 @@ final class PaseEditor {
   private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
     if (a.op() == PaseEditorNetwork.ENABLE) return enable(p, s, a.value() != 0);
     if (!PaseModule.active() || s.draft == null) return a.op() == PaseEditorNetwork.REFRESH ? Notice.NONE : Notice.fail("zianutilities.pase.editor.pass_off", "El pase está apagado: actívalo en Ajustes para editar el resto");
+    if (a.op() >= PaseEditorNetwork.CMD_VIEW && a.op() <= PaseEditorNetwork.CMD_REMOVE) return commands(p, s, a);
     s.missionsFocus = a.track() >= PaseEditorNetwork.DAILY;
     if (a.track() >= PaseEditorNetwork.DAILY || a.op() >= PaseEditorNetwork.M_REMOVE) return PaseMissionsEditor.apply(p, s, a);
     Track[] tracks = Track.values();
@@ -274,6 +278,60 @@ final class PaseEditor {
       s.mdraft = null;
     }
     return n;
+  }
+
+  /**
+   * The "Comandos permitidos" panel: anybody who can open the editor sees the list; only an OP of level 4 changes it, checked here on every action. The change needs the
+   * same action twice (the first answer asks to confirm), is written atomically with a copy in config-backups and a line in changes.jsonl, and a command that rewards still use stays.
+   */
+  private static Notice commands(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    if (a.op() == PaseEditorNetwork.CMD_VIEW) {
+      s.commandsFocus = a.value() != 0;
+      return Notice.NONE;
+    }
+    boolean add = a.op() == PaseEditorNetwork.CMD_ADD;
+    List<String> current = PaseRewards.commandList();
+    String command = CommandList.normalize(a.text());
+    boolean op4 = p.hasPermissions(4);
+    Problem bad = add ? CommandList.checkAdd(current, command, op4) : CommandList.checkRemove(current, command, op4, PaseRewards.commandUses(command));
+    if (bad != null) {
+      s.confirmed = null;
+      return Notice.fail(bad);
+    }
+    String key = (add ? "add|" : "remove|") + command;
+    if (!key.equals(s.confirmed)) {
+      s.confirmed = key;
+      return add ? Notice.fail("zianutilities.pase.cmdlist.confirm_add", "Se podrá ejecutar «%s» como premio. Pulsa otra vez para confirmar", command)
+          : Notice.fail("zianutilities.pase.cmdlist.confirm_remove", "«%s» dejará de poder usarse como premio. Pulsa otra vez para confirmar", command);
+    }
+    s.confirmed = null;
+    List<String> next = new ArrayList<>(current);
+    if (add) next.add(command);
+    else next.remove(command);
+    Path file = PaseRewards.commandsFile();
+    String onDisk = StorageFiles.exists(file) ? StorageFiles.readString(file) : PaseRewardJson.whitelistDefaultJson();
+    String text = PaseRewardJson.whitelistToJson(next);
+    PaseRewardJson.parseWhitelist(text);
+    Path dir = PaseModule.dataDir();
+    ConfigHistory history = new ConfigHistory(file, dir.resolve("config-backups"), dir.resolve("changes.jsonl"), 10, Clock.systemUTC());
+    Path backup = history.backupIfChanged();
+    try {
+      PaseRewards.writeNew(file, text);
+      PaseRewards.forgetCommands();
+    } catch (IOException | RuntimeException failure) {
+      PaseModule.LOG.error("No se pudo guardar la lista de comandos permitidos; se restaura el archivo anterior: {}", failure.toString());
+      try {
+        PaseRewards.writeNew(file, onDisk);
+      } catch (IOException | RuntimeException worse) {
+        PaseModule.LOG.error("[ZIAN-AUDIT] No se pudo restaurar {}: la copia anterior está en config-backups", file, worse);
+      }
+      PaseRewards.forgetCommands();
+      history.discard(backup);
+      return Notice.fail("zianutilities.pase.editor.save_failed", "No se pudo guardar: se conserva el archivo anterior (%s)", String.valueOf(failure.getMessage()));
+    }
+    record(history, p, "comandos permitidos: " + (add ? "añadir " : "quitar ") + command);
+    PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_commands_{} admin={} command={}", add ? "add" : "remove", p.getUUID(), command);
+    return add ? Notice.ok("zianutilities.pase.cmdlist.added", "«%s» añadido a la lista de comandos permitidos", command) : Notice.ok("zianutilities.pase.cmdlist.removed", "«%s» quitado de la lista", command);
   }
 
   /** Any kind of reward can be created from the screen; the reward comes as the season file writes it. */
@@ -428,7 +486,7 @@ final class PaseEditor {
   }
 
   private static PaseEditorNetwork.State state(ServerPlayer p, Session s, String notice, boolean ok) {
-    if (s.draft == null || !PaseModule.active()) return new PaseEditorNetwork.State(s.token.toString(), "", 0, 0, p.hasPermissions(4), false, List.of(), List.of(), 0, "", notice, ok, PaseMissionsEditor.view(s), false);
+    if (s.draft == null || !PaseModule.active()) return new PaseEditorNetwork.State(s.token.toString(), "", 0, 0, p.hasPermissions(4), false, List.of(), List.of(), 0, "", notice, ok, PaseMissionsEditor.view(s), false, List.of());
     var found = s.draft.validate(r -> check(p, s, r));
     Map<String, Problem> problems = new HashMap<>();
     for (var l : found) problems.putIfAbsent(l.track() + "|" + l.level() + "|" + l.problem().row(), l.problem());
@@ -440,6 +498,6 @@ final class PaseEditor {
     }
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
-        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s), true);
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s), true, s.commandsFocus ? PaseRewards.commandList() : List.of());
   }
 }
