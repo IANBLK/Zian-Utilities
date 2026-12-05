@@ -1161,9 +1161,9 @@
   "zianutilities.pase.editor.title_pase": "Editor del pase · %s",
   "zianutilities.pase.editor.missions_unavailable": "Las pestañas de misiones no están disponibles: el archivo del pase no se puede editar aquí",
   "zianutilities.pase.editor.overworld_last": "No se puede cerrar la Overworld si es la única dimensión abierta",
-  "zianutilities.pase.editor.confirm_reset_both": "Esto reinicia ya las misiones diarias y las semanales de todos; el progreso a medias de hoy y de esta semana se pierde. Pulsa Guardar otra vez para confirmar",
-  "zianutilities.pase.editor.confirm_reset_daily": "Esto reinicia ya las misiones diarias de todos; el progreso a medias de hoy se pierde. Pulsa Guardar otra vez para confirmar",
-  "zianutilities.pase.editor.confirm_reset_weekly": "Esto reinicia ya los retos semanales de todos; el progreso a medias de esta semana se pierde. Pulsa Guardar otra vez para confirmar",
+  "zianutilities.pase.editor.confirm_reset_both": "Reinicia ya diarias y semanales de todos y su progreso. Pulsa Guardar otra vez",
+  "zianutilities.pase.editor.confirm_reset_daily": "Reinicia ya las misiones diarias de todos y pierden su progreso. Pulsa Guardar otra vez",
+  "zianutilities.pase.editor.confirm_reset_weekly": "Reinicia ya los retos semanales de todos y pierden su progreso. Pulsa Guardar otra vez",
   "zianutilities.pase.editor.missions_saved_reset": "Guardado. Las misiones y los retos con la hora o el día adelantados se han reiniciado ya",
   "zianutilities.pase.problem.mission_too_long": "La misión %s del archivo tiene un id, nombre, dimensión o filtro demasiado largo para el editor; recórtalo a mano"
 }

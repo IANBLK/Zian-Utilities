@@ -1161,9 +1161,9 @@
   "zianutilities.pase.editor.title_pase": "Pass editor · %s",
   "zianutilities.pase.editor.missions_unavailable": "The missions tabs are not available: the pass file cannot be edited here",
   "zianutilities.pase.editor.overworld_last": "The Overworld cannot be closed while it is the only open dimension",
-  "zianutilities.pase.editor.confirm_reset_both": "This resets the daily and weekly missions of everybody now; progress made today and this week is lost. Press Save again to confirm",
-  "zianutilities.pase.editor.confirm_reset_daily": "This resets the daily missions of everybody now; progress made today is lost. Press Save again to confirm",
-  "zianutilities.pase.editor.confirm_reset_weekly": "This resets the weekly challenges of everybody now; progress made this week is lost. Press Save again to confirm",
+  "zianutilities.pase.editor.confirm_reset_both": "Resets everybody's daily and weekly missions and progress. Press Save again",
+  "zianutilities.pase.editor.confirm_reset_daily": "Resets everybody's daily missions now and loses progress. Press Save again",
+  "zianutilities.pase.editor.confirm_reset_weekly": "Resets everybody's weekly challenges now and loses progress. Press Save again",
   "zianutilities.pase.editor.missions_saved_reset": "Saved. The missions and challenges with the hour or day moved earlier have been reset now",
   "zianutilities.pase.problem.mission_too_long": "Mission %s of the file has an id, name, dimension or filter too long for the editor; trim it by hand"
 }

@@ -181,9 +181,9 @@ final class PaseMissionsEditor {
     boolean immediate = reset[0] || reset[1];
     if (immediate && !s.mdraft.signature().equals(s.confirmed)) {
       s.confirmed = s.mdraft.signature();
-      return reset[0] && reset[1] ? Notice.fail("zianutilities.pase.editor.confirm_reset_both", "Esto reinicia ya las misiones diarias y las semanales de todos; el progreso a medias de hoy y de esta semana se pierde. Pulsa Guardar otra vez para confirmar")
-          : reset[0] ? Notice.fail("zianutilities.pase.editor.confirm_reset_daily", "Esto reinicia ya las misiones diarias de todos; el progreso a medias de hoy se pierde. Pulsa Guardar otra vez para confirmar")
-          : Notice.fail("zianutilities.pase.editor.confirm_reset_weekly", "Esto reinicia ya los retos semanales de todos; el progreso a medias de esta semana se pierde. Pulsa Guardar otra vez para confirmar");
+      return reset[0] && reset[1] ? Notice.fail("zianutilities.pase.editor.confirm_reset_both", "Reinicia ya diarias y semanales de todos y su progreso. Pulsa Guardar otra vez")
+          : reset[0] ? Notice.fail("zianutilities.pase.editor.confirm_reset_daily", "Reinicia ya las misiones diarias de todos y pierden su progreso. Pulsa Guardar otra vez")
+          : Notice.fail("zianutilities.pase.editor.confirm_reset_weekly", "Reinicia ya los retos semanales de todos y pierden su progreso. Pulsa Guardar otra vez");
     }
     String text;
     try {
