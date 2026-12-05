@@ -495,7 +495,7 @@ public final class PaseScreen extends ResponsiveScreen {
     return ellipsize(Tr.s("zianutilities.pase.ui.card_missing_short", "Faltan %s", compact), w);
   }
 
-  private static String shortName(Reward r, ItemStack stack) {
+  static String shortName(Reward r, ItemStack stack) {
     return switch (r.kind()) {
       case ITEM -> (stack.isEmpty() ? nice(r.text()) : stack.getHoverName().getString()) + (r.amount() > 1 ? " ×" + r.amount() : "");
       case COINS -> num(r.amount()) + " " + itemName(r.text());
@@ -506,7 +506,7 @@ public final class PaseScreen extends ResponsiveScreen {
   }
 
   /** The tooltip lines of a random prize: every possible result and its chance, in the order of the file. */
-  private static List<Component> chances(Reward r) {
+  static List<Component> chances(Reward r) {
     long total = 0;
     for (PaseScreenModel.Choice c : r.choices()) total += Math.max(0, c.weight());
     List<Component> out = new ArrayList<>();
@@ -521,7 +521,7 @@ public final class PaseScreen extends ResponsiveScreen {
   }
 
   /** "Aleatorio · solo legendarios · shiny · IV 20-31 · nivel 30": what the Pokemon of a card can be. */
-  private static String pokemonFilters(Reward r) {
+  static String pokemonFilters(Reward r) {
     List<String> parts = new ArrayList<>();
     parts.add(r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pk_random", "Aleatorio") : nice(r.text()));
     if (r.has(Reward.LEGENDARY_ONLY)) parts.add(Tr.s("zianutilities.pase.ui.pk_legend_only", "solo legendarios"));
@@ -533,12 +533,12 @@ public final class PaseScreen extends ResponsiveScreen {
     return String.join(" · ", parts);
   }
 
-  private static ItemStack item(String id) {
+  static ItemStack item(String id) {
     ResourceLocation key = ResourceLocation.tryParse(id);
     return key == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY);
   }
 
-  private static String describe(Reward r) {
+  static String describe(Reward r) {
     return switch (r.kind()) {
       case ITEM -> {
         ItemStack s = item(r.text());
@@ -552,12 +552,12 @@ public final class PaseScreen extends ResponsiveScreen {
   }
 
   /** The client's translated item name (AveCoins: "Moneda de Cobre"), or the id made readable if the item is unknown. */
-  private static String itemName(String id) {
+  static String itemName(String id) {
     ItemStack s = item(id);
     return s.isEmpty() ? nice(id) : s.getHoverName().getString();
   }
 
-  private static String nice(String id) {
+  static String nice(String id) {
     String s = id.substring(id.indexOf(':') + 1).replace('_', ' ');
     return s.isEmpty() ? s : Character.toUpperCase(s.charAt(0)) + s.substring(1);
   }
@@ -692,7 +692,7 @@ public final class PaseScreen extends ResponsiveScreen {
     trackOn = true;
   }
 
-  private static String num(long n) {
+  static String num(long n) {
     String lang = Minecraft.getInstance().options.languageCode;
     String s = String.format(Locale.ROOT, "%,d", n);
     return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es") ? s.replace(',', '.') : s;
