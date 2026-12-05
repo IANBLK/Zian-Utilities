@@ -1368,7 +1368,7 @@
   "zianutilities.calendar.ui.need_minutes": "%s min online missing",
   "zianutilities.calendar.editor.unavailable": "The Trainer's Journal is not available",
   "zianutilities.calendar.editor.tab": "Journal",
-  "zianutilities.calendar.editor.settings": "Settings",
+  "zianutilities.calendar.editor.settings": "Options",
   "zianutilities.calendar.editor.settings_tip": "Switch, 7 or 28 day cycle, streak, what happens at the end and minimum minutes online",
   "zianutilities.calendar.editor.days": "Days",
   "zianutilities.calendar.editor.day": "Day %s",

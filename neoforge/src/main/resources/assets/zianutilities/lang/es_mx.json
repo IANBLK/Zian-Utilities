@@ -1368,7 +1368,7 @@
   "zianutilities.calendar.ui.need_minutes": "Faltan %s min conectado",
   "zianutilities.calendar.editor.unavailable": "El Diario del entrenador no está disponible",
   "zianutilities.calendar.editor.tab": "Diario",
-  "zianutilities.calendar.editor.settings": "Ajustes",
+  "zianutilities.calendar.editor.settings": "Opciones",
   "zianutilities.calendar.editor.settings_tip": "Interruptor, ciclo de 7 o 28 días, racha, qué pasa al terminar y minutos mínimos conectado",
   "zianutilities.calendar.editor.days": "Días",
   "zianutilities.calendar.editor.day": "Día %s",

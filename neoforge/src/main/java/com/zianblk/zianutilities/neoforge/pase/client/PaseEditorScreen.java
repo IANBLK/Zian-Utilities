@@ -263,7 +263,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       else rowButtons();
     } else panelButtons();
     addBar();
-    if (tab == 6 && mode == Mode.NONE && rd == null) add(new Btn(panelX() + panelW() - 94, mainY(), 94, Tr.s("zianutilities.calendar.editor.settings", "Ajustes"), false, true, () -> switchTab(7),
+    if (tab == 6 && mode == Mode.NONE && rd == null) add(new Btn(panelX() + panelW() - 94, mainY(), 94, Tr.s("zianutilities.calendar.editor.settings", "Opciones"), false, true, () -> switchTab(7),
         List.of(Component.literal(Tr.s("zianutilities.calendar.editor.settings_tip", "Interruptor, ciclo de 7 o 28 días, racha, qué pasa al terminar y minutos mínimos conectado")))));
     if (tab == 7) add(new Btn(panelX() + panelW() - 94, mainY(), 94, Tr.s("zianutilities.calendar.editor.days", "Días"), false, true, () -> switchTab(6), null));
   }
