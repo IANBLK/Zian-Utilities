@@ -25,6 +25,11 @@ class PaseScreenModelTest {
         assertEquals(0, PaseScreenModel.pageOfLevel(rules, 1)); assertEquals(1, PaseScreenModel.pageOfLevel(rules, 8)); assertEquals(28, PaseScreenModel.pageOfLevel(rules, 999))
     }
 
+    @Test fun `the last page of the pass screen ends on level 200`() {
+        val p = PaseScreenModel.page(player(200), rules, rewards, "s", false, PaseScreenModel.pages(rules, false) - 1)
+        assertEquals(200, p.rows().last().level())
+    }
+
     @Test fun `a page is bounded and out of range pages are refused`() {
         val p = PaseScreenModel.page(player(12), rules, rewards, "s", true, 1)
         assertEquals(7, p.rows().size); assertEquals(8, p.rows()[0].level()); assertEquals(14, p.rows()[6].level())
