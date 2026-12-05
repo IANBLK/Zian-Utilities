@@ -25,7 +25,7 @@ import net.minecraft.world.item.Items;
  * Local smoke of the connection calendar (phases 5 and 6 of the pass smoke runner, never packaged in the release jar). The pass is OFF in this world.
  * Phase 5: claim, a second claim the same day gives nothing, the next day gives the next prize (item, AveCoins, Pokemon in the PC), a full inventory leaves it
  * pending and the retry delivers it once, a missed day with the streak goes back to day 1, a day with the server off does not break it, the admin commands
- * and a player without OP. Phase 6 (after a restart): the claim of the day is still taken, and the next day works. Writes pase-smoke-N.txt and halts.
+ * and a player without OP. Phase 6 (after a restart): the claim of the day is still taken, and the next day works. Writes calendario-smoke-N.txt and halts.
  */
 final class CalendarSmoke {
   private interface Step { boolean run() throws Exception; }
@@ -290,7 +290,7 @@ final class CalendarSmoke {
     finished = true;
     try {
       for (ServerPlayer p : new ServerPlayer[] {p1, p2}) if (p != null) PaseSmoke.forget(p);
-      Files.writeString(Path.of("pase-smoke-" + phase + ".txt"), (ok ? "PASS\n" : "FAIL\n") + REPORT);
+      Files.writeString(Path.of("calendario-smoke-" + phase + ".txt"), (ok ? "PASS\n" : "FAIL\n") + REPORT);
     } catch (Exception ignored) { }
     CalendarModule.LOG.info("CALENDAR SMOKE {} phase {}\n{}", ok ? "PASS" : "FAIL", phase, REPORT);
     try {
