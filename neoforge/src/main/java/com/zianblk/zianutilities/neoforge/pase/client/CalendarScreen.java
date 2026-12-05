@@ -147,8 +147,7 @@ public final class CalendarScreen extends ResponsiveScreen {
     /* Left: cycle and progress. Right: the countdown. The claim button sits in the middle. */
     int sideW = (w - CLAIM_W) / 2 - 2 * MARGIN;
     int[] l = {x, infoY(), x + (w - CLAIM_W) / 2 - 2, infoY() + BTN_H}, r = {x + (w + CLAIM_W) / 2 + 2, infoY(), x + w, infoY() + BTN_H};
-    String progress = state.completed() ? Tr.s("zianutilities.calendar.ui.completed", "Calendario completado")
-        : Tr.s("zianutilities.calendar.ui.cycle", "Ciclo %s · día %s de %s", state.cycle(), Math.min(state.cycleDays(), state.claimed() + (state.claimedToday() ? 0 : 1)), state.cycleDays());
+    String progress = Tr.s("zianutilities.calendar.ui.cycle", "Ciclo %s · día %s de %s", state.cycle(), Math.min(state.cycleDays(), state.claimed() + (state.claimedToday() ? 0 : 1)), state.cycleDays());
     str(g, ellipsize(progress, sideW), l[0] + MARGIN, infoY() + (BTN_H - 8) / 2, ZianTheme.TEXT, l);
     String next = Tr.s("zianutilities.calendar.ui.next_in", "Siguiente premio en %s", hhmm(secondsLeft()));
     if (state.completed()) next = "";
@@ -189,7 +188,7 @@ public final class CalendarScreen extends ResponsiveScreen {
     String left = notice;
     int color = state.ok() ? GREEN : ORANGE;
     if (left.isEmpty()) {
-      if (state.streakOn()) {
+      if (state.streakOn() && !state.completed()) {
         left = Tr.s("zianutilities.calendar.ui.streak_warn", "Si faltas un día, vuelves al día 1");
         color = ZianTheme.TEXT_MUTED;
       } else if (state.pending() > 0) {

@@ -8,7 +8,8 @@ Rama `feat/p3c-calendario` (desde main ed219b4). Un commit por parte.
 - [x] 4. Pantalla del jugador (rejilla 7x4, tooltips, contador, tarjeta del hub).
 - [x] 5. Editor OP: pestaña «Calendario» (interruptor, ciclo, días grandes, minutos, premios por casilla).
 - [x] 6. Textos es_es, es_mx, en_us; maquetación e2/e3/e4.
-- [ ] Pruebas: unitarias, build, banco Youer, guion de cliente y capturas.
+- [x] Pruebas: unitarias (core 31 + neoforge), build, banco Youer (smoke del diario fases 5-6 y pase 1-4), guion de cliente es_es e2/e4, en_us e2, hold, comandos con y sin OP, capturas.
+- [ ] Pendiente: banco NeoForge (`todo --plataforma neoforge`), `carga` con el diario activo y capturas de en_us e4.
 
 ## Reglas
 
