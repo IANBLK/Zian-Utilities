@@ -1177,5 +1177,8 @@
   "zianutilities.pase.editor.cell_weight_tip": "Peso en el sorteo; 0 no sale. Ej.: 10. Clic para escribir el número",
   "zianutilities.pase.editor.reset_tip": "Volver al valor por defecto: %s",
   "zianutilities.pase.editor.suggest_tip": "Clic para usar esta sugerencia",
-  "zianutilities.pase.editor.number_range_ex": "Escribe un número entre %s y %s (por ejemplo %s)"
+  "zianutilities.pase.editor.number_range_ex": "Escribe un número entre %s y %s (por ejemplo %s)",
+  "zianutilities.pase.editor.dim_overworld": "Mundo normal",
+  "zianutilities.pase.editor.dim_nether": "Nether",
+  "zianutilities.pase.editor.dim_end": "End"
 }

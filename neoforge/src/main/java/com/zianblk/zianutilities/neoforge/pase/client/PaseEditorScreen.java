@@ -485,13 +485,21 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   /** Kinds that take a block, item or entity filter (the others ignore it). */
   private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6; }
 
-  private static String shortDim(String dim) { return dim.startsWith("minecraft:") ? dim.substring(10) : dim; }
+  /** The readable name of a vanilla dimension; any other keeps its id (the id is always in the tooltip). */
+  private static String dimName(String dim) {
+    return switch (dim) {
+      case "minecraft:overworld" -> Tr.s("zianutilities.pase.editor.dim_overworld", "Mundo normal");
+      case "minecraft:the_nether" -> Tr.s("zianutilities.pase.editor.dim_nether", "Nether");
+      case "minecraft:the_end" -> Tr.s("zianutilities.pase.editor.dim_end", "End");
+      default -> dim;
+    };
+  }
 
   private String missionText(PaseEditorNetwork.MissionRow r) {
     /* The readable name when the mission has one; the technical id is in the tooltip. */
     String text = (r.name().isEmpty() ? r.id() : r.name()) + " · " + typeLabel(r.type());
     if (!r.filter().isEmpty()) text += " · " + r.filter();
-    if (!r.dimension().equals("minecraft:overworld")) text += " · " + shortDim(r.dimension());
+    if (!r.dimension().equals("minecraft:overworld")) text += " · " + dimName(r.dimension());
     return text;
   }
 
@@ -501,7 +509,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     tip.add(Component.literal(r.id() + " · " + typeLabel(r.type())));
     if (!r.name().isEmpty()) tip.add(Component.literal(r.name()).withStyle(net.minecraft.ChatFormatting.GRAY));
     if (!r.filter().isEmpty()) tip.add(Component.literal(r.filter()).withStyle(net.minecraft.ChatFormatting.GRAY));
-    tip.add(Component.literal(r.dimension()).withStyle(net.minecraft.ChatFormatting.GRAY));
+    tip.add(Component.literal(dimName(r.dimension()) + " (" + r.dimension() + ")").withStyle(net.minecraft.ChatFormatting.GRAY));
     tip.add(Component.literal(Tr.s("zianutilities.pase.editor.edit_tip", "Clic para editar la misión")).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
     return tip;
   }
@@ -569,8 +577,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     for (String dim : m.known()) {
       boolean open = m.unlocked().contains(dim);
       String bad = pr.get(6).contains(dim) ? pr.get(6) : "";
-      out.add(new SRow(Tr.s("zianutilities.pase.editor.set_dimension", "Dimensión %s", dim), 3, dim, open ? 1 : 0, open ? Tr.s("zianutilities.pase.editor.dim_open", "Abierta") : Tr.s("zianutilities.pase.editor.dim_closed", "Cerrada"),
-          bad, Tr.s("zianutilities.pase.editor.set_dimension_tip", "Las misiones de una dimensión cerrada no salen en el sorteo"), -1));
+      out.add(new SRow(Tr.s("zianutilities.pase.editor.set_dimension", "Dimensión %s", dimName(dim)), 3, dim, open ? 1 : 0, open ? Tr.s("zianutilities.pase.editor.dim_open", "Abierta") : Tr.s("zianutilities.pase.editor.dim_closed", "Cerrada"),
+          bad, dim + " · " + Tr.s("zianutilities.pase.editor.set_dimension_tip", "Las misiones de una dimensión cerrada no salen en el sorteo"), -1));
     }
     return out;
   }
@@ -726,10 +734,11 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       if (!takesFilter(fType)) fFilter = "";
       rebuildWidgets();
     }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Qué hay que hacer. Clic para cambiar el tipo")))));
-    add(new Btn(fx, formLine(2), 220, dims.isEmpty() ? "" : dims.get(Math.min(fDim, dims.size() - 1)), false, true, () -> {
+    add(new Btn(fx, formLine(2), 220, dims.isEmpty() ? "" : dimName(dims.get(Math.min(fDim, dims.size() - 1))), false, true, () -> {
       fDim = (fDim + 1) % Math.max(1, dims.size());
       rebuildWidgets();
-    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_dim_tip", "Dimensión donde cuenta la misión, ej.: minecraft:the_nether. Clic para cambiarla")))));
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_dim_tip", "Dimensión donde cuenta la misión, ej.: minecraft:the_nether. Clic para cambiarla")),
+        Component.literal(dims.isEmpty() ? "" : dims.get(Math.min(fDim, dims.size() - 1))).withStyle(net.minecraft.ChatFormatting.GRAY))));
     filterBox = formBox(fx, formLine(3), fw, 400, fFilter, t -> {
       fFilter = t;
       showSuggestions();
