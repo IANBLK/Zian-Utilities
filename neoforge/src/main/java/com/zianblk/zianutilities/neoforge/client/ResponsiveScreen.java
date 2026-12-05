@@ -40,8 +40,46 @@ public abstract class ResponsiveScreen extends Screen {
     super.render(g, x, y, partial);
   }
 
+  /** A tooltip shows after the pointer rests this long on the same control, is at most this wide (GUI px) and is split into lines. */
+  public static final long TOOLTIP_DELAY_MS = 600;
+  public static final int TOOLTIP_MAX_WIDTH = 200;
+  private int[] tooltipRect;
+  private String tooltipKey;
+  private long tooltipSince;
+
+  /** Without the control's box the tooltip sits right of and under the pointer. */
   protected final void queueTooltip(List<Component> lines) {
     tooltip = List.copyOf(lines);
+    tooltipRect = null;
+  }
+
+  /** {@code x, y, w, h}: the box of the hovered control in canvas coordinates; the tooltip goes under it so it never covers it. */
+  protected final void queueTooltip(List<Component> lines, int x, int y, int w, int h) {
+    tooltip = List.copyOf(lines);
+    tooltipRect = new int[] {x, y, w, h};
+  }
+
+  /** True once the same tooltip has been asked for during {@link #TOOLTIP_DELAY_MS}; a different or no tooltip restarts the wait. */
+  private boolean tooltipReady(String key) {
+    if (key == null) {
+      tooltipKey = null;
+      return false;
+    }
+    long now = System.nanoTime() / 1_000_000;
+    if (!key.equals(tooltipKey)) {
+      tooltipKey = key;
+      tooltipSince = now;
+    }
+    return now - tooltipSince >= TOOLTIP_DELAY_MS;
+  }
+
+  /** Under the control (above only when there is no room), right of the pointer, always inside the screen. */
+  static int[] placeTooltip(int screenW, int screenH, int mouseX, int mouseY, int tipW, int tipH, int[] rect) {
+    int margin = 6;
+    int x = Math.min(mouseX + 12, screenW - tipW - margin);
+    int y = rect == null ? mouseY + 14 : rect[1] + rect[3] + margin;
+    if (y + tipH + margin > screenH) y = rect == null ? mouseY - tipH - margin : rect[1] - tipH - margin;
+    return new int[] {Math.max(margin, x), Math.max(margin, Math.min(y, screenH - tipH - margin))};
   }
 
   @Override
@@ -61,8 +99,23 @@ public abstract class ResponsiveScreen extends Screen {
       g.pose().popPose();
     }
     // Tooltip bounds are calculated by Minecraft in its actual logical viewport.
+    String key = itemTooltip != null ? "item:" + itemTooltip : tooltip.isEmpty() ? null : tooltip.stream().map(Component::getString).collect(java.util.stream.Collectors.joining("\n"));
+    if (!tooltipReady(key)) return;
     if(itemTooltip!=null)g.renderTooltip(font,itemTooltip,mouseX,mouseY);
-    else if (!tooltip.isEmpty()) g.renderComponentTooltip(font, tooltip, mouseX, mouseY);
+    else {
+      List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+      for (Component c : tooltip) {
+        var wrapped = font.split(c, TOOLTIP_MAX_WIDTH);
+        if (wrapped.isEmpty()) lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
+        else lines.addAll(wrapped);
+      }
+      int[] screenRect = tooltipRect == null ? null : new int[] {(int) Math.round(layout.x() + tooltipRect[0] * layout.scale()), (int) Math.round(layout.y() + tooltipRect[1] * layout.scale()),
+          (int) Math.round(tooltipRect[2] * layout.scale()), (int) Math.round(tooltipRect[3] * layout.scale())};
+      g.renderTooltip(font, lines, (sw, sh, mx, my, tw, th) -> {
+        int[] at = placeTooltip(sw, sh, mx, my, tw, th, screenRect);
+        return new org.joml.Vector2i(at[0], at[1]);
+      }, mouseX, mouseY);
+    }
   }
 
   @Override

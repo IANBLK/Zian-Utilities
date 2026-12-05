@@ -938,7 +938,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     for (int i = 0; i < (mode == Mode.MADD ? 8 : 5); i++) {
       int ly = formLine(i);
       boolean onBox = i >= 5 ? mx >= fx && mx < fx + 90 : mx >= fx;
-      if (tips[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || onBox)) return List.of(Component.literal(tips[i]));
+      if (tips[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || onBox)) {
+        tipBox = new int[] {panelX(), ly, panelW(), BTN_H};
+        return List.of(Component.literal(tips[i]));
+      }
     }
     return List.of();
   }
@@ -1019,7 +1022,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private List<Component> cmdTip(int mx, int my) {
     int fy = rowsY();
-    if (my >= fy && my < fy + BTN_H && mx >= panelX()) return List.of(Component.literal(placeholders()));
+    if (my >= fy && my < fy + BTN_H && mx >= panelX()) {
+      tipBox = new int[] {panelX(), fy, panelW(), BTN_H};
+      return List.of(Component.literal(placeholders()));
+    }
     return List.of();
   }
 
@@ -1069,13 +1075,19 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     }
   }
 
+  /** Box (canvas coordinates) of the line or row an area tooltip is about: the tooltip goes under it. */
+  private int[] tipBox;
+
   private List<Component> pkTip(int mx, int my) {
     String[][] lines = pkLabels();
     int fx = formX();
     for (int i = 0; i < lines.length; i++) {
       int ly = pkLine(i);
       boolean box = i == pkNext() + 1 ? mx < fx + 60 : i >= pkNext() + 2 ? mx < fx + (i == pkNext() + 2 ? 110 : 50) : false;
-      if (lines[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || box)) return List.of(Component.literal(lines[i][1]));
+      if (lines[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || box)) {
+        tipBox = new int[] {panelX(), ly, panelW(), BTN_H};
+        return List.of(Component.literal(lines[i][1]));
+      }
     }
     return List.of();
   }
@@ -1506,6 +1518,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     drawNotice(g, x, w);
     int px = panelX(), pw = panelW(), py = mainY();
     List<Component> tip = List.of();
+    tipBox = null;
     ItemStack tipStack = ItemStack.EMPTY;
     if (mode == Mode.NONE) {
       drawPanelHead(g, px, py, pw);
@@ -1528,6 +1541,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         String name = rowName(r);
         str(g, ellipsize(name, geo.nameRight - GAP - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, geo.nameRight - GAP + 2, ry + ROW_H});
         if (mx >= px && mx < geo.nameRight && my >= ry && my < ry + ROW_H) {
+          tipBox = new int[] {px, ry, pw, ROW_H};
           if (bad) tip = List.of(Tr.dec(r.problem()), Component.literal(r.text()).withStyle(net.minecraft.ChatFormatting.GRAY));
           else if (r.kind() == PaseEditorNetwork.RANDOM && parseObject(r.text()) != null && parseObject(r.text()).has("table")) tip = randomTip(parseObject(r.text()).getAsJsonArray("table"));
           else if (!r.stack().isEmpty()) tipStack = r.stack();
@@ -1547,7 +1561,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     for (AbstractButton b : results) if (b instanceof ItemBtn ib && ib.isHovered()) tipStack = ib.stack;
     if (tip.isEmpty() && tipStack.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) tip = List.of(Component.literal(noticeFull));
     if (!tipStack.isEmpty()) queueItemTooltip(tipStack);
-    else if (!tip.isEmpty()) queueTooltip(tip);
+    else if (!tip.isEmpty()) {
+      if (tipBox == null) queueTooltip(tip);
+      else queueTooltip(tip, tipBox[0], tipBox[1], tipBox[2], tipBox[3]);
+    }
     checkLayout();
   }
 
@@ -1582,6 +1599,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
       g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
       str(g, ellipsize(r.label, right - px - 2 * MARGIN), px + MARGIN + 2, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + MARGIN, ry, right, ry + ROW_H});
+      if (mx >= px && mx < right && my >= ry && my < ry + ROW_H) tipBox = new int[] {px, ry, pw, ROW_H};
       if (mx >= px && mx < right && my >= ry && my < ry + ROW_H) tip = bad ? List.of(Tr.dec(r.problem)) : List.of(Component.literal(r.tip));
     }
     return tip;
@@ -1710,7 +1728,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       int tx = getX() + (width - font.width(label)) / 2, ty = getY() + (height - 8) / 2;
       g.drawString(font, label, tx, ty, active ? ZianTheme.TEXT : ZianTheme.TEXT_DISABLED);
       if (DEBUG_LAYOUT) rects.add(new TextRect(label, tx, ty, font.width(label), 8, new int[] {getX(), getY(), getX() + width, getY() + height}));
-      if (isHovered && tip != null) queueTooltip(tip);
+      if (isHovered && tip != null) queueTooltip(tip, getX(), getY(), width, height);
     }
   }
 
@@ -1773,7 +1791,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       int tx = getX() + MARGIN, ty = getY() + (height - 8) / 2;
       g.drawString(font, label, tx, ty, bad ? RED : ZianTheme.TEXT);
       if (DEBUG_LAYOUT) rects.add(new TextRect(label, tx, ty, font.width(label), 8, new int[] {getX(), getY(), getX() + width, getY() + height}));
-      if (isHovered && tip != null) queueTooltip(tip);
+      if (isHovered && tip != null) queueTooltip(tip, getX(), getY(), width, height);
     }
   }
 }

@@ -102,7 +102,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,rowTwoY()+cardHeight()+8),MUTED);
         renderWidgets(graphics, mouseX, mouseY, partialTick);
         if (!state.paseEnabled() && paseButton != null && paseButton.isMouseOver(mouseX, mouseY))
-            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")));
+            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")), paseButton.getX(), paseButton.getY(), paseButton.getWidth(), paseButton.getHeight());
     }
 
     private void drawPaseContent(GuiGraphics graphics) {

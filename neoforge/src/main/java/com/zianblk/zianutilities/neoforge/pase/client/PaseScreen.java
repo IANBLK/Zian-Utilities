@@ -264,6 +264,7 @@ public final class PaseScreen extends ResponsiveScreen {
     int py = panelTop(), pb = panelBottom();
     box(g, x, py, w, pb - py);
     List<Component> tip = List.of();
+    hoverRect = null;
     if (tab == 0) tip = drawPass(g, py, mx, my);
     else drawMissions(g, x + PAD + 2, w - 2 * PAD - 4);
     super.renderCanvas(g, mx, my, partial);
@@ -278,8 +279,14 @@ public final class PaseScreen extends ResponsiveScreen {
       return;
     }
     checkLayout();
-    for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) tip = b.tip;
-    if (!tip.isEmpty()) queueTooltip(tip);
+    for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) {
+      tip = b.tip;
+      hoverRect = new int[] {b.getX(), b.getY(), b.getWidth(), b.getHeight()};
+    }
+    if (!tip.isEmpty()) {
+      if (hoverRect == null) queueTooltip(tip);
+      else queueTooltip(tip, hoverRect[0], hoverRect[1], hoverRect[2], hoverRect[3]);
+    }
   }
 
   private void drawProgress(GuiGraphics g, int x, int y, int w) {
@@ -320,6 +327,9 @@ public final class PaseScreen extends ResponsiveScreen {
 
   /** {x, y, w, h, level, track} of the cards drawn this frame that a click can claim (track: 0 free, 1 premium, 2 extra). */
   private final List<int[]> claimable = new ArrayList<>();
+
+  /** Box of the hovered card (canvas coordinates): its tooltip goes under it. */
+  private int[] hoverRect;
 
   private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
     claimable.clear();
@@ -430,6 +440,7 @@ public final class PaseScreen extends ResponsiveScreen {
     if (missing > 0) label = missingLabel(missing, inner);
     line(g, label, cx, y + h - 13, inner, sc, box);
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
+    hoverRect = new int[] {x, y, w, h};
     List<Component> tip = new ArrayList<>();
     for (Reward r : c.rewards()) {
       tip.add(Component.literal(describe(r)));
