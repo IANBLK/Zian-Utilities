@@ -500,4 +500,18 @@ class PaseExtrasTest {
     z.reason = Prize.ADMIN_REDELIVER;
     assertFalse(z.refused());
   }
+
+  @Test void aPlayerArgumentTakesAUuidOrAName() {
+    java.util.UUID id = java.util.UUID.randomUUID();
+    assertEquals(id, PaseCommands.playerId(id.toString().toUpperCase(java.util.Locale.ROOT), n -> null), "Tebex sends the UUID");
+    assertEquals(id, PaseCommands.playerId("Ian", n -> n.equals("Ian") ? id : null));
+    assertNull(PaseCommands.playerId("Nadie", n -> null));
+    assertNull(PaseCommands.playerId("1-1-1-1-1", n -> null), "not a canonical UUID: it is treated as a name");
+  }
+
+  @Test void aManualPremiumTransactionIsValidAndIdempotentKeyed() {
+    String tx = PaseCommands.manualTransaction();
+    assertTrue(tx.startsWith("manual-"));
+    assertTrue(PaseTransactions.validId(tx));
+  }
 }

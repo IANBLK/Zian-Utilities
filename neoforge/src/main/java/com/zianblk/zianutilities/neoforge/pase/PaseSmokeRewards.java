@@ -357,6 +357,8 @@ final class PaseSmokeRewards {
     check(claimAll(p5) == freeCount(5) + paidCount(5), "they claim everything after joining");
     check(chatHas("reclamado|claimed"), "and are told what they got");
     check(run("ZianUtilities pase admin premium quitar " + ID5 + " " + CUR, console()) == 1 && !data(ID5).premium.contains(CUR), "a refund removes the premium");
+    check(run("ZianUtilities pase admin premium dar PaseSmoke5 " + CUR, console()) == 1 && data(ID5).premium.contains(CUR), "premium dar by name and without a transaction makes a manual one");
+    check(run("ZianUtilities pase admin premium quitar " + ID5 + " " + CUR, console()) == 1 && !data(ID5).premium.contains(CUR), "and it can be refunded again");
   }
 
   private static void adminCommands() throws Exception {

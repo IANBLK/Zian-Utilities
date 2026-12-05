@@ -794,6 +794,7 @@
   "zianutilities.pase.reason.other": "motivo desconocido: %s",
   "zianutilities.pase.admin.premium_given": "Premium de %s dado a %s (transacción %s).",
   "zianutilities.pase.admin.premium_duplicate": "La transacción %s ya se usó: se ignora.",
+  "zianutilities.pase.admin.player_unknown": "No conozco al jugador «%s»: escribe su nombre (con el jugador conectado, hay sugerencias) o su UUID.",
   "zianutilities.pase.admin.premium_removed": "Premium de %2$s retirado a %3$s (%1$s premios sin entregar anulados).",
   "zianutilities.pase.admin.premium_bad_season": "La temporada debe ser la actual (%s) o la anterior (%s).",
   "zianutilities.pase.admin.premium_bad_transaction": "Transacción no válida: letras, números, guion, guion bajo y punto (máximo 64).",

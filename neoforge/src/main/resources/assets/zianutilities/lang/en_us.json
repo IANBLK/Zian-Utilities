@@ -794,6 +794,7 @@
   "zianutilities.pase.reason.other": "unknown reason: %s",
   "zianutilities.pase.admin.premium_given": "Premium of %s given to %s (transaction %s).",
   "zianutilities.pase.admin.premium_duplicate": "Transaction %s was already used: ignored.",
+  "zianutilities.pase.admin.player_unknown": "Unknown player \"%s\": type their name (suggestions list the online players) or their UUID.",
   "zianutilities.pase.admin.premium_removed": "Premium of %2$s removed from %3$s (%1$s undelivered rewards cancelled).",
   "zianutilities.pase.admin.premium_bad_season": "The season must be the current one (%s) or the previous one (%s).",
   "zianutilities.pase.admin.premium_bad_transaction": "Invalid transaction: letters, digits, dash, underscore and dot (max 64).",

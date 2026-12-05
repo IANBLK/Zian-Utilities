@@ -63,15 +63,17 @@ final class PaseCommands {
     pase.then(Commands.literal("reclamar").requires(PaseCommands::use).executes(c -> claim(c.getSource())));
     pase.then(Commands.literal("misiones").requires(PaseCommands::admin).executes(c -> missions(c.getSource())));
 
+    SuggestionProvider<CommandSourceStack> xpAmounts = (c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("100", "800", "4000"), b);
+    SuggestionProvider<CommandSourceStack> levelAmounts = (c, b) -> SharedSuggestionProvider.suggest(java.util.List.of("1", "5", "10"), b);
     LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("admin").requires(PaseCommands::admin);
     admin.then(Commands.literal("xp").requires(PaseCommands::admin)
         .then(Commands.literal("dar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
-            .then(Commands.argument("cantidad", LongArgumentType.longArg(1, 10_000_000)).executes(c -> giveXp(c.getSource(), EntityArgument.getPlayer(c, "jugador"), LongArgumentType.getLong(c, "cantidad"))))))
+            .then(Commands.argument("cantidad", LongArgumentType.longArg(1, 10_000_000)).suggests(xpAmounts).executes(c -> giveXp(c.getSource(), EntityArgument.getPlayer(c, "jugador"), LongArgumentType.getLong(c, "cantidad"))))))
         .then(Commands.literal("quitar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
-            .then(Commands.argument("cantidad", LongArgumentType.longArg(1, 10_000_000)).executes(c -> removeXp(c.getSource(), EntityArgument.getPlayer(c, "jugador"), LongArgumentType.getLong(c, "cantidad")))))));
+            .then(Commands.argument("cantidad", LongArgumentType.longArg(1, 10_000_000)).suggests(xpAmounts).executes(c -> removeXp(c.getSource(), EntityArgument.getPlayer(c, "jugador"), LongArgumentType.getLong(c, "cantidad")))))));
     admin.then(Commands.literal("nivel").requires(PaseCommands::admin)
         .then(Commands.literal("dar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
-            .then(Commands.argument("niveles", IntegerArgumentType.integer(1, 10_000)).executes(c -> giveLevels(c.getSource(), EntityArgument.getPlayer(c, "jugador"), IntegerArgumentType.getInteger(c, "niveles")))))));
+            .then(Commands.argument("niveles", IntegerArgumentType.integer(1, 10_000)).suggests(levelAmounts).executes(c -> giveLevels(c.getSource(), EntityArgument.getPlayer(c, "jugador"), IntegerArgumentType.getInteger(c, "niveles")))))));
     admin.then(Commands.literal("temporada").requires(PaseCommands::admin)
         .then(Commands.literal("ver").requires(PaseCommands::admin).executes(c -> seasonView(c.getSource())))
         .then(Commands.literal("nueva").requires(PaseCommands::admin).executes(c -> seasonNew(c.getSource()))));
@@ -92,14 +94,16 @@ final class PaseCommands {
         .then(Commands.literal("reiniciar").requires(PaseCommands::admin).then(Commands.argument("jugador", EntityArgument.player())
             .executes(c -> resetPlayer(c.getSource(), EntityArgument.getPlayer(c, "jugador"))))));
     SuggestionProvider<CommandSourceStack> seasons = (c, b) -> SharedSuggestionProvider.suggest(PaseModule.active() ? PaseRewards.seasonIds() : java.util.List.of(), b);
+    SuggestionProvider<CommandSourceStack> players = (c, b) -> SharedSuggestionProvider.suggest(c.getSource().getServer().getPlayerList().getPlayers().stream().map(p -> p.getGameProfile().getName()), b);
     admin.then(Commands.literal("premium").requires(PaseCommands::tebex)
-        .then(Commands.literal("dar").requires(PaseCommands::tebex).then(Commands.argument("uuid", UuidArgument.uuid())
+        .then(Commands.literal("dar").requires(PaseCommands::tebex).then(Commands.argument("jugador", StringArgumentType.word()).suggests(players)
             .then(Commands.argument("temporada", StringArgumentType.word()).suggests(seasons)
+                .executes(c -> premiumGive(c.getSource(), StringArgumentType.getString(c, "jugador"), StringArgumentType.getString(c, "temporada"), manualTransaction()))
                 .then(Commands.argument("transaction", StringArgumentType.word())
-                    .executes(c -> premiumGive(c.getSource(), UuidArgument.getUuid(c, "uuid"), StringArgumentType.getString(c, "temporada"), StringArgumentType.getString(c, "transaction")))))))
-        .then(Commands.literal("quitar").requires(PaseCommands::tebex).then(Commands.argument("uuid", UuidArgument.uuid())
+                    .executes(c -> premiumGive(c.getSource(), StringArgumentType.getString(c, "jugador"), StringArgumentType.getString(c, "temporada"), StringArgumentType.getString(c, "transaction")))))))
+        .then(Commands.literal("quitar").requires(PaseCommands::tebex).then(Commands.argument("jugador", StringArgumentType.word()).suggests(players)
             .then(Commands.argument("temporada", StringArgumentType.word()).suggests(seasons)
-                .executes(c -> premiumRemove(c.getSource(), UuidArgument.getUuid(c, "uuid"), StringArgumentType.getString(c, "temporada")))))));
+                .executes(c -> premiumRemove(c.getSource(), StringArgumentType.getString(c, "jugador"), StringArgumentType.getString(c, "temporada")))))));
     admin.then(Commands.literal("premios").requires(PaseCommands::admin)
         .then(Commands.literal("ver").requires(PaseCommands::admin).then(Commands.argument("jugador", GameProfileArgument.gameProfile())
             .executes(c -> prizesView(c.getSource(), GameProfileArgument.getGameProfiles(c, "jugador").stream().toList()))))
@@ -156,6 +160,40 @@ final class PaseCommands {
       fail.accept(PaseMessages.failed(String.valueOf(failure.getMessage())));
       return null;
     }
+  }
+
+  private static final java.util.regex.Pattern UUID_TEXT = java.util.regex.Pattern.compile("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+
+  /** A UUID (Tebex sends it) or a player name, online or known to the server; null when it is neither. */
+  static UUID playerId(String text, java.util.function.Function<String, UUID> byName) {
+    if (UUID_TEXT.matcher(text).matches()) return UUID.fromString(text);
+    return byName.apply(text);
+  }
+
+  private static UUID playerId(CommandSourceStack s, String text) {
+    var server = s.getServer();
+    UUID id = playerId(text, name -> {
+      ServerPlayer online = server.getPlayerList().getPlayerByName(name);
+      if (online != null) return online.getUUID();
+      return server.getProfileCache() == null ? null : server.getProfileCache().get(name).map(com.mojang.authlib.GameProfile::getId).orElse(null);
+    });
+    if (id == null) s.sendFailure(Messages.format(PaseMessages.playerUnknown(text)));
+    return id;
+  }
+
+  /** The transaction of a premium given by hand: unique by the second, so every manual grant is one transaction and a repeated Tebex id stays idempotent. */
+  static String manualTransaction() {
+    return "manual-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss").withZone(java.time.ZoneOffset.UTC).format(PaseModule.CLOCK.instant());
+  }
+
+  private static int premiumGive(CommandSourceStack s, String player, String season, String transaction) {
+    UUID id = playerId(s, player);
+    return id == null ? 0 : premiumGive(s, id, season, transaction);
+  }
+
+  private static int premiumRemove(CommandSourceStack s, String player, String season) {
+    UUID id = playerId(s, player);
+    return id == null ? 0 : premiumRemove(s, id, season);
   }
 
   private static int premiumGive(CommandSourceStack s, UUID id, String season, String transaction) {

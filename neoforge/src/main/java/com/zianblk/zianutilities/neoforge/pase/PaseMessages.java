@@ -464,6 +464,10 @@ final class PaseMessages {
     return Tr.c("zianutilities.pase.admin.premium_given", "Premium de %s dado a %s (transacción %s).", season, player, transaction).withStyle(ChatFormatting.GREEN);
   }
 
+  static Component playerUnknown(String text) {
+    return Tr.c("zianutilities.pase.admin.player_unknown", "No conozco al jugador «%s»: escribe su nombre (con el jugador conectado, hay sugerencias) o su UUID.", text).withStyle(ChatFormatting.RED);
+  }
+
   static Component premiumDuplicate(String transaction) {
     return Tr.c("zianutilities.pase.admin.premium_duplicate", "La transacción %s ya se usó: se ignora.", transaction).withStyle(ChatFormatting.YELLOW);
   }
