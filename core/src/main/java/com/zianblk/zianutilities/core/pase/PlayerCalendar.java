@@ -13,6 +13,10 @@ public final class PlayerCalendar {
   /** Claims in a row (only meaningful with the streak mode on). */
   public int streak;
   public String lastDay = "";
+  /** The player was already told about the lost streak in force now (saved). */
+  public boolean lossTold;
+  /** Online seconds changed since the last write (memory only: written on claim, on leaving and by the slow autosave). */
+  public boolean onlineChanged;
   public String onlineDay = "";
   public int onlineSeconds;
   public final PlayerPase journal;

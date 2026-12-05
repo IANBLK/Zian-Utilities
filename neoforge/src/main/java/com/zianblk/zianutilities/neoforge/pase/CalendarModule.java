@@ -108,9 +108,9 @@ public final class CalendarModule {
     store = null;
     ticks = 0;
     try {
-      config = load();
       store = new CalendarStore(dataDir(), LOG);
       alive = new CalendarAlive(dataDir().resolve("alive.json"));
+      config = load();
       problem = config.enabled() ? "" : "disabled in config";
       LOG.info("Calendario listo: enabled={}, ciclo={}", config.enabled(), config.cycleDays());
     } catch (Exception | LinkageError failure) {
@@ -123,7 +123,7 @@ public final class CalendarModule {
 
   static void stop() {
     try {
-      if (store != null) store.flush();
+      if (store != null) store.flush(true);
     } catch (RuntimeException failure) {
       LOG.error("No se pudo guardar el calendario al parar", failure);
     }
@@ -139,6 +139,7 @@ public final class CalendarModule {
       CalendarConfig next = load();
       config = next;
       if (store == null && server != null) store = new CalendarStore(dataDir(), LOG);
+      if (alive == null && server != null) alive = new CalendarAlive(dataDir().resolve("alive.json"));
       problem = next.enabled() ? "" : "disabled in config";
       return null;
     } catch (Exception | LinkageError failure) {
@@ -162,29 +163,51 @@ public final class CalendarModule {
 
   static String clock(long seconds) { return String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 3600, seconds / 60 % 60); }
 
+  private static boolean smokeChecked;
+  private static String smokeClass;
+
+  /** Local-only fixture (present in the server copy built with -PkeepPaseSmoke, absent from the release jar). */
+  private static void smokeTick() {
+    if (!smokeChecked) {
+      smokeChecked = true;
+      String phase = System.getenv("ZIANUTILITIES_CALENDAR_SMOKE");
+      if (phase != null && !phase.isEmpty()) smokeClass = "com.zianblk.zianutilities.neoforge.pase.CalendarSmoke";
+    }
+    if (smokeClass == null) return;
+    try {
+      Class.forName(smokeClass).getDeclaredMethod("tick").invoke(null);
+    } catch (ReflectiveOperationException unavailable) {
+      smokeClass = null;
+      LOG.error("Calendar smoke fixture unavailable", unavailable);
+    }
+  }
+
   private static void tick() {
     ticks++;
     if (store == null) return;
+    smokeTick();
+    if (!active()) return;
+    /* Only the days the calendar was on are remembered: a day with the journal off can never break a streak. */
+    if (ticks % 200 == 1) guard("calendar-alive", () -> alive.mark(today()));
+    String today = ticks % 20 == 0 || ticks % 40 == 0 ? today() : "";
+    for (ServerPlayer p : new java.util.ArrayList<>(server.getPlayerList().getPlayers())) {
+      guard("calendar-player", () -> {
+        PlayerCalendar c = store.get(p.getUUID());
+        if (ticks % 20 == 0 && config.minOnlineMinutes() > 0 && !c.locked() && !today.equals(c.lastDay) && CalendarEngine.addOnline(c, today, 1)) {
+          /* Not saved every minute: it is written when the player claims or leaves, and by the slow autosave below. */
+          c.onlineChanged = true;
+        }
+        if (ticks % 40 == 0 && c.journal.prizes.values().stream().anyMatch(z -> z.state == com.zianblk.zianutilities.core.pase.Prize.State.DELIVERING)) PaseDelivery.proveFor(p, c.journal, z -> store.saveNow(c));
+      });
+    }
+    if (ticks % 1200 == 0) guard("calendar-flush", () -> store.flush());
+  }
+
+  private static void guard(String key, Runnable task) {
     try {
-      if (ticks % 200 == 1) alive.mark(today());
-      if (!active()) return;
-      if (ticks % 20 == 0 && config.minOnlineMinutes() > 0) {
-        String today = today();
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-          PlayerCalendar c = store.get(p.getUUID());
-          if (c.locked() || today.equals(c.lastDay)) continue;
-          if (CalendarEngine.addOnline(c, today, 1)) c.markDirty();
-        }
-      }
-      if (ticks % 40 == 0) {
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-          PlayerCalendar c = store.get(p.getUUID());
-          if (c.journal.prizes.values().stream().anyMatch(z -> z.state == com.zianblk.zianutilities.core.pase.Prize.State.DELIVERING)) PaseDelivery.proveFor(p, c.journal, z -> store.saveNow(c));
-        }
-      }
-      if (ticks % 200 == 0) store.flush();
+      task.run();
     } catch (RuntimeException | LinkageError failure) {
-      PaseModule.throttled("calendar-tick", "Tarea periódica del calendario fallida", failure);
+      PaseModule.throttled(key, "Tarea periódica del calendario fallida", failure);
     }
   }
 
@@ -195,7 +218,12 @@ public final class CalendarModule {
       PlayerCalendar c = store.get(player.getUUID());
       if (c.locked()) return;
       var view = CalendarEngine.view(c, config, today(), alive.days());
-      if (view.streakLost()) player.sendSystemMessage(Messages.format(CalendarMessages.streakLost()));
+      if (view.streakLost() && !c.lossTold) {
+        /* Told once per loss (saved with the file), not at every join. */
+        player.sendSystemMessage(Messages.format(CalendarMessages.streakLost()));
+        c.lossTold = true;
+        c.markDirty();
+      }
       if (view.canClaim()) player.sendSystemMessage(Messages.format(CalendarMessages.available()));
       else if (view.pending() > 0) player.sendSystemMessage(Messages.format(CalendarMessages.pendingLogin()));
     } catch (RuntimeException | LinkageError failure) {
@@ -214,6 +242,7 @@ public final class CalendarModule {
     if (!active()) return new Outcome(Tr.enc("zianutilities.calendar.msg.off", "El Diario del entrenador está apagado en este servidor."), false, null);
     if (!UtilitiesPermissions.allows(player, "calendario.use", false)) return new Outcome(Tr.enc("zianutilities.calendar.msg.no_permission", "No tienes permiso para usar el Diario del entrenador."), false, null);
     PlayerCalendar c = store.get(player.getUUID());
+    boolean told = c.lossTold;
     var r = CalendarEngine.claim(c, config, today(), PaseModule.CLOCK.millis(), alive.days());
     switch (r.status()) {
       case LOCKED -> {
@@ -244,7 +273,7 @@ public final class CalendarModule {
       return new Outcome(Tr.enc("zianutilities.calendar.msg.save_failed", "No se pudo guardar tu reclamación y no se ha entregado nada. Inténtalo de nuevo."), false, null);
     }
     LOG.info("[ZIAN-AUDIT] action=calendar_claim player={} cycle={} day={} streak={} prizes={}", player.getUUID(), c.cycle, r.day(), c.streak, r.added().size());
-    if (r.streakLost()) player.sendSystemMessage(Messages.format(CalendarMessages.streakLost()));
+    if (r.streakLost() && !told) player.sendSystemMessage(Messages.format(CalendarMessages.streakLost()));
     player.sendSystemMessage(Messages.format(CalendarMessages.claimed(r.day())));
     return new Outcome("", true, deliver(player, c));
   }

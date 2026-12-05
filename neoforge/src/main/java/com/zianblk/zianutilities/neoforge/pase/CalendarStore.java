@@ -58,6 +58,7 @@ final class CalendarStore {
     PlayerCalendar c = new PlayerCalendar(expected);
     c.cycle = Math.max(1, o.get("cycle").getAsInt());
     c.claimed = Math.max(0, o.get("claimed").getAsInt());
+    c.lossTold = o.has("lossTold") && o.get("lossTold").getAsBoolean();
     c.streak = o.has("streak") ? Math.max(0, o.get("streak").getAsInt()) : 0;
     c.lastDay = o.has("lastDay") ? o.get("lastDay").getAsString() : "";
     c.onlineDay = o.has("onlineDay") ? o.get("onlineDay").getAsString() : "";
@@ -73,6 +74,7 @@ final class CalendarStore {
     o.addProperty("cycle", c.cycle);
     o.addProperty("claimed", c.claimed);
     o.addProperty("streak", c.streak);
+    o.addProperty("lossTold", c.lossTold);
     o.addProperty("lastDay", c.lastDay);
     o.addProperty("onlineDay", c.onlineDay);
     o.addProperty("onlineSeconds", c.onlineSeconds);
@@ -81,23 +83,30 @@ final class CalendarStore {
   }
 
   /** Writes one player now (the delivery journal needs this before a prize is given). Throws if it cannot, so nothing is given. */
-  synchronized void saveNow(PlayerCalendar c) throws IOException {
+  synchronized void saveNow(PlayerCalendar c) throws IOException { save(c, true); }
+
+  /** {@code sync}: force the bytes to disk before the move (the claim and the journal need it; the slow autosave of the online minutes does not). */
+  private void save(PlayerCalendar c, boolean sync) throws IOException {
     if (c.locked()) throw new IOException("el archivo del calendario de " + c.id + " está bloqueado");
     CalendarEngine.prune(c);
-    atomic(playerFile(c.id), write(c));
+    atomic(playerFile(c.id), write(c), sync);
     c.journal.dirty = false;
+    c.onlineChanged = false;
   }
 
   /** Writes every changed player. Returns false if any write failed (it stays dirty and is tried again). */
-  synchronized boolean flush() {
+  synchronized boolean flush() { return flush(false); }
+
+  /** {@code sync}: also force every file to disk (when the server stops). */
+  synchronized boolean flush(boolean sync) {
     boolean ok = true;
-    for (PlayerCalendar c : players.values()) if (c.dirty() && !c.locked()) ok &= save(c);
+    for (PlayerCalendar c : players.values()) if ((c.dirty() || c.onlineChanged) && !c.locked()) ok &= trySave(c, sync);
     return ok;
   }
 
-  private boolean save(PlayerCalendar c) {
+  private boolean trySave(PlayerCalendar c, boolean sync) {
     try {
-      saveNow(c);
+      save(c, sync);
       return true;
     } catch (IOException failure) {
       log.error("No se pudo guardar el calendario de {}; se reintentará", c.id, failure);
@@ -109,16 +118,16 @@ final class CalendarStore {
   synchronized void release(UUID id) {
     PlayerCalendar c = players.get(id);
     if (c == null) return;
-    if (c.dirty() && !c.locked() && !save(c)) return;
+    if ((c.dirty() || c.onlineChanged) && !c.locked() && !trySave(c, true)) return;
     players.remove(id);
   }
 
-  private static void atomic(Path file, String text) throws IOException {
+  private static void atomic(Path file, String text, boolean sync) throws IOException {
     StorageFiles.createDirectories(file.getParent());
     Path temp = StorageFiles.createTempFile(file.getParent(), "calendario-", ".tmp");
     try {
       StorageFiles.writeString(temp, text);
-      StorageFiles.force(temp);
+      if (sync) StorageFiles.force(temp);
       StorageFiles.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
     } finally {
       StorageFiles.deleteIfExists(temp);

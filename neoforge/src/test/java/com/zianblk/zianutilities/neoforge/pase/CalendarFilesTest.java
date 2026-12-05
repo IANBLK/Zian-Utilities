@@ -68,4 +68,32 @@ class CalendarFilesTest {
     assertEquals(CalendarEngine.Status.ALREADY, CalendarEngine.claim(back, cfg, "2026-01-01", 5L, Set.of()).status());
     assertEquals(1, back.journal.prizes.size() > 0 ? 1 : 0);
   }
+
+  @Test void onlineMinutesAreNotWrittenEveryMinuteOnlyOnFlushClaimOrLeaving(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    var store = new CalendarStore(dir, org.slf4j.LoggerFactory.getLogger("test"));
+    UUID id = UUID.randomUUID();
+    PlayerCalendar c = store.get(id);
+    assertTrue(store.flush());
+    assertFalse(java.nio.file.Files.exists(store.playerFile(id)), "an untouched player never gets a file");
+    for (int i = 0; i < 180; i++) if (CalendarEngine.addOnline(c, "2026-01-01", 1)) c.onlineChanged = true;
+    assertFalse(java.nio.file.Files.exists(store.playerFile(id)), "counting minutes writes nothing by itself");
+    assertTrue(c.onlineChanged);
+    assertTrue(store.flush());
+    assertTrue(java.nio.file.Files.exists(store.playerFile(id)));
+    assertFalse(c.onlineChanged);
+    c.onlineChanged = true;
+    CalendarEngine.addOnline(c, "2026-01-01", 60);
+    store.release(id);
+    assertEquals(240, CalendarStore.read(java.nio.file.Files.readString(store.playerFile(id), java.nio.charset.StandardCharsets.UTF_8), id).onlineSeconds);
+  }
+
+  @Test void theLostStreakNoticeFlagIsSavedAndClearedByAClaim() {
+    CalendarConfig cfg = CalendarJson.parse(CalendarExample.json(false).replace("\"enabled\": false", "\"enabled\": true"));
+    UUID id = UUID.randomUUID();
+    PlayerCalendar c = new PlayerCalendar(id);
+    c.lossTold = true;
+    assertTrue(CalendarStore.read(CalendarStore.write(c), id).lossTold);
+    CalendarEngine.claim(c, cfg, "2026-01-01", 5L, Set.of());
+    assertFalse(c.lossTold);
+  }
 }

@@ -103,6 +103,7 @@ public final class CalendarEngine {
     for (Prize z : c.journal.prizes.values()) if (!existing.contains(z.id)) added.add(z);
     c.claimed = day;
     c.streak++;
+    c.lossTold = false;
     c.lastDay = today;
     c.markDirty();
     return new Result(Status.OK, day, 0, added, before, beforeDay, pos[2] == 1);
