@@ -99,6 +99,21 @@ class PaseRandomPrizeTest {
     assertNotNull(RewardChecks.checkForAdd(withCommand, true, Set.of()));
   }
 
+  @Test void aRandomPrizeWithNoActiveOptionIsRefusedByTheEditor() {
+    var off = PaseReward.random(List.of(new LootTable.Entry(1, PaseReward.coins("avecoins:goldcoin", 5), false)));
+    assertEquals(RewardChecks.ERR_RANDOM_EMPTY, RewardChecks.checkForAdd(off, true, Set.of()).key());
+    assertNull(RewardChecks.checkForAdd(random("r"), true, Set.of()));
+  }
+
+  @Test void anUnreadableCommandFileThrowsInsteadOfBeingTreatedAsEmpty(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) throws Exception {
+    var file = dir.resolve("commands.json");
+    assertEquals(List.of(), PaseRewards.readCommandList(file));
+    java.nio.file.Files.writeString(file, "{ esto no es json");
+    assertThrows(RuntimeException.class, () -> PaseRewards.readCommandList(file));
+    java.nio.file.Files.writeString(file, PaseRewardJson.whitelistToJson(List.of("say hola")));
+    assertEquals(List.of("say hola"), PaseRewards.readCommandList(file));
+  }
+
   @Test void theExtraLootTableRefusesARandomPrize() {
     var draft = SeasonDraft.of(new SeasonRewards(100, Map.of(), 5, List.of()));
     assertFalse(draft.add(SeasonDraft.Track.LOOT, 0, random("r"), 5));

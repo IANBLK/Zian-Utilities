@@ -23,11 +23,13 @@ final class PaseActivation {
       String onDisk = StorageFiles.readString(file);
       String text = PaseConfig.withEnabled(onDisk, on);
       PaseConfig.parse(text);
+      String saveProblem = null;
       if (!on) {
         try {
           PaseModule.saveAll();
         } catch (IOException | RuntimeException failure) {
           PaseModule.LOG.warn("No se pudo guardar el pase antes de apagarlo", failure);
+          saveProblem = String.valueOf(failure.getMessage());
         }
       }
       ConfigHistory history = PaseModule.history();
@@ -53,6 +55,7 @@ final class PaseActivation {
         PaseModule.LOG.warn("[ZIAN-AUDIT] No se pudo escribir changes.jsonl", failure);
       }
       PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_{} admin={} name={}", on ? "activar" : "desactivar", who, name);
+      if (saveProblem != null) return Notice.ok("zianutilities.pase.activation.off_unsaved", "Pase apagado, pero no se pudo guardar el progreso de los jugadores (%s): revisa el log del servidor", saveProblem);
       return on ? Notice.ok("zianutilities.pase.activation.on", "Pase activado: los jugadores ya ganan XP")
           : Notice.ok("zianutilities.pase.activation.off", "Pase apagado: nadie gana XP; los datos de los jugadores se conservan");
     } catch (IOException | RuntimeException failure) {

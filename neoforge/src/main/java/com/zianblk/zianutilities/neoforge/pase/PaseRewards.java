@@ -97,11 +97,15 @@ final class PaseRewards {
   /** The command list as the file has it, in order; empty when the file is missing or invalid. */
   static List<String> commandList() {
     try {
-      Path file = commandsFile();
-      return StorageFiles.exists(file) ? PaseRewardJson.parseWhitelistList(StorageFiles.readString(file)) : List.of();
+      return readCommandList(commandsFile());
     } catch (IOException | RuntimeException bad) {
       return List.of();
     }
+  }
+
+  /** The list in the file; empty when there is no file. A file that exists and cannot be read throws, so a change is never written over it. */
+  static List<String> readCommandList(Path file) throws IOException {
+    return StorageFiles.exists(file) ? PaseRewardJson.parseWhitelistList(StorageFiles.readString(file)) : List.of();
   }
 
   /** The next read of the whitelist goes to the file again (the "Comandos permitidos" panel just wrote it). */
@@ -184,6 +188,10 @@ final class PaseRewards {
     for (var e : new java.util.TreeMap<>(s.levels()).entrySet()) {
       for (PaseReward r : e.getValue().free()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) { if (r.kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "free", bad); missing.add("nivel " + e.getKey() + " gratis: " + r.item()); } }
       for (PaseReward r : e.getValue().premium()) { RuntimeException bad = PaseDelivery.validate(r, registries, commands()); if (bad != null) { if (r.kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("at", "Nivel %s, pista %s: %s", e.getKey(), "premium", bad); missing.add("nivel " + e.getKey() + " premium: " + r.item()); } }
+    }
+    for (var e : new java.util.TreeMap<>(s.levels()).entrySet()) {
+      for (PaseReward r : e.getValue().free()) if (r.kind() == PaseReward.Kind.RANDOM && r.table().stream().noneMatch(t -> t.enabled())) missing.add("nivel " + e.getKey() + " gratis: premio aleatorio sin opciones activas");
+      for (PaseReward r : e.getValue().premium()) if (r.kind() == PaseReward.Kind.RANDOM && r.table().stream().noneMatch(t -> t.enabled())) missing.add("nivel " + e.getKey() + " premium: premio aleatorio sin opciones activas");
     }
     for (var entry : s.loot()) { RuntimeException bad = PaseDelivery.validate(entry.reward(), registries, commands()); if (bad != null) { if (entry.reward().kind() != PaseReward.Kind.ITEM) return PaseRewardJson.bad("in_loot", "En extra.loot: %s", bad); missing.add("sorteo: " + entry.reward().item()); } }
     return null;

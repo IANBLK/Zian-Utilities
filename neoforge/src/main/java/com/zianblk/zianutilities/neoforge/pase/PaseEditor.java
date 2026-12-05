@@ -292,7 +292,14 @@ final class PaseEditor {
       return Notice.NONE;
     }
     boolean add = a.op() == PaseEditorNetwork.CMD_ADD;
-    List<String> current = PaseRewards.commandList();
+    List<String> current;
+    try {
+      current = PaseRewards.readCommandList(PaseRewards.commandsFile());
+    } catch (IOException | RuntimeException unreadable) {
+      /* Fail closed: an unreadable file is never overwritten with a list built from nothing. */
+      PaseModule.LOG.error("[ZIAN-AUDIT] La lista de comandos permitidos no se puede leer y no se cambia nada: {}", unreadable.toString());
+      return Notice.fail("zianutilities.pase.cmdlist.corrupt", "La lista de comandos permitidos no se puede leer (%s): no se cambia nada hasta que se arregle el archivo", String.valueOf(unreadable.getMessage()));
+    }
     String command = CommandList.normalize(a.text());
     boolean op4 = p.hasPermissions(4);
     Problem bad = add ? CommandList.checkAdd(current, command, op4) : CommandList.checkRemove(current, command, op4, PaseRewards.commandUses(command));

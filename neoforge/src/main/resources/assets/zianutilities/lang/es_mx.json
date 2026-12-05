@@ -1287,5 +1287,8 @@
   "zianutilities.pase.editor.allowed_title": "Comandos permitidos (%s)",
   "zianutilities.pase.editor.examples": "Ejemplos (clic para usar uno; {player} es el jugador que recibe el premio)",
   "zianutilities.pase.editor.pass_on": "Encendido",
-  "zianutilities.pase.editor.pass_off_label": "Apagado"
+  "zianutilities.pase.editor.pass_off_label": "Apagado",
+  "zianutilities.pase.cmdlist.corrupt": "La lista de comandos permitidos no se puede leer (%s): no se cambia nada hasta que se arregle el archivo",
+  "zianutilities.editor.err.random_empty": "El premio aleatorio no tiene ninguna opción activa",
+  "zianutilities.pase.activation.off_unsaved": "Pase apagado, pero no se pudo guardar el progreso de los jugadores (%s): revisa el log del servidor"
 }
