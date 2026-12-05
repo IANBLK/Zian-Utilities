@@ -1508,6 +1508,13 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     return true;
   }
 
+  /** A number being typed is sent when the player clicks anywhere else (Save included), not only with Enter: nobody loses what they typed. */
+  @Override
+  protected boolean canvasMouseClicked(double x, double y, int button) {
+    if (editRow >= 0 && numBox != null && !(x >= numBox.getX() && x < numBox.getX() + numBox.getWidth() && y >= numBox.getY() && y < numBox.getY() + numBox.getHeight())) commitNumber();
+    return super.canvasMouseClicked(x, y, button);
+  }
+
   @Override
   public boolean keyPressed(int key, int scan, int modifiers) {
     if (key == 256 && editRow >= 0) {

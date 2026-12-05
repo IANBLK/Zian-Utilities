@@ -96,4 +96,20 @@ class CalendarFilesTest {
     CalendarEngine.claim(c, cfg, "2026-01-01", 5L, Set.of());
     assertFalse(c.lossTold);
   }
+
+  /** What the editor saves (the five settings of the Options tab) comes back the same after writing the file and reading it again. */
+  @Test void allFiveSettingsSurviveSaveAndReload() {
+    CalendarConfig base = CalendarJson.parse(CalendarExample.json(false));
+    CalendarConfig changed = new CalendarConfig(true, 7, Set.of(3, 7), 15, false, true, base.rewards());
+    CalendarConfig back = CalendarJson.parse(CalendarJson.toJson(changed));
+    assertTrue(back.enabled());
+    assertEquals(7, back.cycleDays());
+    assertEquals(Set.of(3, 7), back.bigDays());
+    assertEquals(15, back.minOnlineMinutes());
+    assertFalse(back.streak());
+    assertTrue(back.hold());
+    assertEquals(base.rewards().levels().keySet(), back.rewards().levels().keySet());
+    /* And a second round keeps them. */
+    assertEquals(CalendarJson.toJson(back), CalendarJson.toJson(CalendarJson.parse(CalendarJson.toJson(back))));
+  }
 }
