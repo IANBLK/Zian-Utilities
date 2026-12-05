@@ -325,10 +325,13 @@ final class PaseRewards {
   }
 
   /** Delivers everything pending to an online player and tells them what happened. */
-  static PrizeClaimer.Report claim(ServerPlayer player) {
+  static PrizeClaimer.Report claim(ServerPlayer player) { return claim(player, z -> true); }
+
+  /** Same journal path, only for the prizes {@code only} accepts (the card the player clicked). */
+  static PrizeClaimer.Report claim(ServerPlayer player, java.util.function.Predicate<Prize> only) {
     PlayerPase p = PaseModule.store.get(player.getUUID());
     sync(p);
-    var report = PrizeClaimer.claim(p, new PaseDelivery(player), PaseModule.store::saveNow, PaseModule.LOG::warn, PaseModule.CLOCK.millis(), PrizeClaimer.BATCH);
+    var report = PrizeClaimer.claim(p, new PaseDelivery(player), PaseModule.store::saveNow, PaseModule.LOG::warn, PaseModule.CLOCK.millis(), PrizeClaimer.BATCH, only);
     tell(player, report, p.prizes.values().stream().filter(z -> z.state == Prize.State.UNCERTAIN).count());
     return report;
   }

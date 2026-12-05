@@ -107,6 +107,16 @@ class SeasonDraftTest {
     assertEquals(example, SeasonDraft.of(example).toRewards(), "the loaded season is not changed by the failed draft");
   }
 
+  @Test void theDraftReachesTheLastLevelOfThePassNotThePokemonLevelCap() {
+    assertEquals(50, example.levelCap(), "the file's levelCap is the Pokemon level cap");
+    var d = SeasonDraft.of(example, 200);
+    assertEquals(200, d.levelCap());
+    assertTrue(d.add(Track.PREMIUM, 151, PaseReward.item("minecraft:apple", 1, null), 1));
+    assertTrue(d.add(Track.FREE, 199, PaseReward.item("minecraft:apple", 1, null), 1));
+    assertFalse(d.add(Track.FREE, 201, PaseReward.item("minecraft:apple", 1, null), 1));
+    assertEquals(50, d.toRewards().levelCap(), "saving keeps the Pokemon level cap");
+  }
+
   @Test void draftRoundTripsAndEditsKeepRewardIdsUnique() {
     assertEquals(example, SeasonDraft.of(example).toRewards());
     var d = SeasonDraft.of(example);

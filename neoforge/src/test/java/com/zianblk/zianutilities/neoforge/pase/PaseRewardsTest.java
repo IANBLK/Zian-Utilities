@@ -12,6 +12,7 @@ import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.pase.PaseEngine;
 import com.zianblk.zianutilities.core.pase.PaseReward;
 import com.zianblk.zianutilities.core.pase.PaseRules;
+import com.zianblk.zianutilities.core.pase.PaseScreenModel;
 import com.zianblk.zianutilities.core.pase.PlayerPase;
 import com.zianblk.zianutilities.core.pase.Prize;
 import com.zianblk.zianutilities.core.pase.PrizeClaimer;
@@ -154,6 +155,32 @@ class PaseRewardsTest {
     PrizeClaimer.claim(p, fake, disk, m -> { }, 3L);
     assertEquals(added, fake.given.size());
     assertTrue(fake.given.stream().allMatch(s -> s.contains("|premium|")), "only the paid track is left to give, the free one is not repeated");
+  }
+
+  @Test void claimingOneCardDeliversOnlyThatCardAndOnlyOnce() {
+    engine.adminGiveLevels(id, 12);
+    PlayerPase p = player();
+    int added = sync(p);
+    var fake = new Fake();
+    var disk = new Disk();
+    var report = PrizeClaimer.claim(p, fake, disk, m -> { }, 2L, PrizeClaimer.BATCH, PrizeClaimer.only(CUR, Prize.Track.FREE, 7));
+    assertEquals(report.delivered().size(), fake.given.size());
+    assertFalse(fake.given.isEmpty());
+    assertTrue(fake.given.stream().allMatch(g -> g.contains("|free|7|")));
+    assertEquals(added - fake.given.size(), PrizePlanner.pending(p), "every other card is still waiting");
+    PrizeClaimer.claim(p, fake, disk, m -> { }, 3L, PrizeClaimer.BATCH, PrizeClaimer.only(CUR, Prize.Track.FREE, 7));
+    assertEquals(report.delivered().size(), fake.given.size(), "the second click gives nothing");
+  }
+
+  @Test void aSingleClaimIsCheckedByTheServer() {
+    assertEquals(Prize.Track.FREE, PaseScreenModel.checkClaim(rules, true, false, 0, rules.levels()));
+    assertEquals(Prize.Track.PREMIUM, PaseScreenModel.checkClaim(rules, true, true, 1, 1));
+    assertEquals(Prize.Track.EXTRA, PaseScreenModel.checkClaim(rules, true, true, 2, 1));
+    assertThrows(IllegalArgumentException.class, () -> PaseScreenModel.checkClaim(rules, true, false, 1, 5), "paid track without the premium");
+    assertThrows(IllegalArgumentException.class, () -> PaseScreenModel.checkClaim(rules, false, true, 2, 1), "no extra roll in the previous season");
+    assertThrows(IllegalArgumentException.class, () -> PaseScreenModel.checkClaim(rules, true, true, 0, rules.levels() + 1));
+    assertThrows(IllegalArgumentException.class, () -> PaseScreenModel.checkClaim(rules, true, true, 0, 0));
+    assertThrows(IllegalArgumentException.class, () -> PaseScreenModel.checkClaim(rules, true, true, 3, 1));
   }
 
   @Test void thePreviousSeasonAndTheCurrentOneBothPayOut() {

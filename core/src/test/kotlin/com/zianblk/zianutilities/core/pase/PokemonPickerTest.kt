@@ -48,4 +48,16 @@ class PokemonPickerTest {
         assertTrue(spec(ivMin = 1).hasIvRange())
         assertFalse(spec().hasIvRange())
     }
+
+    @Test fun noActiveGenerationLeavesNoSpeciesAndShinyAlphaAndIvsDoNotChangeTheList() {
+        assertTrue(PokemonPicker.candidates(all, spec(), { true }).isEmpty(), "every generation closed: nothing to give, the prize waits")
+        val plain = PokemonPicker.candidates(all, spec(), null)
+        val special = PokemonSpec(null, listOf(), Legendary.ANY, 20, -1, 3, true, true, false, false, 10, 31)
+        assertEquals(plain, PokemonPicker.candidates(all, special, null), "shiny, alpha and IVs only shape the Pokemon, not which species can come out")
+    }
+
+    @Test fun aPoolOfClosedGenerationsOnlyKeepsTheOpenOnes() {
+        val pool = listOf(Candidate("cobblemon:bulbasaur", false), Candidate("cobblemon:chikorita", false))
+        assertEquals(listOf("cobblemon:chikorita"), PokemonPicker.candidates(pool, spec(), { it == "cobblemon:bulbasaur" }))
+    }
 }

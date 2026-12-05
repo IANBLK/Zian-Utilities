@@ -19,6 +19,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -31,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class PaseScreen extends ResponsiveScreen {
   static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, FOOT_H = 18, HEAD_H = 18, NAVBAR = 22, NAV_BTN_H = 18;
-  private static final int EDIT_W = 64, NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 52, ROW_H = 22, ROW_STEP = 24, SECTION_HEAD = 28, SECTION_GAP = 8, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8;
+  private static final int EDIT_W = 64, NAV_MINE_W = 110, NAV_FIRST_W = 190, CLAIM_W = 140, DELIVER_W = 52, ROW_H = 22, ROW_STEP = 24, SECTION_HEAD = 28, SECTION_GAP = 8, NAV_W = 76, PROG_Y = 28, PROG_H = 44, PANEL_Y = 78, PAD = 4, LABEL_W = 50, GAP = 4, CARD_H = 88, HDR_GAP = 8, GOTO_W = 70, START_W = 52, LAST_W = 52;
   // Colors of the reference render that ZianTheme does not have yet (violet = premium track, orange = pending, green = claimed). Kept here: a new token means a new ZianTheme version in every mod.
   private static final int LILAC = 0xFFB590E8, ORANGE = 0xFFE8A33D, GREEN = 0xFF88D5AD, CLAIMED_SCRIM = 0x66000000;
 
@@ -42,6 +43,7 @@ public final class PaseScreen extends ResponsiveScreen {
   private long rouletteStart;
   private boolean rouletteSkipped;
 
+  private EditBox gotoBox;
   private PaseNetwork.State state;
   private int tab; // 0 pass, 1 missions
   private final int[] lastPage = new int[2];
@@ -150,6 +152,16 @@ public final class PaseScreen extends ResponsiveScreen {
       addRenderableWidget(new Btn(x + NAV_MINE_W + GAP, ny, NAV_FIRST_W, NAV_BTN_H, Tr.s("zianutilities.pase.ui.go_first_claim", "Ir al primer premio reclamable"), false, first >= 0 && idx != first,
           () -> ask(PaseNetwork.KIND_PAGE, state.season(), first), List.of(Component.literal(first < 0 ? Tr.s("zianutilities.pase.ui.go_first_claim_none", "No hay premios reclamables en esta temporada")
               : idx == first ? Tr.s("zianutilities.pase.ui.go_first_claim_here", "Ya estás en la página del primer premio reclamable") : Tr.s("zianutilities.pase.ui.go_first_claim_tip", "Va a la página del primer premio reclamable")))));
+      int gx = x + NAV_MINE_W + GAP + NAV_FIRST_W + GAP, lastPage = Math.max(0, (state.maxLevel() - 1) / PaseScreenModel.PAGE_SIZE);
+      gotoBox = new EditBox(font, gx, ny, GOTO_W, NAV_BTN_H, Component.literal(""));
+      gotoBox.setMaxLength(5);
+      gotoBox.setFilter(txt -> txt.chars().allMatch(Character::isDigit));
+      gotoBox.setHint(Component.literal(Tr.s("zianutilities.pase.ui.goto_hint", "Ir al nivel…")));
+      addRenderableWidget(gotoBox);
+      addRenderableWidget(new Btn(gx + GOTO_W + GAP, ny, START_W, NAV_BTN_H, Tr.s("zianutilities.pase.ui.go_start", "Inicio"), false, idx != 0, () -> ask(PaseNetwork.KIND_PAGE, state.season(), 0),
+          List.of(Component.literal(Tr.s("zianutilities.pase.ui.go_start_tip", "Va a la primera página: el nivel 1")))));
+      addRenderableWidget(new Btn(gx + GOTO_W + START_W + 2 * GAP, ny, LAST_W, NAV_BTN_H, Tr.s("zianutilities.pase.ui.go_last", "Último"), false, idx != lastPage, () -> ask(PaseNetwork.KIND_PAGE, state.season(), lastPage),
+          List.of(Component.literal(Tr.s("zianutilities.pase.ui.go_last_tip", "Va a la página del último nivel: el %s", num(state.maxLevel()))))));
       rx -= GAP + NAV_W;
       addRenderableWidget(new Btn(rx, fy, NAV_W, FOOT_H, Tr.s("zianutilities.pase.ui.next_page", "Siguiente ▶"), false, idx + 1 < pages, () -> ask(PaseNetwork.KIND_PAGE, state.season(), idx + 1)));
       rx -= GAP + NAV_W;
@@ -264,6 +276,7 @@ public final class PaseScreen extends ResponsiveScreen {
     int py = panelTop(), pb = panelBottom();
     box(g, x, py, w, pb - py);
     List<Component> tip = List.of();
+    hoverRect = null;
     if (tab == 0) tip = drawPass(g, py, mx, my);
     else drawMissions(g, x + PAD + 2, w - 2 * PAD - 4);
     super.renderCanvas(g, mx, my, partial);
@@ -278,8 +291,14 @@ public final class PaseScreen extends ResponsiveScreen {
       return;
     }
     checkLayout();
-    for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) tip = b.tip;
-    if (!tip.isEmpty()) queueTooltip(tip);
+    for (var child : children()) if (child instanceof Btn b && !b.tip.isEmpty() && mx >= b.getX() && mx < b.getX() + b.getWidth() && my >= b.getY() && my < b.getY() + b.getHeight()) {
+      tip = b.tip;
+      hoverRect = new int[] {b.getX(), b.getY(), b.getWidth(), b.getHeight()};
+    }
+    if (!tip.isEmpty()) {
+      if (hoverRect == null) queueTooltip(tip);
+      else queueTooltip(tip, hoverRect[0], hoverRect[1], hoverRect[2], hoverRect[3]);
+    }
   }
 
   private void drawProgress(GuiGraphics g, int x, int y, int w) {
@@ -318,7 +337,14 @@ public final class PaseScreen extends ResponsiveScreen {
     cstr(g, xp, bx + bwid / 2, by + 14, ZianTheme.TEXT);
   }
 
+  /** {x, y, w, h, level, track} of the cards drawn this frame that a click can claim (track: 0 free, 1 premium, 2 extra). */
+  private final List<int[]> claimable = new ArrayList<>();
+
+  /** Box of the hovered card (canvas coordinates): its tooltip goes under it. */
+  private int[] hoverRect;
+
   private List<Component> drawPass(GuiGraphics g, int py, int mx, int my) {
+    claimable.clear();
     boolean extra = state.page().extra();
     int cw = cardW(), x0 = cardsX();
     int curLevel = extra ? state.extra() : state.level();
@@ -384,6 +410,7 @@ public final class PaseScreen extends ResponsiveScreen {
       g.renderOutline(x, y, w, h, ZianTheme.BUTTON);
       return List.of();
     }
+    if (st == CellState.AVAILABLE || st == CellState.RETRY) claimable.add(new int[] {x, y, w, h, level, !paid ? 0 : extraPage ? 2 : 1});
     int border = switch (st) {
       case AVAILABLE -> ZianTheme.GOLD;
       case REVIEW, RETRY -> ORANGE;
@@ -405,6 +432,12 @@ public final class PaseScreen extends ResponsiveScreen {
     ItemStack stack = RewardIcons.of(first.kind(), first.text());
     if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
     else cstr(g, RewardIcons.glyph(first.kind()), cx, by + 6, ZianTheme.GOLD, box);
+    for (Reward r : c.rewards()) {
+      if (r.kind() != Kind.POKEMON) continue;
+      if (r.has(Reward.SHINY)) cstr(g, "★", x + w - 8, y + 15, ZianTheme.GOLD, box);
+      if (r.has(Reward.ALPHA)) cstr(g, "α", x + w - 8, y + 26, ORANGE, box);
+      if (r.has(Reward.LEGENDARY_ONLY)) cstr(g, "L", x + 8, y + 15, LILAC, box);
+    }
     String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
     nameLines(g, name, cx, y + 40, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 2, box);
     if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, CLAIMED_SCRIM);
@@ -425,9 +458,11 @@ public final class PaseScreen extends ResponsiveScreen {
     if (missing > 0) label = missingLabel(missing, inner);
     line(g, label, cx, y + h - 13, inner, sc, box);
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
+    hoverRect = new int[] {x, y, w, h};
     List<Component> tip = new ArrayList<>();
     for (Reward r : c.rewards()) {
       tip.add(Component.literal(describe(r)));
+      if (r.kind() == Kind.POKEMON) tip.add(Component.literal(pokemonFilters(r)).withStyle(ChatFormatting.GRAY));
       if (r.kind() == Kind.RANDOM) tip.addAll(chances(r));
     }
     if (st == CellState.LOCKED) {
@@ -439,6 +474,7 @@ public final class PaseScreen extends ResponsiveScreen {
       tip.add(Component.literal(Tr.s("zianutilities.pase.ui.tip_missing_now", "Ahora: %s / %s XP del nivel", num(extraPage ? state.extraInto() : state.xpInto()), num(extraPage ? state.extraXp() : state.xpPerLevel()))).withStyle(ChatFormatting.GRAY));
       tip.add(Component.literal(stateText(st)).withStyle(ChatFormatting.GRAY));
     } else tip.add(Component.literal(stateText(st)));
+    if (st == CellState.AVAILABLE || st == CellState.RETRY) tip.add(Component.literal(Tr.s("zianutilities.pase.ui.tip_click_claim", "Clic para reclamar")).withStyle(ChatFormatting.GREEN));
     return tip;
   }
 
@@ -484,6 +520,19 @@ public final class PaseScreen extends ResponsiveScreen {
     return out;
   }
 
+  /** "Aleatorio · solo legendarios · shiny · IV 20-31 · nivel 30": what the Pokemon of a card can be. */
+  private static String pokemonFilters(Reward r) {
+    List<String> parts = new ArrayList<>();
+    parts.add(r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pk_random", "Aleatorio") : nice(r.text()));
+    if (r.has(Reward.LEGENDARY_ONLY)) parts.add(Tr.s("zianutilities.pase.ui.pk_legend_only", "solo legendarios"));
+    if (r.has(Reward.LEGENDARY_NONE)) parts.add(Tr.s("zianutilities.pase.ui.pk_legend_none", "sin legendarios"));
+    if (r.has(Reward.SHINY)) parts.add(Tr.s("zianutilities.pase.ui.pk_shiny", "shiny"));
+    if (r.has(Reward.ALPHA)) parts.add(Tr.s("zianutilities.pase.ui.pk_alpha", "alfa"));
+    if (r.ivMin() > 0 || r.ivMax() < 31) parts.add(Tr.s("zianutilities.pase.ui.pk_iv", "IV %s-%s", r.ivMin(), r.ivMax()));
+    parts.add(Tr.s("zianutilities.pase.ui.pk_level", "nivel %s", r.amount()));
+    return String.join(" · ", parts);
+  }
+
   private static ItemStack item(String id) {
     ResourceLocation key = ResourceLocation.tryParse(id);
     return key == null ? ItemStack.EMPTY : BuiltInRegistries.ITEM.getOptional(key).map(ItemStack::new).orElse(ItemStack.EMPTY);
@@ -520,7 +569,7 @@ public final class PaseScreen extends ResponsiveScreen {
       case FUTURE -> Tr.s("zianutilities.pase.ui.state_future", "Aún no alcanzado");
       case LOCKED -> Tr.s("zianutilities.pase.ui.state_locked", "Pista de pago: se compra en la tienda");
       case REVIEW -> Tr.s("zianutilities.pase.ui.state_review", "En revisión por un admin");
-      case RETRY -> Tr.s("zianutilities.pase.ui.state_retry", "No se pudo entregar (¿inventario lleno?): pulsa Reintentar entrega");
+      case RETRY -> Tr.s("zianutilities.pase.ui.state_retry", "No se pudo entregar (¿inventario lleno?): libera espacio y reclama otra vez");
       case NONE -> "";
     };
   }
@@ -729,7 +778,16 @@ public final class PaseScreen extends ResponsiveScreen {
 
   @Override
   protected boolean canvasMouseClicked(double x, double y, int button) {
-    if (roulette == null) return super.canvasMouseClicked(x, y, button);
+    if (roulette == null) {
+      if (super.canvasMouseClicked(x, y, button)) return true;
+      if (tab == 0 && button == 0)
+        for (int[] c : claimable)
+          if (x >= c[0] && x < c[0] + c[2] && y >= c[1] && y < c[1] + c[3]) {
+            PaseNetwork.sendClaimOne(state, state.season(), state.page().index(), c[5], c[4]);
+            return true;
+          }
+      return false;
+    }
     if (spinning()) {
       rouletteSkipped = true;
       return true;
@@ -741,8 +799,20 @@ public final class PaseScreen extends ResponsiveScreen {
     return true;
   }
 
+  /** Enter in the level box: the page of that level; a number out of range is moved into 1..last level. */
+  private void goTo() {
+    String text = gotoBox == null ? "" : gotoBox.getValue().trim();
+    if (text.isEmpty()) return;
+    int level = (int) Math.max(1, Math.min(state.maxLevel(), Long.parseLong(text.length() > 9 ? "999999999" : text)));
+    ask(PaseNetwork.KIND_PAGE, state.season(), (level - 1) / PaseScreenModel.PAGE_SIZE);
+  }
+
   @Override
   public boolean keyPressed(int key, int scan, int modifiers) {
+    if (roulette == null && gotoBox != null && gotoBox.isFocused() && (key == 257 || key == 335)) {
+      goTo();
+      return true;
+    }
     if (roulette != null && key == 256) {
       if (spinning()) rouletteSkipped = true;
       else roulette = null;

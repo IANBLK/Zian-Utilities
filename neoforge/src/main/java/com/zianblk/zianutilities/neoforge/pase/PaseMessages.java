@@ -422,7 +422,7 @@ final class PaseMessages {
       case "UNSUPPORTED_CURRENCY", "unsupported_currency" -> Tr.c("zianutilities.pase.reason.unsupported_currency", "moneda no admitida");
       case "wallet_full" -> Tr.c("zianutilities.pase.reason.wallet_full", "cartera llena");
       case "GENERATION_DISABLED" -> Tr.c("zianutilities.pase.reason.generation_disabled", "generación desactivada");
-      case "NO_SPECIES" -> Tr.c("zianutilities.pase.reason.no_species", "no hay especie disponible");
+      case "NO_SPECIES" -> Tr.c("zianutilities.pase.reason.no_species", "no hay especie disponible con las generaciones activas");
       case "COMMAND_NOT_ALLOWED" -> Tr.c("zianutilities.pase.reason.command_not_allowed", "comando no permitido");
       case "COMMAND_REJECTED" -> Tr.c("zianutilities.pase.reason.command_rejected", "comando rechazado");
       case "BAD_ITEM" -> Tr.c("zianutilities.pase.reason.bad_item", "ítem no disponible");
@@ -462,6 +462,10 @@ final class PaseMessages {
 
   static Component premiumGiven(String season, String player, String transaction) {
     return Tr.c("zianutilities.pase.admin.premium_given", "Premium de %s dado a %s (transacción %s).", season, player, transaction).withStyle(ChatFormatting.GREEN);
+  }
+
+  static Component playerUnknown(String text) {
+    return Tr.c("zianutilities.pase.admin.player_unknown", "Jugador «%s» desconocido; usa su UUID.", text).withStyle(ChatFormatting.RED);
   }
 
   static Component premiumDuplicate(String transaction) {

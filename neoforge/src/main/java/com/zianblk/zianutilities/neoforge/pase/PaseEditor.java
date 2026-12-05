@@ -123,7 +123,7 @@ final class PaseEditor {
       throw PaseRewardJson.bad("editor_too_big", "El archivo tiene demasiadas entradas para el editor (máximo %s por lista); recórtalo a mano", SeasonDraft.MAX_LOOT);
     Session s = new Session(seasonId, System.currentTimeMillis());
     s.fileText = text;
-    s.draft = SeasonDraft.of(parsed);
+    s.draft = SeasonDraft.of(parsed, PaseModule.config.rules().levels());
     s.existingCommands = commandsOf(parsed);
     try {
       s.configText = StorageFiles.readString(PaseModule.configPath());

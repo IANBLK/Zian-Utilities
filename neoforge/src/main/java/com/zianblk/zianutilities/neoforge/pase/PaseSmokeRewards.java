@@ -357,6 +357,13 @@ final class PaseSmokeRewards {
     check(claimAll(p5) == freeCount(5) + paidCount(5), "they claim everything after joining");
     check(chatHas("reclamado|claimed"), "and are told what they got");
     check(run("ZianUtilities pase admin premium quitar " + ID5 + " " + CUR, console()) == 1 && !data(ID5).premium.contains(CUR), "a refund removes the premium");
+    check(run("ZianUtilities pase admin premium dar PaseSmoke5 " + CUR, console()) == 1 && data(ID5).premium.contains(CUR), "premium dar by name and without a transaction makes a manual one");
+    check(run("ZianUtilities pase admin premium quitar " + ID5 + " " + CUR, console()) == 1 && !data(ID5).premium.contains(CUR), "and it can be refunded again");
+    var dispatcher = PaseModule.server.getCommands().getDispatcher();
+    var players = dispatcher.getCompletionSuggestions(dispatcher.parse("ZianUtilities pase admin premium dar ", console())).get().getList().stream().map(x -> x.getText()).toList();
+    check(players.contains("PaseSmoke5"), "premium dar suggests the online players: " + players);
+    var seasons = dispatcher.getCompletionSuggestions(dispatcher.parse("ZianUtilities pase admin premium dar PaseSmoke5 ", console())).get().getList().stream().map(x -> x.getText()).toList();
+    check(seasons.contains(CUR), "and then the existing seasons: " + seasons);
   }
 
   private static void adminCommands() throws Exception {

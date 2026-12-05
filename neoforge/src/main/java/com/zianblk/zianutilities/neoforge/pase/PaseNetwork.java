@@ -172,6 +172,11 @@ public final class PaseNetwork {
       b.writeVarInt(r.kind().ordinal());
       b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
+      if (r.kind() == Kind.POKEMON) {
+        b.writeVarInt(r.flags());
+        b.writeVarInt(r.ivMin());
+        b.writeVarInt(r.ivMax());
+      }
       if (r.kind() != Kind.RANDOM) return;
       b.writeVarInt(r.choices().size());
       for (PaseScreenModel.Choice c : r.choices()) {
@@ -184,6 +189,7 @@ public final class PaseNetwork {
       Kind kind = Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)];
       String text = b.readUtf(PaseScreenModel.MAX_TEXT);
       long amount = b.readVarLong();
+      if (kind == Kind.POKEMON) return new Reward(kind, text, amount, List.of(), bounded(b.readVarInt(), 15), bounded(b.readVarInt(), 31), bounded(b.readVarInt(), 31));
       if (kind != Kind.RANDOM) return new Reward(kind, text, amount);
       int n = bounded(b.readVarInt(), PaseScreenModel.MAX_CHOICES);
       List<PaseScreenModel.Choice> choices = new ArrayList<>();
@@ -214,9 +220,10 @@ public final class PaseNetwork {
   }
 
   /** KIND_PAGE also refreshes; the season is 0 (current) or 1 (previous). */
-  public static final byte KIND_PAGE = 1, KIND_CLAIM = 2, KIND_CLOSE = 3, KIND_DELIVER = 4;
+  public static final byte KIND_PAGE = 1, KIND_CLAIM = 2, KIND_CLOSE = 3, KIND_DELIVER = 4, KIND_CLAIM_ONE = 5;
 
-  public record Action(String session, byte kind, byte season, int page, String mission) implements CustomPacketPayload {
+  /** {@code track} (0 free, 1 premium, 2 extra) and {@code level} only matter for KIND_CLAIM_ONE. */
+  public record Action(String session, byte kind, byte season, int page, String mission, byte track, int level) implements CustomPacketPayload {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of(
         (b, a) -> {
@@ -225,8 +232,10 @@ public final class PaseNetwork {
           b.writeByte(a.season);
           b.writeVarInt(a.page);
           b.writeUtf(a.mission, ID_MAX);
+          b.writeByte(a.track);
+          b.writeVarInt(a.level);
         },
-        b -> new Action(b.readUtf(36), b.readByte(), b.readByte(), b.readVarInt(), b.readUtf(ID_MAX)));
+        b -> new Action(b.readUtf(36), b.readByte(), b.readByte(), b.readVarInt(), b.readUtf(ID_MAX), b.readByte(), b.readVarInt()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -238,7 +247,7 @@ public final class PaseNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-ui-3").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-ui-5").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseScreen.receive(state));
     r.playToServer(Action.TYPE, Action.CODEC, PaseNetwork::handle);
   }
@@ -248,7 +257,12 @@ public final class PaseNetwork {
   }
 
   public static void send(State state, byte kind, int season, int page, String mission) {
-    PacketDistributor.sendToServer(new Action(state.session(), kind, (byte) season, page, mission));
+    PacketDistributor.sendToServer(new Action(state.session(), kind, (byte) season, page, mission, (byte) 0, 0));
+  }
+
+  /** Claims only the card of this track (0 free, 1 premium, 2 extra) and level. */
+  public static void sendClaimOne(State state, int season, int page, int track, int level) {
+    PacketDistributor.sendToServer(new Action(state.session(), KIND_CLAIM_ONE, (byte) season, page, "", (byte) track, level));
   }
 
   /** Opens the screen: same permission as /ZianUtilities pase ver. */
@@ -303,6 +317,16 @@ public final class PaseNetwork {
           var report = PaseCommands.claimReport(p, failure -> p.sendSystemMessage(Messages.format(failure)));
           /* The prizes are already delivered or kept pending by the journal: the roulette only shows what the server decided. */
           if (report != null) roulette = PaseScreenModel.roulette(report, PaseRewards.rewardsOf(PaseModule.seasons.current().id()), PaseModule.config.rouletteEnabled());
+        }
+        case KIND_CLAIM_ONE -> {
+          /* Season, track, level and premium are checked here, whatever the client says it clicked. */
+          if (a.season != 0 && a.season != 1) throw new IllegalArgumentException("season " + a.season);
+          Season prev = PaseModule.seasons.previous();
+          if (a.season == 1 && !PaseScreenModel.previousOffered(PaseModule.store.get(p.getUUID()), PaseModule.config.rules(), prev)) throw new IllegalArgumentException("previous season not offered");
+          String id = a.season == 0 ? PaseModule.seasons.current().id() : prev.id();
+          var track = PaseScreenModel.checkClaim(PaseModule.config.rules(), a.season == 0, PaseModule.store.get(p.getUUID()).premium.contains(id), a.track, a.level);
+          var report = PaseCommands.claimReport(p, failure -> p.sendSystemMessage(Messages.format(failure)), com.zianblk.zianutilities.core.pase.PrizeClaimer.only(id, track, a.level));
+          if (report != null) roulette = PaseScreenModel.roulette(report, PaseRewards.rewardsOf(id), PaseModule.config.rouletteEnabled());
         }
         case KIND_DELIVER -> PaseSources.deliver(p, a.mission);
         default -> throw new IllegalArgumentException("kind " + a.kind);

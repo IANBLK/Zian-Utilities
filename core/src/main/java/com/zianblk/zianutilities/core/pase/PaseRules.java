@@ -55,9 +55,13 @@ public record PaseRules(
         missionsPerDay, missions, unlockedDimensions, Weekly.defaults());
   }
 
+  /** The most levels a pass can have: the editor packet carries every level with rewards. */
+  public static final int MAX_LEVELS = 10_000;
+
   public PaseRules {
     if (levels < 1 || xpPerLevel < 1 || dailyCap < 1 || boostFactor < 1 || boostDays < 0 || extraLevelXp < 1 || maxExtraLevels < 0 || seasonMonths < 1)
       throw new IllegalArgumentException("valores fuera de rango");
+    if (levels > MAX_LEVELS) throw new IllegalArgumentException("levels no puede pasar de " + MAX_LEVELS + " (el editor y el paquete de la pantalla no admiten más)");
     if (boostCap < dailyCap) throw new IllegalArgumentException("boostCap no puede ser menor que dailyCap");
     if (missionsPerDay < 0 || missionsPerDay > MAX_PER_DAY) throw new IllegalArgumentException("missionsPerDay entre 0 y " + MAX_PER_DAY);
     sourceCaps = Map.copyOf(sourceCaps);
