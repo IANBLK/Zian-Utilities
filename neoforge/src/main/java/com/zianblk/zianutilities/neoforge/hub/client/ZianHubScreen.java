@@ -114,23 +114,17 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private void drawQuestContent(GuiGraphics graphics) {
         card(graphics, firstX(), firstY(), new ItemStack(Items.BOOK), Component.translatableWithFallback("ui.zianutilities.996d6c04342f", "Misiones"),
-            Component.translatableWithFallback("ui.zianutilities.04f11adb5f3b", "Captura Pokémon y supera desafíos.
-
-Objetivos globales con avance personal."), state.questsEnabled());
+            Component.translatableWithFallback("ui.zianutilities.04f11adb5f3b", "Captura Pokémon y supera desafíos.\n\nObjetivos globales con avance personal."), state.questsEnabled());
     }
 
     private void drawGachaContent(GuiGraphics graphics) {
         card(graphics, secondX(), secondY(), new ItemStack(Items.AMETHYST_SHARD), Component.translatableWithFallback("ui.zianutilities.ff654082965c", "Gachas"),
-            Component.translatableWithFallback("ui.zianutilities.f25b1afefaf9", "Descubre recompensas con tickets.
-
-Consulta premios y probabilidades antes de girar."), state.gachasEnabled());
+            Component.translatableWithFallback("ui.zianutilities.f25b1afefaf9", "Descubre recompensas con tickets.\n\nConsulta premios y probabilidades antes de girar."), state.gachasEnabled());
     }
 
     private void drawBreedingContent(GuiGraphics graphics) {
         card(graphics, thirdX(), firstY(), new ItemStack(Items.EGG), Component.translatableWithFallback("ui.zianutilities.ad62ee6e83cd", "Crianza"),
-            Component.translatableWithFallback("ui.zianutilities.5d1776706890", "Elige padres de tu equipo.
-
-Consulta la posible cría y gestiona tus crianzas."), state.breedingEnabled());
+            Component.translatableWithFallback("ui.zianutilities.5d1776706890", "Elige padres de tu equipo.\n\nConsulta la posible cría y gestiona tus crianzas."), state.breedingEnabled());
     }
 
     /** The same inner layout in every card: icon 2x, title 1.5x (both centered), the first paragraph of the description (2 lines at most), the status and, at the bottom, the button. */
@@ -148,8 +142,7 @@ Consulta la posible cría y gestiona tus crianzas."), state.breedingEnabled());
         g.pose().scale(scale, scale, 1f);
         g.drawString(font, title, -font.width(title) / 2, 0, WHITE, false);
         g.pose().popPose();
-        String first = desc.getString().split("
-")[0];
+        String first = desc.getString().split("\n")[0];
         var lines = font.split(Component.literal(first), inner);
         int dy = ty + 14 + 4;
         for (int i = 0; i < Math.min(2, lines.size()); i++) g.drawString(font, lines.get(i), cx - font.width(lines.get(i)) / 2, dy + i * 9, MUTED, false);
