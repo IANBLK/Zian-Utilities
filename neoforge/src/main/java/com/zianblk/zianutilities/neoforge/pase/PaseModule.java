@@ -149,8 +149,12 @@ public final class PaseModule {
         store.saveSeasons(seasons);
       }
     }
+    PaseEngine previous = engine;
     engine = new PaseEngine(config.rules(), seasons, store, CLOCK);
     engine.warn = LOG::warn;
+    /* The missions already drawn for today and this week survive a reload; after a restart they come back from boards.json. */
+    if (previous != null) engine.usePins(previous.pins());
+    else PaseBoardStore.load(dataDir(), engine.pins());
   }
 
   static void stop() {
@@ -234,6 +238,10 @@ public final class PaseModule {
       if (server == null) return "servidor no arrancado";
       var rollback = config;
       var oldEngine = engine;
+      if (oldEngine != null) {
+        oldEngine.pinNow();
+        PaseBoardStore.save(dataDir(), oldEngine.pins());
+      }
       config = next;
       problem = next.enabled() ? "" : "disabled in config";
       try {
@@ -249,9 +257,18 @@ public final class PaseModule {
       } catch (Exception failure) {
         LOG.warn("No se pudo copiar la configuración del pase al historial", failure);
       }
-      if (next.enabled()) checkConfig();
-      String rewards = next.enabled() ? PaseRewards.reload() : null;
-      if (rewards != null) LOG.error("Premios del pase cerrados tras recargar: {}", rewards);
+      try {
+        if (next.enabled()) checkConfig();
+        String rewards = next.enabled() ? PaseRewards.reload() : null;
+        if (rewards != null) LOG.error("Premios del pase cerrados tras recargar: {}", rewards);
+      } catch (Exception | LinkageError failure) {
+        /* Memory goes back to the previous config; the caller puts the previous file back, so disk and memory stay the same. */
+        LOG.error("La recarga del pase falló; se vuelve a la configuración anterior", failure);
+        config = rollback;
+        engine = oldEngine;
+        problem = rollback != null && rollback.enabled() ? "" : "disabled in config";
+        return String.valueOf(failure.getMessage());
+      }
       return null;
     } catch (Exception failure) {
       return String.valueOf(failure.getMessage());

@@ -61,6 +61,7 @@ final class PaseCommands {
     pase.then(Commands.literal("ver").requires(PaseCommands::use).executes(c -> view(c.getSource())));
     pase.then(Commands.literal("menu").requires(PaseCommands::use).executes(c -> menu(c.getSource())));
     pase.then(Commands.literal("reclamar").requires(PaseCommands::use).executes(c -> claim(c.getSource())));
+    pase.then(Commands.literal("misiones").requires(PaseCommands::admin).executes(c -> missions(c.getSource())));
 
     LiteralArgumentBuilder<CommandSourceStack> admin = Commands.literal("admin").requires(PaseCommands::admin);
     admin.then(Commands.literal("xp").requires(PaseCommands::admin)
@@ -341,6 +342,23 @@ final class PaseCommands {
     }
     done(s, "recargar");
     say(s, PaseMessages.reloaded());
+    return 1;
+  }
+
+  /** What the pass runs with now (settings, open dimensions, size of the pools) and the missions of today and this week, as they were drawn or pinned. */
+  private static int missions(CommandSourceStack s) {
+    if (!ready(s)) return 0;
+    var rules = PaseModule.config.rules();
+    var engine = PaseModule.engine;
+    java.time.LocalDate day = engine.dayOf(engine.now()), week = engine.weekOf(engine.now());
+    var today = engine.pins().day(day) != null ? engine.pins().day(day) : com.zianblk.zianutilities.core.pase.MissionBoard.forDay(day, rules);
+    var thisWeek = engine.pins().week(week) != null ? engine.pins().week(week) : com.zianblk.zianutilities.core.pase.MissionBoard.forWeek(week, rules);
+    java.util.function.Function<java.util.List<com.zianblk.zianutilities.core.pase.MissionDef>, String> ids = l -> l.isEmpty() ? "-"
+        : String.join(", ", l.stream().map(com.zianblk.zianutilities.core.pase.MissionDef::id).toList());
+    for (Component line : PaseMessages.missionsSummary(rules.missionsPerDay(), rules.weekly().perWeek(), rules.sourceCap(com.zianblk.zianutilities.core.pase.PaseRules.MISSION), rules.weekly().weeklyCap(),
+        rules.resetTime().toString(), rules.weekly().resetDay().name(), PaseModule.config.rouletteEnabled(), String.join(", ", rules.unlockedDimensions()), rules.missions().size(), rules.weekly().pool().size(),
+        ids.apply(today), ids.apply(thisWeek)))
+      s.sendSuccess(() -> Messages.format(line), false);
     return 1;
   }
 

@@ -11,10 +11,10 @@ import java.util.regex.Pattern;
 public record MissionDef(String id, MissionType type, List<String> filter, int target, int xp, int weight, String dimension, String name) {
   public static final int MAX_WEIGHT = 100_000;
   public static final String OVERWORLD = "minecraft:overworld";
-  private static final Pattern DIMENSION = Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
-  private static final Pattern ID = Pattern.compile("[A-Za-z0-9_.-]{1,48}");
+  static final Pattern DIMENSION = Pattern.compile("([a-z0-9_.-]+:)?[a-z0-9_./-]+");
+  static final Pattern ID = Pattern.compile("[A-Za-z0-9_.-]{1,48}");
   /** A resource id or a #tag; the registry check (does it exist) is the module's, this one needs no Minecraft. */
-  private static final Pattern ENTRY = Pattern.compile("#?([a-z0-9_.-]+:)?[a-z0-9_./-]+");
+  static final Pattern ENTRY = Pattern.compile("#?([a-z0-9_.-]+:)?[a-z0-9_./-]+");
 
   public MissionDef {
     if (id == null || !ID.matcher(id).matches()) throw new IllegalArgumentException("id de misión no válido: " + id);

@@ -51,22 +51,12 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
   private static final Set<String> POOL = Set.of("id", "type", "filter", "target", "xp", "weight", "enabled", "requiresDimension", "name");
   private static final Set<String> SOURCE = Set.of("enabled", "xp", "dailyCap");
 
-  static String key(MissionType t) {
-    return switch (t) {
-      case BREAK_BLOCKS -> "breakBlocks";
-      case HARVEST_CROPS -> "harvestCrops";
-      case KILL_MOBS -> "killMobs";
-      case BREED_ANIMALS -> "breedAnimals";
-      case TRADE -> "trade";
-      case EXPLORE -> "explore";
-      case FISH -> "fish";
-      case DELIVER_ITEMS -> "deliverItems";
-    };
-  }
+  static String key(MissionType t) { return t.key(); }
 
   static MissionType typeOf(String key) {
-    for (MissionType t : MissionType.values()) if (key(t).equals(key)) return t;
-    throw new IllegalArgumentException("Tipo de misión desconocido: " + key);
+    MissionType t = MissionType.ofKey(key);
+    if (t == null) throw new IllegalArgumentException("Tipo de misión desconocido: " + key);
+    return t;
   }
 
   public Source source(String name) { return sources.get(name); }
@@ -168,7 +158,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
   }
 
   /** A pool of missions (daily or weekly): the same entries, the same checks. {@code maxXp} bounds the XP of one entry. */
-  private static List<MissionDef> pool(JsonElement element, String where, int maxXp) {
+  static List<MissionDef> pool(JsonElement element, String where, int maxXp) {
     if (!element.isJsonArray()) throw new IllegalArgumentException(where + " debe ser una lista");
     List<MissionDef> pool = new ArrayList<>();
     Set<String> ids = new java.util.HashSet<>();
@@ -285,7 +275,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
     return new GsonBuilder().setPrettyPrinting().create().toJson(root) + "\n";
   }
 
-  private static List<Object> poolJson(List<MissionDef> defs) {
+  static List<Object> poolJson(List<MissionDef> defs) {
     var pool = new ArrayList<Object>();
     for (MissionDef m : defs) {
       var e = new LinkedHashMap<String, Object>();
@@ -297,6 +287,7 @@ public record PaseConfig(boolean enabled, PaseRules rules, Instant firstStart, i
       e.put("weight", m.weight());
       e.put("enabled", true);
       e.put("requiresDimension", m.dimension());
+      if (!m.name().isEmpty()) e.put("name", m.name());
       pool.add(e);
     }
     return pool;

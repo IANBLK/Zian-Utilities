@@ -53,6 +53,12 @@ public final class ConfigHistory {
         return target;
     }
 
+    /** The newest copy, or null when there is none. */
+    public Path latestBackup() throws IOException {
+        List<Path> all = backups();
+        return all.isEmpty() ? null : all.getLast();
+    }
+
     /** Like {@link #backup()}, but does nothing (returns null) when the newest copy already has exactly the content of the file. */
     public Path backupIfChanged() throws IOException {
         List<Path> all = backups();
