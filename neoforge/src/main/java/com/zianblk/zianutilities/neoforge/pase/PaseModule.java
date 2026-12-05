@@ -31,6 +31,7 @@ public final class PaseModule {
   /** System time plus an offset only the local smoke fixture moves. */
   public static final OffsetClock CLOCK = new OffsetClock();
   static final AfkDetector AFK = new AfkDetector();
+  static final com.zianblk.zianutilities.core.pase.TravelTracker TRAVEL = new com.zianblk.zianutilities.core.pase.TravelTracker();
 
   static MinecraftServer server;
   static PaseConfig config;
@@ -105,6 +106,7 @@ public final class PaseModule {
     });
     NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> {
       AFK.forget(e.getEntity().getUUID());
+      TRAVEL.forget(e.getEntity().getUUID());
       PaseDelivery.forget(e.getEntity().getUUID());
       if (store != null) store.release(e.getEntity().getUUID());
     });
@@ -180,6 +182,7 @@ public final class PaseModule {
   private static void tick() {
     ticks++;
     if (!active()) return;
+    PaseSources.travel(ticks);
     if (ticks % 20 == 0) {
       for (ServerPlayer p : server.getPlayerList().getPlayers())
         AFK.sample(p.getUUID(), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), ticks * 50);

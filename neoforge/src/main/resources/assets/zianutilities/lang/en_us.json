@@ -729,7 +729,7 @@
   "zianutilities.pase.mission_short.kill_mobs": "Kill monsters",
   "zianutilities.pase.mission_short.breed_animals": "Breed animals",
   "zianutilities.pase.mission_short.trade": "Trade",
-  "zianutilities.pase.mission_short.explore": "Explore",
+  "zianutilities.pase.mission_short.explore": "Discover biomes or structures",
   "zianutilities.pase.mission_short.fish": "Fish",
   "zianutilities.pase.msg.level": "You reached pass level %s!",
   "zianutilities.pase.msg.extra_level": "You reached extra pass level %s!",
@@ -1203,5 +1203,10 @@
   "zianutilities.hub.pase.off_tip": "The battle pass is off on this server",
   "zianutilities.hub.pase_editor.open": "Open editor",
   "zianutilities.hub.pase_editor.title": "Pass editor",
-  "zianutilities.hub.pase_editor.desc": "Rewards, missions and settings. OPs only."
+  "zianutilities.hub.pase_editor.desc": "Rewards, missions and settings. OPs only.",
+  "zianutilities.pase.mission.travel": "Travel %s blocks",
+  "zianutilities.pase.mission.travel.one": "Travel 1 block",
+  "zianutilities.pase.mission_short.travel": "Travel blocks",
+  "zianutilities.pase.editor.target_explore_tip": "How many new biomes or structures to discover. E.g.: 3",
+  "zianutilities.pase.editor.target_travel_tip": "Blocks to travel on foot, on a horse or with elytra (no AFK, vehicles or teleports). E.g.: 800"
 }

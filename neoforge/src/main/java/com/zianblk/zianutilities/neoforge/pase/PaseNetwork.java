@@ -316,10 +316,10 @@ public final class PaseNetwork {
     int shownPage = open ? PaseScreenModel.pageOfLevel(rules, level + 1) : page;
     var model = PaseScreenModel.page(pp, rules, PaseRewards.rewardsOf(id), id, current, shownPage);
     List<Mission> missions = new ArrayList<>();
-    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    for (var m : v.missions()) if (missions.size() < MAX_MISSIONS) missions.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def(), PaseSources.lang(p)), m.progress(), m.target(), m.xp(), m.done()));
     List<Mission> weekly = new ArrayList<>();
     var wv = PaseModule.engine.weekly(p.getUUID());
-    if (wv != null) for (var m : wv.lines()) if (weekly.size() < MAX_MISSIONS) weekly.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def()), m.progress(), m.target(), m.xp(), m.done()));
+    if (wv != null) for (var m : wv.lines()) if (weekly.size() < MAX_MISSIONS) weekly.add(new Mission(m.def().id(), m.type(), PaseMessages.missionTitle(m.def(), PaseSources.lang(p)), m.progress(), m.target(), m.xp(), m.done()));
     var now = PaseModule.CLOCK.instant();
     return new State(open, s.token.toString(), season, id, offered ? prev.id() : "", level, current ? v.xpIntoLevel() : xp % rules.xpPerLevel(), rules.xpPerLevel(), rules.levels(),
         current ? v.extraLevels() : 0, current ? rules.maxExtraLevels() : 0, current ? v.extraIntoLevel() : 0, rules.extraLevelXp(), pp.premium.contains(id), v.boost(),

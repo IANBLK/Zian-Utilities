@@ -476,15 +476,25 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       case 2 -> Tr.s("zianutilities.pase.mission_short.kill_mobs", "Matar monstruos");
       case 3 -> Tr.s("zianutilities.pase.mission_short.breed_animals", "Criar animales");
       case 4 -> Tr.s("zianutilities.pase.mission_short.trade", "Comerciar");
-      case 5 -> Tr.s("zianutilities.pase.mission_short.explore", "Explorar");
+      case 5 -> Tr.s("zianutilities.pase.mission_short.explore", "Descubrir biomas o estructuras");
       case 6 -> Tr.s("zianutilities.pase.mission_short.fish", "Pescar");
       case 7 -> Tr.s("zianutilities.pase.mission_short.deliver", "Entregar objetos");
+      case 8 -> Tr.s("zianutilities.pase.mission_short.travel", "Recorrer bloques");
       default -> "?";
     };
   }
 
   /** Kinds that take a block, item or entity filter (the others ignore it). */
-  private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6; }
+  private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6 && type != 8; }
+
+  /** What the target means for a kind of mission (the tooltip of the target field). */
+  private static String targetTip(int type) {
+    return switch (type) {
+      case 5 -> Tr.s("zianutilities.pase.editor.target_explore_tip", "Cuántos biomas o estructuras nuevos hay que descubrir. Ej.: 3");
+      case 8 -> Tr.s("zianutilities.pase.editor.target_travel_tip", "Bloques a recorrer a pie, a caballo o con élitros (sin AFK, vehículos ni teletransportes). Ej.: 800");
+      default -> Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32");
+    };
+  }
 
   /** The readable name of a vanilla dimension; any other keeps its id (the id is always in the tooltip). */
   private static String dimName(String dim) {
@@ -538,7 +548,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   /** A number that is typed with a click: the button, or the box while it is being edited. */
   private void numberCell(int x, int y, int idx, String field, String label) {
     String tip = switch (field) {
-      case "target" -> Tr.s("zianutilities.pase.editor.cell_target_tip", "Objetivo: cuántas veces o unidades. Ej.: 32. Clic para escribir el número");
+      case "target" -> targetTip(mrows().get(idx).type()) + " · " + Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número");
       case "xp" -> Tr.s("zianutilities.pase.editor.cell_xp_tip", "XP que paga al completarla. Ej.: 300. Clic para escribir el número");
       default -> Tr.s("zianutilities.pase.editor.cell_weight_tip", "Peso en el sorteo; 0 no sale. Ej.: 10. Clic para escribir el número");
     };
@@ -736,7 +746,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     idBox.setEditable(add);
     List<String> dims = dimChoices();
     add(new Btn(fx, formLine(1), 220, typeLabel(fType), false, true, () -> {
-      fType = (fType + 1) % 8;
+      fType = (fType + 1) % MissionType.values().length;
       if (!takesFilter(fType)) fFilter = "";
       rebuildWidgets();
     }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Qué hay que hacer. Clic para cambiar el tipo")))));
@@ -822,7 +832,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String[] tips = {Tr.s("zianutilities.pase.editor.form_id_tip", "Nombre técnico único, sin espacios. Ej.: mine-iron"), null, null,
         Tr.s("zianutilities.pase.editor.form_filter_tip", "Bloque, ítem, entidad o etiqueta (#) según el tipo; vacío = cualquiera. Ej.: #minecraft:iron_ores"),
         Tr.s("zianutilities.pase.editor.form_name_tip", "Nombre que verán los jugadores (opcional). Ej.: Minar hierro"),
-        Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32"),
+        targetTip(fType),
         Tr.s("zianutilities.pase.editor.form_xp_tip", "XP que paga al completarla. Ej.: 300"),
         Tr.s("zianutilities.pase.editor.form_weight_tip", "Probabilidad relativa en el sorteo; 0 no sale. Ej.: 10")};
     int fx = formX();
