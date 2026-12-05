@@ -257,9 +257,18 @@ public final class PaseModule {
       } catch (Exception failure) {
         LOG.warn("No se pudo copiar la configuración del pase al historial", failure);
       }
-      if (next.enabled()) checkConfig();
-      String rewards = next.enabled() ? PaseRewards.reload() : null;
-      if (rewards != null) LOG.error("Premios del pase cerrados tras recargar: {}", rewards);
+      try {
+        if (next.enabled()) checkConfig();
+        String rewards = next.enabled() ? PaseRewards.reload() : null;
+        if (rewards != null) LOG.error("Premios del pase cerrados tras recargar: {}", rewards);
+      } catch (Exception | LinkageError failure) {
+        /* Memory goes back to the previous config; the caller puts the previous file back, so disk and memory stay the same. */
+        LOG.error("La recarga del pase falló; se vuelve a la configuración anterior", failure);
+        config = rollback;
+        engine = oldEngine;
+        problem = rollback != null && rollback.enabled() ? "" : "disabled in config";
+        return String.valueOf(failure.getMessage());
+      }
       return null;
     } catch (Exception failure) {
       return String.valueOf(failure.getMessage());
