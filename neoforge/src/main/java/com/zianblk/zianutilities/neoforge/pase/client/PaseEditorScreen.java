@@ -3,6 +3,7 @@ package com.zianblk.zianutilities.neoforge.pase.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.zianblk.zianutilities.core.pase.MissionNames;
 import com.zianblk.zianutilities.core.pase.MissionType;
 import com.zianblk.zianutilities.core.pase.RewardChecks;
 import com.zianblk.zianutilities.neoforge.Tr;
@@ -550,14 +551,32 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     };
   }
 
+  /** What a mission of this kind and target says on its own, with the figure: "Recorre 500 bloques", "Descubre 3 biomas o estructuras nuevos"; the other kinds read as their short name. */
+  private static String autoDesc(int type, long target) {
+    return switch (type) {
+      case 5 -> target == 1 ? Tr.s("zianutilities.pase.mission.explore.one", "Descubre 1 bioma o estructura nuevo") : Tr.s("zianutilities.pase.mission.explore", "Descubre %s biomas o estructuras nuevos", num(target));
+      case 8 -> target == 1 ? Tr.s("zianutilities.pase.mission.travel.one", "Recorre 1 bloque") : Tr.s("zianutilities.pase.mission.travel", "Recorre %s bloques", num(target));
+      default -> typeLabel(type);
+    };
+  }
+
+  /** The label of the target field: it says what the number counts for this kind. */
+  private static String targetLabel(int type) {
+    return switch (type) {
+      case 5 -> Tr.s("zianutilities.pase.editor.form_target_explore", "Biomas/estructuras");
+      case 8 -> Tr.s("zianutilities.pase.editor.form_target_travel", "Distancia (bloques)");
+      default -> Tr.s("zianutilities.pase.editor.form_target", "Objetivo");
+    };
+  }
+
   /** Kinds that take a block, item or entity filter (the others ignore it). */
   private static boolean takesFilter(int type) { return type != 4 && type != 5 && type != 6 && type != 8; }
 
   /** What the target means for a kind of mission (the tooltip of the target field). */
   private static String targetTip(int type) {
     return switch (type) {
-      case 5 -> Tr.s("zianutilities.pase.editor.target_explore_tip", "Cuántos biomas o estructuras nuevos hay que descubrir. Ej.: 3");
-      case 8 -> Tr.s("zianutilities.pase.editor.target_travel_tip", "Bloques a recorrer a pie, a caballo o con élitros (sin AFK, vehículos ni teletransportes). Ej.: 800");
+      case 5 -> Tr.s("zianutilities.pase.editor.target_explore_tip", "Biomas o estructuras nuevos que hay que descubrir. Ej.: 3");
+      case 8 -> Tr.s("zianutilities.pase.editor.target_travel_tip", "Bloques a recorrer a pie, a caballo o con élitros (sin AFK ni vehículos). Ej.: 1.000");
       default -> Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32");
     };
   }
@@ -574,7 +593,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private String missionText(PaseEditorNetwork.MissionRow r) {
     /* The readable name when the mission has one; the technical id is in the tooltip. */
-    String text = (r.name().isEmpty() ? r.id() : r.name()) + " · " + typeLabel(r.type());
+    String text = (r.name().isEmpty() ? "" : r.name() + " · ") + autoDesc(r.type(), r.target());
     if (!r.filter().isEmpty()) text += " · " + r.filter();
     if (!r.dimension().equals("minecraft:overworld")) text += " · " + dimName(r.dimension());
     return text;
@@ -585,6 +604,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (has(r.problem())) tip.add(Tr.dec(r.problem()).withStyle(net.minecraft.ChatFormatting.RED));
     tip.add(Component.literal(r.id() + " · " + typeLabel(r.type())));
     if (!r.name().isEmpty()) tip.add(Component.literal(r.name()).withStyle(net.minecraft.ChatFormatting.GRAY));
+    if (!r.name().isEmpty() && (r.type() == 5 || r.type() == 8)) tip.add(Component.literal(autoDesc(r.type(), r.target())).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
     if (!r.filter().isEmpty()) tip.add(Component.literal(r.filter()).withStyle(net.minecraft.ChatFormatting.GRAY));
     tip.add(Component.literal(dimName(r.dimension()) + " (" + r.dimension() + ")").withStyle(net.minecraft.ChatFormatting.GRAY));
     tip.add(Component.literal(Tr.s("zianutilities.pase.editor.edit_tip", "Clic para editar la misión")).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
@@ -767,7 +787,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     fType = 0;
     fFilter = "";
     fName = "";
-    fTarget = "10";
+    fTarget = Integer.toString(MissionNames.defaultTarget(MissionType.BREAK_BLOCKS));
     fXp = tab == 4 ? "1000" : "300";
     fWeight = "10";
     fDim = Math.max(0, dimChoices().indexOf("minecraft:overworld"));
@@ -791,6 +811,20 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     open(Mode.MEDIT);
   }
 
+  /** Another kind: the target goes back to the default of the new kind if it was still the old default, and the name follows the kind unless the admin wrote their own (then they are told). */
+  private void changeType(int next) {
+    MissionType[] kinds = MissionType.values();
+    long target = digits(fTarget, -1);
+    if (target < 0 || target == MissionNames.defaultTarget(kinds[fType])) fTarget = Integer.toString(MissionNames.defaultTarget(kinds[next]));
+    boolean auto = MissionNames.automatic(fName, List.of(autoDesc(fType, target), typeLabel(fType)));
+    if (auto) {
+      fName = "";
+      localNotice = null;
+    } else localNotice = Tr.s("zianutilities.pase.editor.name_mismatch", "El nombre «%s» no coincide con el tipo nuevo; vacíalo para usar el automático: %s", fName.trim(), autoDesc(next, digits(fTarget, 1)));
+    fType = next;
+    if (!takesFilter(fType)) fFilter = "";
+  }
+
   private EditBox formBox(int x, int y, int w, int max, String value, java.util.function.Consumer<String> responder, boolean digits) {
     EditBox b = new EditBox(font, x, y, w, BTN_H, Component.literal(""));
     b.setMaxLength(max);
@@ -801,7 +835,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     return b;
   }
 
-  private int formX() { return panelX() + 96; }
+  private int formX() { return panelX() + 112; }
 
   private int formLine(int n) { return rowsY() + n * (BTN_H + GAP); }
 
@@ -812,8 +846,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     idBox.setEditable(add);
     List<String> dims = dimChoices();
     add(new Btn(fx, formLine(1), 220, typeLabel(fType), false, true, () -> {
-      fType = (fType + 1) % MissionType.values().length;
-      if (!takesFilter(fType)) fFilter = "";
+      changeType((fType + 1) % MissionType.values().length);
       rebuildWidgets();
     }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Qué hay que hacer. Clic para cambiar el tipo")))));
     add(new Btn(fx, formLine(2), 220, dims.isEmpty() ? "" : dimName(dims.get(Math.min(fDim, dims.size() - 1))), false, true, () -> {
@@ -1032,7 +1065,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     for (int i = 0; i < lines.length; i++) {
       if (lines[i] == null) continue;
       int ly = pkLine(i);
-      str(g, ellipsize(lines[i][0], 84), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 90, ly + BTN_H});
+      str(g, ellipsize(lines[i][0], 100), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 106, ly + BTN_H});
     }
   }
 
@@ -1571,11 +1604,11 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String title = mode == Mode.MADD ? (tab == 4 ? Tr.s("zianutilities.pase.editor.form_new_challenge", "Nuevo reto") : Tr.s("zianutilities.pase.editor.form_new", "Nueva misión")) : Tr.s("zianutilities.pase.editor.form_edit", "Editar misión %s", fId);
     str(g, ellipsize(title, pw - 94 - 12), px + 6, py + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {px, py, px + pw - 94, py + BTN_H});
     String[] labels = {Tr.s("zianutilities.pase.editor.form_id", "Id"), Tr.s("zianutilities.pase.editor.form_type", "Tipo"), Tr.s("zianutilities.pase.editor.form_dim", "Dimensión"),
-        Tr.s("zianutilities.pase.editor.form_filter", "Filtro"), Tr.s("zianutilities.pase.editor.form_name", "Nombre"), Tr.s("zianutilities.pase.editor.form_target", "Objetivo"),
+        Tr.s("zianutilities.pase.editor.form_filter", "Filtro"), Tr.s("zianutilities.pase.editor.form_name", "Nombre"), targetLabel(fType),
         Tr.s("zianutilities.pase.editor.form_xp", "XP"), Tr.s("zianutilities.pase.editor.form_weight", "Peso")};
     for (int i = 0; i < (mode == Mode.MADD ? 8 : 5); i++) {
       int ly = formLine(i);
-      str(g, ellipsize(labels[i], 84), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 90, ly + BTN_H});
+      str(g, ellipsize(labels[i], 100), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 106, ly + BTN_H});
     }
   }
 
