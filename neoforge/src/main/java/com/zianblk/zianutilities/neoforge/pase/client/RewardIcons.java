@@ -38,7 +38,7 @@ final class RewardIcons {
       case COINS -> coin(text);
       case POKEMON -> pokemon();
       case RANDOM -> random();
-      case HIDDEN -> ItemStack.EMPTY;
+      case HIDDEN -> random();
     };
   }
 
