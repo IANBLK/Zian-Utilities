@@ -168,7 +168,7 @@ public final class CalendarScreen extends ResponsiveScreen {
       g.fill(mxk, by + BTN_H - 4, mxk + 2, by + BTN_H - 1, ZianTheme.GOLD);
     }
     String progress = Tr.s("zianutilities.calendar.ui.cycle", "Ciclo %s · día %s de %s", state.cycle(), Math.min(state.cycleDays(), state.claimed() + (state.claimedToday() ? 0 : 1)), state.cycleDays());
-    cstr(g, ellipsize(progress, bw - 8), bx + bw / 2, by + 3, ZianTheme.TEXT, bar);
+    cstr(g, ellipsize(progress, bw - 8), bx + bw / 2, by + 5, ZianTheme.TEXT, bar);
     String next = Tr.s("zianutilities.calendar.ui.next_in", "Siguiente premio en %s", PaseScreen.clock(secondsLeft()));
     if (state.completed()) next = "";
     str(g, ellipsize(next, sideW), r[0] + MARGIN, infoY() + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, r);
