@@ -69,7 +69,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       if (mc.screen instanceof PaseEditorScreen old && old.state.session().equals(state.session())) {
         old.state = state;
         old.localNotice = null;
-        old.editRow = -1;
+        if (old.editRow >= old.listSize()) old.editRow = -1;
         if (old.submitting) {
           old.submitting = false;
           if (state.ok()) old.mode = Mode.NONE;
