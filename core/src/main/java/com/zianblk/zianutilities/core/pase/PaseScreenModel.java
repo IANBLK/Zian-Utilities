@@ -29,12 +29,19 @@ public final class PaseScreenModel {
    * RANDOM has no text: its {@code choices} are what the draw can give with their weights (the screen shows "?" and lists them with their chance).
    * Commands inside a random prize stay HIDDEN.
    */
-  public record Reward(Kind kind, String text, long amount, List<Choice> choices) {
+  public record Reward(Kind kind, String text, long amount, List<Choice> choices, int flags, int ivMin, int ivMax) {
+    /** {@code flags} of a Pokemon: the marks the card shows. */
+    public static final int SHINY = 1, ALPHA = 2, LEGENDARY_ONLY = 4, LEGENDARY_NONE = 8;
+
     public Reward {
       choices = List.copyOf(choices);
     }
 
+    public Reward(Kind kind, String text, long amount, List<Choice> choices) { this(kind, text, amount, choices, 0, 0, 31); }
+
     public Reward(Kind kind, String text, long amount) { this(kind, text, amount, List.of()); }
+
+    public boolean has(int flag) { return (flags & flag) != 0; }
   }
 
   /** One possible result of a random prize and its weight. */
@@ -218,7 +225,11 @@ public final class PaseScreenModel {
     return switch (r.kind()) {
       case ITEM -> new Reward(Kind.ITEM, cut(r.item()), r.count());
       case COINS -> new Reward(Kind.COINS, cut(r.currency()), r.amount());
-      case POKEMON -> new Reward(Kind.POKEMON, r.pokemon().species() == null ? "" : cut(r.pokemon().species()), r.pokemon().level());
+      case POKEMON -> {
+        var k = r.pokemon();
+        int flags = (k.shiny() ? Reward.SHINY : 0) | (k.alpha() ? Reward.ALPHA : 0) | (k.legendary() == PaseReward.Legendary.ONLY ? Reward.LEGENDARY_ONLY : 0) | (k.legendary() == PaseReward.Legendary.NONE ? Reward.LEGENDARY_NONE : 0);
+        yield new Reward(Kind.POKEMON, k.species() == null ? "" : cut(k.species()), k.level(), List.of(), flags, k.ivs() >= 0 ? k.ivs() : k.ivMin(), k.ivs() >= 0 ? k.ivs() : k.ivMax());
+      }
       case COMMAND -> new Reward(Kind.HIDDEN, "", 0);
       case RANDOM -> {
         List<Choice> choices = new ArrayList<>();

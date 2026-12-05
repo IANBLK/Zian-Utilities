@@ -184,6 +184,7 @@ public final class PaseNetwork {
       Kind kind = Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)];
       String text = b.readUtf(PaseScreenModel.MAX_TEXT);
       long amount = b.readVarLong();
+      if (kind == Kind.POKEMON) return new Reward(kind, text, amount, List.of(), bounded(b.readVarInt(), 15), bounded(b.readVarInt(), 31), bounded(b.readVarInt(), 31));
       if (kind != Kind.RANDOM) return new Reward(kind, text, amount);
       int n = bounded(b.readVarInt(), PaseScreenModel.MAX_CHOICES);
       List<PaseScreenModel.Choice> choices = new ArrayList<>();
@@ -241,7 +242,7 @@ public final class PaseNetwork {
   }
 
   public static void register(RegisterPayloadHandlersEvent event) {
-    var r = event.registrar("pase-ui-4").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
+    var r = event.registrar("pase-ui-5").executesOn(net.neoforged.neoforge.network.registration.HandlerThread.MAIN);
     r.playToClient(State.TYPE, State.CODEC, (state, ctx) -> com.zianblk.zianutilities.neoforge.pase.client.PaseScreen.receive(state));
     r.playToServer(Action.TYPE, Action.CODEC, PaseNetwork::handle);
   }
