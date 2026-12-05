@@ -19,7 +19,8 @@ import net.minecraft.world.item.ItemStack;
 
 /** The connection calendar: a 7x4 grid of days with their state, the next-prize countdown and the claim button. It only draws what the server sent. */
 public final class CalendarScreen extends ResponsiveScreen {
-  static final int VIEW_W = 616, VIEW_H = 384, MARGIN = 6, HEAD_H = 18, GAP = 4, PAD = 4, CELL_H = 70, BTN_H = 18, CLAIM_W = 190;
+  /* The grid is 536 px wide whatever the screen: 7 cells of 72 px. Spare screen stays outside it. */
+  static final int VIEW_W = 548, VIEW_H = 464, MARGIN = 6, HEAD_H = 18, GAP = 4, PAD = 4, CELL_H = 90, BTN_H = 18, CLAIM_W = 190;
   private static final int GREEN = 0xFF88D5AD, ORANGE = 0xFFE8A33D, CLAIMED_SCRIM = 0x66000000;
 
   private CalendarNetwork.State state;
@@ -202,6 +203,37 @@ public final class CalendarScreen extends ResponsiveScreen {
     str(g, ellipsize(left, w - streakW - 2 * MARGIN), x + MARGIN, y + (BTN_H - 8) / 2, color, box);
   }
 
+  /** Text at a smaller size (the label of a big day does not fit a 72 px cell at full size); tracked by the layout debug at its real size. */
+  private void sstr(GuiGraphics g, String text, int cx, int y, int color, float scale, int[] box) {
+    int w = Math.round(font.width(text) * scale);
+    g.pose().pushPose();
+    g.pose().translate(cx - w / 2f, y, 0);
+    g.pose().scale(scale, scale, 1f);
+    g.drawString(font, text, 0, 0, color);
+    g.pose().popPose();
+    if (DEBUG_LAYOUT) rects.add(new TextRect(text, cx - w / 2, y, w, Math.round(8 * scale), box));
+  }
+
+  /** Words packed in at most {@code max} lines of {@code w} px; the last one ends in an ellipsis when more text follows. */
+  private List<String> wrap(String text, int w, int max) {
+    List<String> all = new ArrayList<>();
+    String cur = "";
+    for (String word : text.split(" ")) {
+      word = ellipsize(word, w);
+      String t = cur.isEmpty() ? word : cur + " " + word;
+      if (font.width(t) <= w) cur = t;
+      else {
+        all.add(cur);
+        cur = word;
+      }
+    }
+    all.add(cur);
+    if (all.size() <= max) return all;
+    List<String> out = new ArrayList<>(all.subList(0, max));
+    out.set(max - 1, ellipsize(out.get(max - 1) + "…", w));
+    return out;
+  }
+
   private void drawCell(GuiGraphics g, CalendarNetwork.Slot d, int x, int y) {
     int w = cellW(), h = CELL_H, cx = x + w / 2;
     SlotState st = SlotState.values()[d.state()];
@@ -212,20 +244,31 @@ public final class CalendarScreen extends ResponsiveScreen {
     g.renderOutline(x, y, w, h, border);
     if (big || today) g.renderOutline(x + 1, y + 1, w - 2, h - 2, border);
     boolean dim = st == SlotState.CLAIMED || st == SlotState.FUTURE || st == SlotState.NEXT;
-    cstr(g, String.valueOf(d.day()), cx, y + 5, big ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, box);
-    int bx = cx - 10, by = y + 15;
-    g.fill(bx, by, bx + 20, by + 20, ZianTheme.PANEL);
-    g.renderOutline(bx, by, 20, 20, ZianTheme.BUTTON_DISABLED);
+    cstr(g, String.valueOf(d.day()), cx, y + 4, big ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, box);
+    /* The prize icon at 2x (32 px) is what stands out in the cell. */
+    int ix = cx - 16, iy = y + 15;
     if (!d.rewards().isEmpty()) {
       Reward first = d.rewards().get(0);
       ItemStack stack = RewardIcons.of(first.kind(), first.text());
-      if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
-      else cstr(g, RewardIcons.glyph(first.kind()), cx, by + 6, ZianTheme.GOLD, box);
+      if (!stack.isEmpty()) {
+        g.pose().pushPose();
+        g.pose().translate(ix, iy, 0);
+        g.pose().scale(2f, 2f, 1f);
+        g.renderItem(stack, 0, 0);
+        g.pose().popPose();
+      } else {
+        g.pose().pushPose();
+        g.pose().translate(cx, iy + 4, 0);
+        g.pose().scale(3f, 3f, 1f);
+        g.drawCenteredString(font, RewardIcons.glyph(first.kind()), 0, 0, ZianTheme.GOLD);
+        g.pose().popPose();
+      }
       for (Reward r : d.rewards()) if (r.kind() == Kind.POKEMON && r.has(Reward.SHINY)) cstr(g, "★", x + w - 8, y + 15, ZianTheme.GOLD, box);
       String name = PaseScreen.shortName(first, stack) + (d.rewards().size() > 1 ? " +" + (d.rewards().size() - 1) : "");
-      cstr(g, ellipsize(name, w - 8), cx, y + 38, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, box);
+      List<String> lines = wrap(name, w - 8, big ? 1 : 2);
+      for (int i = 0; i < lines.size(); i++) cstr(g, lines.get(i), cx, y + 51 + i * 10, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, box);
     }
-    if (big) cstr(g, ellipsize(Tr.s("zianutilities.calendar.ui.big", "Premio grande"), w - 8), cx, y + 48, ZianTheme.GOLD, box);
+    if (big) sstr(g, Tr.s("zianutilities.calendar.ui.big", "Premio grande"), cx, y + 62, ZianTheme.GOLD, 0.85f, box);
     if (st == SlotState.CLAIMED || st == SlotState.NEXT) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, CLAIMED_SCRIM);
     String label = switch (st) {
       case CLAIMED -> "✓ " + Tr.s("zianutilities.calendar.ui.cell_claimed", "Reclamado");
