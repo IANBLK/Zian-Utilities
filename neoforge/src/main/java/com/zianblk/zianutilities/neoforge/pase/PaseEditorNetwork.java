@@ -40,7 +40,7 @@ public final class PaseEditorNetwork {
 
   /** The missions and settings. {@code settingProblems} holds one Tr.enc text (or empty) for perDay, perWeek, dailyCap, weeklyCap, resetHour, resetDay and the dimensions, in that order. */
   public record MissionsView(List<MissionRow> daily, List<MissionRow> weekly, int perDay, int perWeek, int dailyCap, int dailyCapMax, int weeklyCap, int resetHour, int resetMinute, int resetDay,
-      boolean roulette, List<String> unlocked, List<String> known, int eligibleDaily, int eligibleWeekly, boolean dirty, int invalid, String firstProblem, List<String> settingProblems) {}
+      boolean roulette, List<String> unlocked, List<String> known, int eligibleDaily, int eligibleWeekly, boolean dirty, int invalid, String firstProblem, List<String> settingProblems, String unavailable) {}
 
   /** {@code notice} is a Tr.enc text answering the last action ({@code ok} false = it was refused); {@code invalid} counts the rows that stop a save. */
   public record State(String session, String seasonId, int levelCap, int extraEvery, boolean op4, boolean dirty, List<LevelView> levels, List<RowView> loot,
@@ -82,6 +82,7 @@ public final class PaseEditorNetwork {
       b.writeVarInt(m.invalid);
       b.writeUtf(m.firstProblem, TEXT);
       writeStrings(b, m.settingProblems);
+      b.writeUtf(m.unavailable, TEXT);
     }
 
     private static void writeStrings(RegistryFriendlyByteBuf b, List<String> list) {
@@ -128,7 +129,7 @@ public final class PaseEditorNetwork {
       boolean dirty = b.readBoolean();
       int invalid = b.readVarInt();
       String first = b.readUtf(TEXT);
-      return new MissionsView(daily, weekly, perDay, perWeek, dailyCap, dailyCapMax, weeklyCap, hour, minute, day, roulette, unlocked, known, eligibleDaily, eligibleWeekly, dirty, invalid, first, readStrings(b));
+      return new MissionsView(daily, weekly, perDay, perWeek, dailyCap, dailyCapMax, weeklyCap, hour, minute, day, roulette, unlocked, known, eligibleDaily, eligibleWeekly, dirty, invalid, first, readStrings(b), b.readUtf(TEXT));
     }
 
     private static State read(RegistryFriendlyByteBuf b) {

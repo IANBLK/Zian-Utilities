@@ -513,6 +513,38 @@ class MissionsEditorTest {
     assertEquals("2026-12-09", w.player().weekStart);
   }
 
+  @Test void onlyMovingTheResetEarlierOrTheDayBackwardsResetsRightNowAndItNeedsTheSameDraftTwice() {
+    java.time.LocalTime four = java.time.LocalTime.of(4, 0), six = java.time.LocalTime.of(6, 0);
+    java.time.DayOfWeek mon = java.time.DayOfWeek.MONDAY;
+    Instant thursday = Instant.parse("2026-12-10T12:00:00Z"), early = Instant.parse("2026-12-09T05:00:00Z");
+    ZoneId utc = ZoneOffset.UTC;
+    assertEquals(List.of(false, true), asList(MissionsDraft.resetsNow(thursday, utc, four, mon, four, java.time.DayOfWeek.WEDNESDAY)), "the Wednesday boundary already passed");
+    assertEquals(List.of(false, false), asList(MissionsDraft.resetsNow(thursday, utc, four, mon, four, java.time.DayOfWeek.FRIDAY)), "Friday is still ahead");
+    assertEquals(List.of(false, false), asList(MissionsDraft.resetsNow(early, utc, four, mon, six, mon)), "later hour: nothing resets now");
+    assertEquals(List.of(true, false), asList(MissionsDraft.resetsNow(early, utc, six, mon, four, mon)), "earlier hour: the boundary of 04:00 passed");
+    assertEquals(List.of(false, false), asList(MissionsDraft.resetsNow(early, utc, four, mon, four, mon)));
+    MissionsDraft d = draft();
+    String before = d.signature();
+    assertEquals(before, draft().signature(), "the same draft gives the same signature");
+    d.setSetting("resetDay", 3);
+    String asked = d.signature();
+    assertFalse(before.equals(asked));
+    d.setSetting("perDay", 3);
+    assertFalse(asked.equals(d.signature()), "any other edit asks again");
+  }
+
+  private static List<Boolean> asList(boolean[] v) { return List.of(v[0], v[1]); }
+
+  @Test void aDisabledMissionWithAHugeIdOrFilterIsRefusedWhenTheEditorOpensIt() {
+    JsonObject o = JsonParser.parseString(PaseConfig.defaultJson()).getAsJsonObject();
+    JsonObject first = o.getAsJsonObject("missions").getAsJsonArray("pool").get(0).getAsJsonObject();
+    first.addProperty("enabled", false);
+    com.google.gson.JsonArray filter = new com.google.gson.JsonArray();
+    filter.add("minecraft:" + "x".repeat(150));
+    first.add("filter", filter);
+    assertThrows(RuntimeException.class, () -> PaseMissionsJson.read(o.toString()));
+  }
+
   @Test void pinsOnlyKeepTheLatestDaysAndWeeks() {
     BoardPins pins = new BoardPins();
     List<MissionDef> one = List.of(MissionDef.of("a", MissionType.FISH, 1, 1, 1));

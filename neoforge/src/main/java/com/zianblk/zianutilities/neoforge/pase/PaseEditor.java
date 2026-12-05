@@ -61,6 +61,12 @@ final class PaseEditor {
     /** The missions and settings (config/zianutilities-pase.json) and the file text they were read from, with the same check against a file changed meanwhile. */
     MissionsDraft mdraft;
     String configText;
+    /** Why the missions tabs are off (a Tr.enc text), empty when they work; the rewards editor opens anyway. */
+    String mProblem = "";
+    /** True while the screen shows a missions tab: only then is the missions view built and sent. */
+    boolean missionsFocus;
+    /** What the last refused save asked to confirm (an immediate reset); only a second save of the very same draft goes through. */
+    String confirmed;
     long seen;
     /** What the screen is showing: its stacks are the only ones sent. */
     Track focusTrack = Track.FREE;
@@ -119,8 +125,14 @@ final class PaseEditor {
     s.fileText = text;
     s.draft = SeasonDraft.of(parsed);
     s.existingCommands = commandsOf(parsed);
-    s.configText = StorageFiles.readString(PaseModule.configPath());
-    s.mdraft = PaseMissionsJson.read(s.configText);
+    try {
+      s.configText = StorageFiles.readString(PaseModule.configPath());
+      s.mdraft = PaseMissionsJson.read(s.configText);
+    } catch (IOException | RuntimeException bad) {
+      PaseModule.LOG.warn("El editor del pase abre sin las pestañas de misiones: {}", bad.toString());
+      s.mdraft = null;
+      s.mProblem = Tr.errEnc(bad);
+    }
     s.focusLevel = parsed.levels().isEmpty() ? 1 : new java.util.TreeMap<>(parsed.levels()).firstKey();
     return s;
   }
@@ -174,6 +186,7 @@ final class PaseEditor {
   }
 
   private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    s.missionsFocus = a.track() >= PaseEditorNetwork.DAILY;
     if (a.track() >= PaseEditorNetwork.DAILY || a.op() >= PaseEditorNetwork.M_REMOVE) return PaseMissionsEditor.apply(p, s, a);
     Track[] tracks = Track.values();
     if (a.track() < 0 || a.track() >= tracks.length) throw new IllegalArgumentException("track " + a.track());

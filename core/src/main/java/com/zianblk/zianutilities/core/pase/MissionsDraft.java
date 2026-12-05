@@ -189,6 +189,23 @@ public final class MissionsDraft {
     return true;
   }
 
+  /** Identifies this exact draft (every change and every value): a save that asked for a confirmation only goes through for the same signature. */
+  public String signature() { return String.join("|", changes) + "#" + settings + "#" + unlocked + "#" + daily.rows() + "#" + weekly.rows(); }
+
+  /**
+   * Whether moving the reset to the new hour and day starts a new game day and/or week right now (the new key is later than the current one):
+   * the counters of every player are wiped by their next action. {daily, weekly}.
+   */
+  public static boolean[] resetsNow(java.time.Instant now, java.time.ZoneId zone, java.time.LocalTime oldTime, java.time.DayOfWeek oldDay, java.time.LocalTime newTime, java.time.DayOfWeek newDay) {
+    java.time.LocalDate oldDate = dayKey(now, zone, oldTime), newDate = dayKey(now, zone, newTime);
+    boolean weekly = newDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(newDay)).isAfter(oldDate.with(java.time.temporal.TemporalAdjusters.previousOrSame(oldDay)));
+    return new boolean[] {newDate.isAfter(oldDate), weekly};
+  }
+
+  private static java.time.LocalDate dayKey(java.time.Instant now, java.time.ZoneId zone, java.time.LocalTime reset) {
+    return now.atZone(zone).toLocalDateTime().minusHours(reset.getHour()).minusMinutes(reset.getMinute()).toLocalDate();
+  }
+
   private static String name(Pool pool) { return pool == Pool.WEEKLY ? "semanal" : "diaria"; }
 
   // ------------------------------------------------------------------ validation

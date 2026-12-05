@@ -58,11 +58,13 @@ final class PaseMissionsEditor {
         if (registry == null) return null;
         boolean tag = entry.startsWith("#");
         ResourceLocation id = ResourceLocation.tryParse(tag ? entry.substring(1) : entry);
-        boolean exists = id != null && (tag ? registry.getTagNames().anyMatch(t -> t.location().equals(id)) : registry.containsKey(id));
+        boolean exists = id != null && (tag ? hasTag(registry, id) : registry.containsKey(id));
         return exists ? null : new Problem(-1, ERR_FILTER, ES_FILTER, List.of(entry));
       }
     };
   }
+
+  private static <T> boolean hasTag(Registry<T> registry, ResourceLocation id) { return registry.getTag(net.minecraft.tags.TagKey.create(registry.key(), id)).isPresent(); }
 
   private static Pool pool(byte track) {
     return switch (track) {
@@ -88,6 +90,7 @@ final class PaseMissionsEditor {
   }
 
   static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    if (s.mdraft == null && a.op() != PaseEditorNetwork.REFRESH) return Notice.fail("zianutilities.pase.editor.missions_unavailable", "Las pestañas de misiones no están disponibles: el archivo del pase no se puede editar aquí");
     switch (a.op()) {
       case PaseEditorNetwork.REFRESH -> {
         return Notice.NONE;
@@ -147,6 +150,8 @@ final class PaseMissionsEditor {
           return Notice.fail(MissionsDraft.ERR_DIM_BAD, MissionsDraft.ES_DIM_BAD, a.text());
         }
         if (a.value() != 0 && !PaseModule.knownDimension(dim)) return Notice.fail(MissionsDraft.ERR_DIM, MissionsDraft.ES_DIM, dim);
+        if (a.value() == 0 && dim.equals(MissionDef.OVERWORLD) && d.unlocked().size() <= 1 && d.unlocked().contains(dim))
+          return Notice.fail("zianutilities.pase.editor.overworld_last", "No se puede cerrar la Overworld si es la única dimensión abierta");
         return d.setDimension(dim, a.value() != 0) ? Notice.NONE : Notice.fail("zianutilities.pase.editor.dim_same", "Esa dimensión ya estaba así");
       }
       default -> throw new IllegalArgumentException("op " + a.op());
@@ -170,6 +175,16 @@ final class PaseMissionsEditor {
       reload(s);
       return Notice.fail("zianutilities.pase.editor.file_changed", "El archivo cambió mientras editabas; se ha vuelto a leer y tus cambios se han descartado");
     }
+    var rules = PaseModule.config.rules();
+    var st = s.mdraft.settings();
+    boolean[] reset = MissionsDraft.resetsNow(PaseModule.engine.now(), rules.zone(), rules.resetTime(), rules.weekly().resetDay(), java.time.LocalTime.of(st.resetHour(), st.resetMinute()), java.time.DayOfWeek.of(st.resetDay()));
+    boolean immediate = reset[0] || reset[1];
+    if (immediate && !s.mdraft.signature().equals(s.confirmed)) {
+      s.confirmed = s.mdraft.signature();
+      return reset[0] && reset[1] ? Notice.fail("zianutilities.pase.editor.confirm_reset_both", "Esto reinicia ya las misiones diarias y las semanales de todos; el progreso a medias de hoy y de esta semana se pierde. Pulsa Guardar otra vez para confirmar")
+          : reset[0] ? Notice.fail("zianutilities.pase.editor.confirm_reset_daily", "Esto reinicia ya las misiones diarias de todos; el progreso a medias de hoy se pierde. Pulsa Guardar otra vez para confirmar")
+          : Notice.fail("zianutilities.pase.editor.confirm_reset_weekly", "Esto reinicia ya los retos semanales de todos; el progreso a medias de esta semana se pierde. Pulsa Guardar otra vez para confirmar");
+    }
     String text;
     try {
       text = PaseMissionsJson.write(onDisk, s.mdraft);
@@ -180,7 +195,8 @@ final class PaseMissionsEditor {
     ConfigHistory history = PaseModule.history();
     Path backup = history.backupIfChanged();
     var changes = s.mdraft.changes();
-    String summary = "editor misiones: " + String.join("; ", changes.subList(0, Math.min(8, changes.size()))) + (changes.size() > 8 ? " (+" + (changes.size() - 8) + ")" : "");
+    String summary = "editor misiones: " + String.join("; ", changes.subList(0, Math.min(8, changes.size()))) + (changes.size() > 8 ? " (+" + (changes.size() - 8) + ")" : "")
+        + (immediate ? " [reinicio inmediato: " + (reset[0] ? "diario " : "") + (reset[1] ? "semanal" : "") + "]" : "");
     try {
       PaseConfig.writeAtomic(file, text);
       String error = PaseModule.reload();
@@ -196,22 +212,34 @@ final class PaseMissionsEditor {
       return Notice.fail("zianutilities.pase.editor.save_failed", "No se pudo guardar: se conserva el archivo anterior (%s)", String.valueOf(failure.getMessage()));
     }
     lastWritten = text;
+    s.confirmed = null;
     PaseEditor.record(history, p, summary);
     PaseModule.LOG.info("[ZIAN-AUDIT] action=pase_editor_missions_save admin={} summary={}", p.getUUID(), summary);
     reload(s);
+    if (immediate) return Notice.ok("zianutilities.pase.editor.missions_saved_reset", "Guardado. Las misiones y los retos con la hora o el día adelantados se han reiniciado ya");
     return Notice.ok("zianutilities.pase.editor.missions_saved", "Guardado. Las misiones de hoy y de esta semana no cambian hasta el próximo reinicio");
   }
 
   private static Notice undo(ServerPlayer p, Session s) throws IOException {
     Path file = PaseModule.configPath();
     String before = StorageFiles.readString(file);
+    ConfigHistory known = PaseModule.history();
+    if (lastWritten == null) {
+      /* After a restart nothing is remembered: the newest copy is what the pass last loaded, so a file that differs was edited by hand since. */
+      Path newest = known.latestBackup();
+      if (newest != null) lastWritten = StorageFiles.readString(newest);
+    }
     if (lastWritten != null && !lastWritten.equals(before))
       return Notice.fail("zianutilities.pase.editor.undo_hand_edit", "El archivo se editó a mano después del último guardado del editor; no se deshace para no perder esos cambios");
     ConfigHistory history = PaseModule.history();
     if (!history.undoSafely()) return Notice.fail("zianutilities.pase.editor.nothing_to_undo", "No hay cambios que deshacer");
     String error = PaseModule.reload();
     if (error != null) {
-      PaseConfig.writeAtomic(file, before);
+      try {
+        PaseConfig.writeAtomic(file, before);
+      } catch (IOException | RuntimeException worse) {
+        PaseModule.LOG.error("[ZIAN-AUDIT] No se pudo restaurar {} tras un deshacer fallido: la copia está en config-backups", file, worse);
+      }
       reload(s);
       return Notice.fail("zianutilities.pase.editor.undo_failed", "La copia anterior ya no es válida (%s); se conserva el archivo actual", error);
     }
@@ -240,7 +268,12 @@ final class PaseMissionsEditor {
     return out;
   }
 
+  private static final List<String> NO_PROBLEMS = java.util.Collections.nCopies(MissionsDraft.SETTING_COUNT, "");
+  private static final MissionsView EMPTY = new MissionsView(List.of(), List.of(), 0, 0, 0, 0, 0, 0, 0, 1, false, List.of(), List.of(), 0, 0, false, 0, "", NO_PROBLEMS, "");
+
   static MissionsView view(Session s) {
+    if (s.mdraft == null) return new MissionsView(List.of(), List.of(), 0, 0, 0, 0, 0, 0, 0, 1, false, List.of(), List.of(), 0, 0, false, 0, "", NO_PROBLEMS, s.mProblem.isEmpty() ? "-" : s.mProblem);
+    if (!s.missionsFocus) return EMPTY;
     var d = s.mdraft;
     var found = d.validate(checks());
     Map<String, Problem> problems = new HashMap<>();
@@ -260,7 +293,7 @@ final class PaseMissionsEditor {
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     var st = d.settings();
     return new MissionsView(rows(d, Pool.DAILY, problems), rows(d, Pool.WEEKLY, problems), st.perDay(), st.perWeek(), st.dailyCap(), d.dailyCapMax(), st.weeklyCap(), st.resetHour(), st.resetMinute(),
-        st.resetDay(), st.roulette(), d.unlocked(), List.copyOf(known), d.eligible(Pool.DAILY), d.eligible(Pool.WEEKLY), !d.changes().isEmpty(), found.size(), first, List.of(settingProblems));
+        st.resetDay(), st.roulette(), d.unlocked(), List.copyOf(known), d.eligible(Pool.DAILY), d.eligible(Pool.WEEKLY), !d.changes().isEmpty(), found.size(), first, List.of(settingProblems), "");
   }
 
   private static int rank(String dim) {
