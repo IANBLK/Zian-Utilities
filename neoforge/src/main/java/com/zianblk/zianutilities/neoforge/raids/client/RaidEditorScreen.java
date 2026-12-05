@@ -512,6 +512,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       return;
     }
     rowWidgets(formRows());
+    if (speciesBox != null) setInitialFocus(speciesBox);
     showSuggestions();
     add(new Btn(x, footY(), bw, Tr.s("zianutilities.raids.editor.back", "Volver a la lista"), false, () -> true, () -> {
       formIdx = -1;
