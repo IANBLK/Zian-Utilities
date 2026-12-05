@@ -81,6 +81,20 @@ public final class CalendarModule {
     }
   }
 
+  /** How many rewards of the calendar run exactly this command (also inside random prizes). */
+  static int commandUses(String command) {
+    if (config == null) return 0;
+    int n = 0;
+    for (var level : config.rewards().levels().values()) for (var r : level.free()) n += uses(r, command);
+    return n;
+  }
+
+  private static int uses(com.zianblk.zianutilities.core.pase.PaseReward r, String command) {
+    int n = r.kind() == com.zianblk.zianutilities.core.pase.PaseReward.Kind.COMMAND && command.equals(r.command()) ? 1 : 0;
+    for (var e : r.table()) n += uses(e.reward(), command);
+    return n;
+  }
+
   /** Reads the file (writes the example the first time). Throws when it cannot be read: the caller keeps what it had. */
   static CalendarConfig load() throws IOException {
     Path file = configPath();

@@ -20,7 +20,7 @@ class EditorPacketSizeTest {
     List<PaseEditorNetwork.LevelView> levels = new ArrayList<>();
     for (int n = 1; n <= 200; n++) levels.add(new PaseEditorNetwork.LevelView(n, rows, rows));
     var missions = new PaseEditorNetwork.MissionsView(List.of(), List.of(), 4, 2, 1400, 8000, 3000, 4, 0, 1, true, List.of(), List.of(), 0, 0, false, 0, "", List.of("", "", "", "", "", "", ""), "");
-    var state = new PaseEditorNetwork.State("s".repeat(36), "temporada-1", 200, 5, true, false, levels, List.of(), 0, "", "", true, missions, true, List.of());
+    var state = new PaseEditorNetwork.State("s".repeat(36), "temporada-1", 200, 5, true, false, levels, List.of(), 0, "", "", true, missions, true, List.of(), PaseEditorNetwork.CalView.NONE);
     var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
     PaseEditorNetwork.State.CODEC.encode(buf, state);
     System.out.println("EDITOR-PACKET rows/cell=" + rowsPerCell + " text=" + textLength + " bytes=" + buf.readableBytes());
