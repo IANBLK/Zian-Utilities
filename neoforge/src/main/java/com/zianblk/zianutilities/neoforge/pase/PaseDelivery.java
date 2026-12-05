@@ -107,9 +107,17 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
       }
       return null;
     }
-    if (r.kind() != PaseReward.Kind.POKEMON || r.pokemon().species() != null) return null;
+    if (r.kind() != PaseReward.Kind.POKEMON) return null;
+    if (r.pokemon().species() != null) {
+      /* A concrete species of a generation that is closed now would wait for ever: the editor refuses it (the file is not blocked, the filter can change). */
+      Species fixed = species(r.pokemon().species());
+      var state = generationFor(r.pokemon());
+      if (fixed != null && state != null && denied(fixed, state))
+        return PaseRewardJson.bad("species_generation", "«%s» es de una generación que está cerrada en este servidor: actívala en el control de generaciones o elige otra especie", fixed.getName());
+      return null;
+    }
     if (!candidates(r.pokemon(), generationFor(r.pokemon())).isEmpty()) return null;
-    return PaseRewardJson.bad("no_species", "Con esos filtros no queda ninguna especie: prueba con «Cualquiera» en legendarios o desactiva el filtro de generación");
+    return PaseRewardJson.bad("no_species", "Con esos filtros no queda ninguna especie: activa alguna generación en el servidor, prueba con «Cualquiera» en legendarios o quita especies fijas");
   }
 
   static ItemStack stack(PaseReward r, HolderLookup.Provider registries) throws CommandSyntaxException {
