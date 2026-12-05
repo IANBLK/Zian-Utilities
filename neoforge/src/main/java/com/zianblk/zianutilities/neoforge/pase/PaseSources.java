@@ -190,13 +190,19 @@ public final class PaseSources {
   static void travel(long tick) {
     for (ServerPlayer p : PaseModule.server.getPlayerList().getPlayers()) {
       if (p instanceof FakePlayer || !eligible(p)) continue;
-      var vehicle = p.getVehicle();
-      boolean counts = (vehicle == null || vehicle instanceof net.minecraft.world.entity.animal.horse.AbstractHorse)
-          && !PaseModule.AFK.afk(p.getUUID(), tick * 50, PaseModule.config.afkSeconds() * 1000L);
-      PaseModule.TRAVEL.feed(p.getUUID(), p.level().dimension().location().toString(), p.getX(), p.getZ(), counts);
-      if (tick % 20 != 0) continue;
-      int blocks = PaseModule.TRAVEL.take(p.getUUID());
-      if (blocks > 0) mission(p, MissionType.TRAVEL, blocks, null);
+      try {
+        var vehicle = p.getVehicle();
+        /* Water and lava push the player along: no distance there. */
+        boolean counts = (vehicle == null || vehicle instanceof net.minecraft.world.entity.animal.horse.AbstractHorse)
+            && !p.isInWater() && !p.isInLava() && !PaseModule.AFK.afk(p.getUUID(), tick * 50, PaseModule.config.afkSeconds() * 1000L);
+        PaseModule.TRAVEL.feed(p.getUUID(), p.level().dimension().location().toString(), p.getX(), p.getZ(), p.getYRot(), p.getXRot(), tick * 50, counts);
+        if (tick % 20 != 0) continue;
+        int blocks = PaseModule.TRAVEL.take(p.getUUID());
+        if (blocks > 0) mission(p, MissionType.TRAVEL, blocks, null);
+      } catch (RuntimeException | LinkageError failure) {
+        /* One bad player must not stop the others, and a repeating failure is logged once in a while, not every tick. */
+        PaseModule.throttled("travel", "Recorrido del pase fallido para " + p.getGameProfile().getName(), failure);
+      }
     }
   }
 
