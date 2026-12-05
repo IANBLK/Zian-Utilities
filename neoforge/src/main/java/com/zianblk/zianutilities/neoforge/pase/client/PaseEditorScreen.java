@@ -32,7 +32,7 @@ import net.minecraft.world.item.Items;
  * any more is marked as not valid. Layout: 520x352 canvas, 6 px side margin, every button 18 px high, lists scroll.
  */
 public final class PaseEditorScreen extends ResponsiveScreen {
-  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 8, NUM_W = 60, ACTIVE_W = 60;
+  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, SIDE_W = 96, LEVEL_STEP = 22, VISIBLE_LEVELS = 7, BAR_GAP = 6, NUM_W = 60, ACTIVE_W = 60;
   private static final int RED = 0xFFFF6B6B, GREEN = 0xFF88D5AD;
   private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
   /** Test benches only: lets the command button be pressed without OP 4, to check that the server refuses it. */
@@ -114,7 +114,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private int footY() { return oy() + VIEW_H - MARGIN - BTN_H; }
 
   /** The first row of the add buttons (rewards tabs only: they have two rows). */
-  private int bar1Y() { return footY() - BTN_H - GAP; }
+  private int bar1Y() { return footY() - BTN_H - BAR_GAP; }
 
   private int mainBottom() { return (groupM() ? footY() : bar1Y()) - GAP - 2; }
 
@@ -399,7 +399,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private static long stepNow(RowView r) { return (r.kind() == PaseEditorNetwork.COINS ? 10 : 1) * (hasShiftDown() ? 10 : 1); }
 
   private void addBar() {
-    int x = left(), y = footY(), bw = (cw() - 3 * GAP) / 4;
+    int x = left(), y = footY(), bw = (cw() - 3 * BAR_GAP) / 4;
     if (groupM()) {
       if (tab != 5 && mode == Mode.NONE) add(new Btn(x, y, bw, tab == 4 ? Tr.s("zianutilities.pase.editor.add_challenge", "+ Reto") : Tr.s("zianutilities.pase.editor.add_mission", "+ Misión"), mode == Mode.MADD, true, this::openForm,
           List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_mission_tip", "Añade una misión al pool; se usa desde el próximo sorteo")))));
@@ -408,19 +408,19 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     y = bar1Y();
     add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_hand", "+ Ítem de la mano"), false, true, this::addHand,
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_hand_tip", "Añade el ítem que llevas en la mano, con nombre, lore y todos sus componentes")))));
-    add(new Btn(x + (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_item", "+ Ítem por id"), mode == Mode.ITEM, true, () -> open(Mode.ITEM), null));
-    add(new Btn(x + 2 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_coin", "+ Moneda"), mode == Mode.COIN, true, () -> open(Mode.COIN), null));
+    add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_item", "+ Ítem por id"), mode == Mode.ITEM, true, () -> open(Mode.ITEM), null));
+    add(new Btn(x + 2 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_coin", "+ Moneda"), mode == Mode.COIN, true, () -> open(Mode.COIN), null));
     boolean cmd = state.op4() || FORCE_COMMAND;
-    add(new Btn(x + 3 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_command", "+ Comando"), mode == Mode.COMMAND, cmd, () -> open(Mode.COMMAND),
+    add(new Btn(x + 3 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_command", "+ Comando"), mode == Mode.COMMAND, cmd, () -> open(Mode.COMMAND),
         cmd ? null : List.of(Component.literal(Tr.s("zianutilities.pase.editor.command_op4", "Los comandos exigen OP de nivel 4")))));
     y = footY();
     add(new Btn(x, y, bw, Tr.s("zianutilities.pase.editor.add_pokemon", "+ Pokémon"), mode == Mode.POKEMON, true, () -> open(Mode.POKEMON),
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.add_pokemon_tip", "Añade un Pokémon: una especie concreta o uno al azar con filtros (legendario, shiny, alfa, nivel, IV)")))));
-    add(new Btn(x + 2 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.allowed_button", "Comandos permitidos"), mode == Mode.ALLOWED, rd == null, this::openAllowed,
+    add(new Btn(x + 2 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.allowed_button", "Comandos permitidos"), mode == Mode.ALLOWED, rd == null, this::openAllowed,
         List.of(Component.literal(Tr.s("zianutilities.pase.editor.allowed_tip", "La lista de comandos que un premio puede ejecutar. Solo un OP de nivel 4 la cambia")))));
     if (rd == null) {
       boolean can = tab < 2;
-      add(new Btn(x + (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.add_random", "+ Premio aleatorio"), false, can, () -> {
+      add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.add_random", "+ Premio aleatorio"), false, can, () -> {
         rd = new ArrayList<>();
         rdWeights = new ArrayList<>();
         mode = Mode.NONE;
@@ -429,9 +429,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       }, List.of(Component.literal(can ? Tr.s("zianutilities.pase.editor.add_random_tip", "Un premio que se sortea entre varias opciones con pesos cuando el jugador alcanza el nivel")
           : Tr.s("zianutilities.pase.editor.add_random_loot", "El sorteo de los niveles extra ya es aleatorio: solo en las pistas gratis y premium")))));
     } else {
-      add(new Btn(x + (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.random_create", "Crear premio"), true, !rd.isEmpty(), this::submitRandom,
+      add(new Btn(x + (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.random_create", "Crear premio"), true, !rd.isEmpty(), this::submitRandom,
           List.of(Component.literal(Tr.s("zianutilities.pase.editor.random_create_tip", "Añade el premio aleatorio a este nivel con las opciones de la lista")))));
-      add(new Btn(x + 3 * (bw + GAP), y, bw, Tr.s("zianutilities.pase.editor.random_cancel", "Cancelar premio"), false, true, () -> {
+      add(new Btn(x + 3 * (bw + BAR_GAP), y, bw, Tr.s("zianutilities.pase.editor.random_cancel", "Cancelar premio"), false, true, () -> {
         rd = null;
         mode = Mode.NONE;
         rebuildWidgets();
