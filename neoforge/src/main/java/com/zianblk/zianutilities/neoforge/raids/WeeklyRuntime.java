@@ -338,6 +338,11 @@ final class WeeklyRuntime {
     if (active == null || active.mode() != WeeklyConfig.Mode.BATTLE || battle == null || !battle.player.equals(player)) return;
     countReward(player);
     com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(player, true);
+    try {
+      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player, "weekly-" + active.id(), active.tier(), active.extraRewards());
+    } catch (RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.error("Extra weekly raid prize failed for {}; nothing was given blindly", player, failure);
+    }
   }
 
   static void onRaidEnd(RaidBoss boss) {
@@ -373,6 +378,10 @@ final class WeeklyRuntime {
     UUID id = p.getUUID();
     if (RaidHelper.REWARD_QUEUE.containsKey(id))
       return refuse(p, Tr.c("zianutilities.raids.weekly.err.pending_reward", "Reclama primero tu recompensa pendiente."));
+    if (active.mode() == WeeklyConfig.Mode.DUEL) {
+      String need = RaidDuelRuntime.requirement(p, active.duel());
+      if (need != null) return refuse(p, Tr.dec(need));
+    }
     if (!bypassesLimits(p)) {
       if (!state.counts.attemptsLeft(id, active.attemptsPerWeek()))
         return refuse(p, Tr.c("zianutilities.raids.weekly.err.attempts", "Ya has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt())));

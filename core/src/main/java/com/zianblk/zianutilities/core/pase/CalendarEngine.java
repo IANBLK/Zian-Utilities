@@ -19,7 +19,11 @@ public final class CalendarEngine {
 
   public static String seasonId(int cycle) { return SEASON_PREFIX + cycle; }
 
-  public static boolean isCalendarPrize(Prize z) { return z.seasonId.startsWith(SEASON_PREFIX); }
+  /** The extra prizes of the raids (their own journal, same safe delivery): they belong to no season either. */
+  public static final String RAID_PREFIX = "raidextra-";
+
+  /** True for a prize that is not of a pass season (the calendar's or a raid's): it needs no season file and is never pruned with the pass. */
+  public static boolean isCalendarPrize(Prize z) { return z.seasonId.startsWith(SEASON_PREFIX) || z.seasonId.startsWith(RAID_PREFIX); }
 
   /** The game day of an instant: the calendar day in the pass zone, moved back by the reset time (same rule as the pass). */
   public static String dayOf(PaseRules rules, Instant now) {
@@ -137,7 +141,7 @@ public final class CalendarEngine {
   /** Delivered prizes of earlier cycles are forgotten (the cycle number never repeats, so nothing can be planned again); pending ones stay. */
   public static void prune(PlayerCalendar c) {
     String keep = seasonId(c.cycle);
-    if (c.journal.prizes.values().removeIf(z -> z.state == Prize.State.DELIVERED && !z.seasonId.equals(keep))) c.markDirty();
+    if (c.journal.prizes.values().removeIf(z -> z.state == Prize.State.DELIVERED && z.seasonId.startsWith(SEASON_PREFIX) && !z.seasonId.equals(keep))) c.markDirty();
   }
 
   /** The prize that matters most of a day first (the one with the id "big" or "pokemon", else the first): the screen shows its icon and name, the rest as "+N". */

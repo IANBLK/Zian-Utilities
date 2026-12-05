@@ -4,8 +4,8 @@ Base: main e826806. Un commit por parte.
 
 - [x] 1. Núcleo: requisitos mínimos (`minPlayerLevel`, `minArmor`), orden de fases, pruebas
 - [x] 2. Esquema v2 de los dos JSON (requisitos y `extraRewards`), lectura de v1, escritura canónica, pruebas de ida y vuelta
-- [ ] 3. Premios extra: diario propio con la entrega segura del pase, enganches en duelo/batalla, sin doble entrega
-- [ ] 4. Requisitos mínimos al empezar el duelo (sin gastar el intento)
+- [x] 3. Premios extra: diario propio con la entrega segura del pase, enganches en duelo/batalla, sin doble entrega
+- [x] 4. Requisitos mínimos al empezar el duelo (sin gastar el intento)
 - [ ] 5. Servidor del editor: sesión, validación, guardado atómico con historial, concurrencia, recarga con vuelta atrás
 - [ ] 6. Comandos: `raid admin editor`, `raid semanal deshacer`
 - [ ] 7. Red + pantalla: General, Tiers, Premios extra, Semanal (lista y formulario)
