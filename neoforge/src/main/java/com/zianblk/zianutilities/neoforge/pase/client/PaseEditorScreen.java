@@ -590,7 +590,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         /* Back to the default value: disabled while the setting already has it. */
         String shown = r.kind == 2 ? (r.def != 0 ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva")) : r.kind == 1 ? dayName((int) r.def)
             : r.key.equals("resetHour") ? String.format("%02d:00", r.def) : num(r.def);
-        add(new Btn(x - GAP - 18, by, 18, "↺", false, r.value != r.def, () -> act(PaseEditorNetwork.M_SETTING, 0, r.def, r.key),
+        add(new Btn(x - GAP - 18, by, 18, "«", false, r.value != r.def, () -> act(PaseEditorNetwork.M_SETTING, 0, r.def, r.key),
             List.of(Component.literal(Tr.s("zianutilities.pase.editor.reset_tip", "Volver al valor por defecto: %s", shown)))));
       }
       switch (r.kind) {
@@ -773,7 +773,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     else registry.keySet().forEach(id -> found.add(id.toString()));
     List<String> out = new ArrayList<>();
     for (String c : found) if (c.toLowerCase(Locale.ROOT).contains(needle)) out.add(c);
-    out.sort(java.util.Comparator.comparing((String c) -> {
+    out.sort(java.util.Comparator.comparing((String c) -> c.startsWith("minecraft:") || c.startsWith("#minecraft:") ? 0 : 1).thenComparing((String c) -> {
       String bare = c.startsWith("#") ? c.substring(1) : c;
       return bare.substring(bare.indexOf(':') + 1).startsWith(needle) || bare.startsWith(needle) ? 0 : 1;
     }).thenComparing(c -> c));
@@ -1044,6 +1044,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (gotoBox != null && mode == Mode.NONE && levels() && gotoBox.getValue().isEmpty())
       g.drawString(font, Tr.s("zianutilities.pase.editor.goto", "Ir al nivel…"), gotoBox.getX() + 4, gotoBox.getY() + (BTN_H - 8) / 2, ZianTheme.TEXT_DISABLED);
     for (AbstractButton b : results) if (b instanceof ItemBtn ib && ib.isHovered()) tipStack = ib.stack;
+    if (tip.isEmpty() && tipStack.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) tip = List.of(Component.literal(noticeFull));
     if (!tipStack.isEmpty()) queueItemTooltip(tipStack);
     else if (!tip.isEmpty()) queueTooltip(tip);
     checkLayout();
@@ -1127,6 +1128,9 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     }
   }
 
+  /** The whole notice, shown as a tooltip when the bar had to cut it. */
+  private String noticeFull = "";
+
   private void drawNotice(GuiGraphics g, int x, int w) {
     int y = noticeY();
     String text;
@@ -1157,6 +1161,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     }
     g.fill(x, y, x + w, y + BTN_H, ZianTheme.BUTTON);
     g.renderOutline(x, y, w, BTN_H, ZianTheme.GOLD_DARK);
+    noticeFull = text;
     str(g, ellipsize(text, w - 12), x + 6, y + (BTN_H - 8) / 2, color, new int[] {x, y, x + w, y + BTN_H});
   }
 
