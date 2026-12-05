@@ -48,15 +48,15 @@ public final class MissionsDraft {
       ERR_NAME = "zianutilities.editor.err.m_name", ERR_PER_DAY = "zianutilities.editor.err.per_day", ERR_PER_WEEK = "zianutilities.editor.err.per_week",
       ERR_PER_RANGE = "zianutilities.editor.err.per_range", ERR_DAILY_CAP = "zianutilities.editor.err.daily_cap", ERR_WEEKLY_CAP = "zianutilities.editor.err.weekly_cap",
       ERR_HOUR = "zianutilities.editor.err.reset_hour", ERR_DAY = "zianutilities.editor.err.reset_day";
-  public static final String ES_ID_EMPTY = "Falta el id de la misión", ES_ID = "El id «%s» no es válido (1-48 letras, números, . - _)",
-      ES_ID_DUP = "El id «%s» está repetido (también entre diarias y semanales)", ES_WEIGHT_MAX = "El peso no puede pasar de %s (es %s)",
-      ES_TARGET = "El objetivo debe estar entre 1 y %s (es %s)", ES_XP = "La XP debe estar entre 0 y %s (es %s)", ES_TYPE = "El tipo de misión «%s» no existe",
-      ES_FILTER_TYPE = "El tipo «%s» no admite filtro", ES_FILTER_MANY = "El filtro lleva demasiadas entradas (máximo %s)",
-      ES_FILTER_SYNTAX = "«%s» no es un id ni una etiqueta (#) válidos", ES_DIM_BAD = "«%s» no es un id de dimensión válido", ES_DIM = "La dimensión «%s» no existe en este servidor",
-      ES_NAME = "El nombre no puede pasar de %s caracteres", ES_PER_DAY = "Hay más misiones por día (%s) que disponibles (%s)",
-      ES_PER_WEEK = "Hay más retos por semana (%s) que disponibles (%s)", ES_PER_RANGE = "Debe estar entre %s y %s (es %s)",
-      ES_DAILY_CAP = "El tope diario de misiones debe estar entre 1 y %s (es %s)", ES_WEEKLY_CAP = "El tope semanal debe estar entre 1 y %s (es %s)",
-      ES_HOUR = "La hora de reinicio debe estar entre 0 y 23 (es %s)", ES_DAY = "El día de reinicio no es válido (es %s)";
+  public static final String ES_ID_EMPTY = "Falta el id de la misión; escribe uno, por ejemplo mine-iron", ES_ID = "El id «%s» no es válido; usa 1-48 letras, números, . - _ (ej.: mine-iron)",
+      ES_ID_DUP = "El id «%s» ya existe; elige otro (ni entre diarias y semanales)", ES_WEIGHT_MAX = "El peso no puede pasar de %s (es %s); pon por ejemplo 10",
+      ES_TARGET = "El objetivo debe ser de 1 a %s (es %s); pon por ejemplo 32", ES_XP = "La XP debe ser de 0 a %s (es %s); pon por ejemplo 300", ES_TYPE = "El tipo «%s» no existe; elige uno con el botón Tipo",
+      ES_FILTER_TYPE = "El tipo «%s» no admite filtro; déjalo vacío", ES_FILTER_MANY = "El filtro lleva demasiadas entradas (máximo %s); quita alguna",
+      ES_FILTER_SYNTAX = "«%s» no es un id ni una etiqueta; ej.: minecraft:stone o #minecraft:iron_ores", ES_DIM_BAD = "«%s» no es una dimensión válida; ej.: minecraft:the_nether", ES_DIM = "La dimensión «%s» no existe en este servidor; elige otra con el botón",
+      ES_NAME = "El nombre no puede pasar de %s caracteres; acórtalo", ES_PER_DAY = "Hay más misiones por día (%s) que disponibles (%s); baja el número o activa más",
+      ES_PER_WEEK = "Hay más retos por semana (%s) que disponibles (%s); baja el número o activa más", ES_PER_RANGE = "Debe ser de %s a %s (es %s); pon por ejemplo 4",
+      ES_DAILY_CAP = "El tope diario de misiones debe ser de 1 a %s (es %s); pon por ejemplo 1400", ES_WEEKLY_CAP = "El tope semanal debe ser de 1 a %s (es %s); pon por ejemplo 3000",
+      ES_HOUR = "La hora de reinicio debe ser de 0 a 23 (es %s); pon por ejemplo 4", ES_DAY = "El día de reinicio no es válido (es %s); elige uno con el botón";
 
   private final WeightedList<Mission> daily, weekly;
   private final List<String> unlocked = new ArrayList<>();

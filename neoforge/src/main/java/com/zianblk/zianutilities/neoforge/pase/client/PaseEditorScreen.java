@@ -488,7 +488,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private static String shortDim(String dim) { return dim.startsWith("minecraft:") ? dim.substring(10) : dim; }
 
   private String missionText(PaseEditorNetwork.MissionRow r) {
-    String text = r.id() + " · " + typeLabel(r.type());
+    /* The readable name when the mission has one; the technical id is in the tooltip. */
+    String text = (r.name().isEmpty() ? r.id() : r.name()) + " · " + typeLabel(r.type());
     if (!r.filter().isEmpty()) text += " · " + r.filter();
     if (!r.dimension().equals("minecraft:overworld")) text += " · " + shortDim(r.dimension());
     return text;
@@ -496,7 +497,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private List<Component> missionTip(PaseEditorNetwork.MissionRow r) {
     List<Component> tip = new ArrayList<>();
-    if (has(r.problem())) tip.add(Tr.dec(r.problem()));
+    if (has(r.problem())) tip.add(Tr.dec(r.problem()).withStyle(net.minecraft.ChatFormatting.RED));
     tip.add(Component.literal(r.id() + " · " + typeLabel(r.type())));
     if (!r.name().isEmpty()) tip.add(Component.literal(r.name()).withStyle(net.minecraft.ChatFormatting.GRAY));
     if (!r.filter().isEmpty()) tip.add(Component.literal(r.filter()).withStyle(net.minecraft.ChatFormatting.GRAY));
@@ -527,11 +528,17 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   /** A number that is typed with a click: the button, or the box while it is being edited. */
   private void numberCell(int x, int y, int idx, String field, String label) {
+    String tip = switch (field) {
+      case "target" -> Tr.s("zianutilities.pase.editor.cell_target_tip", "Objetivo: cuántas veces o unidades. Ej.: 32. Clic para escribir el número");
+      case "xp" -> Tr.s("zianutilities.pase.editor.cell_xp_tip", "XP que paga al completarla. Ej.: 300. Clic para escribir el número");
+      default -> Tr.s("zianutilities.pase.editor.cell_weight_tip", "Peso en el sorteo; 0 no sale. Ej.: 10. Clic para escribir el número");
+    };
     if (editRow == idx && mField.equals(field)) numBox = numField(x, y);
-    else add(new Btn(x, y, NUM_W, label, false, true, () -> startEdit(idx, false, field), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")))));
+    else add(new Btn(x, y, NUM_W, label, false, true, () -> startEdit(idx, false, field), List.of(Component.literal(tip))));
   }
 
-  private record SRow(String label, int kind, String key, long value, String text, String problem, String tip) {}
+  /** {@code def}: the value the pass starts with (-1 = none, the row has no default button). */
+  private record SRow(String label, int kind, String key, long value, String text, String problem, String tip, long def) {}
 
   private String dayName(int day) {
     String lang = Minecraft.getInstance().options.languageCode;
@@ -543,27 +550,27 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   private List<SRow> settingRows() {
     var m = mv();
     List<String> pr = m.settingProblems();
-    String tipDay = Tr.s("zianutilities.pase.editor.set_per_day_tip", "Cuántas misiones diarias recibe cada jugador");
+    String tipDay = Tr.s("zianutilities.pase.editor.set_per_day_tip", "Cuántas misiones diarias recibe cada jugador. Ej.: 4");
     List<SRow> out = new ArrayList<>();
-    out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_day", "Misiones diarias por día"), 0, "perDay", m.perDay(), num(m.perDay()), pr.get(0), tipDay));
+    out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_day", "Misiones diarias por día"), 0, "perDay", m.perDay(), num(m.perDay()), pr.get(0), tipDay, 4));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_week", "Retos semanales por semana"), 0, "perWeek", m.perWeek(), num(m.perWeek()), pr.get(1),
-        Tr.s("zianutilities.pase.editor.set_per_week_tip", "Cuántos retos semanales recibe cada jugador")));
+        Tr.s("zianutilities.pase.editor.set_per_week_tip", "Cuántos retos semanales recibe cada jugador. Ej.: 3"), 3));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_daily_cap", "Tope diario de misiones (XP)"), 0, "dailyCap", m.dailyCap(), num(m.dailyCap()), pr.get(2),
-        Tr.s("zianutilities.pase.editor.set_daily_cap_tip", "XP máxima al día por misiones; como mucho %s (el 35 por ciento del tope diario)", num(m.dailyCapMax()))));
+        Tr.s("zianutilities.pase.editor.set_daily_cap_tip", "XP máxima al día por misiones; como mucho %s. Ej.: 1.400", num(m.dailyCapMax())), 1400));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_weekly_cap", "Tope semanal de retos (XP)"), 0, "weeklyCap", m.weeklyCap(), num(m.weeklyCap()), pr.get(3),
-        Tr.s("zianutilities.pase.editor.set_weekly_cap_tip", "XP máxima a la semana por retos semanales")));
+        Tr.s("zianutilities.pase.editor.set_weekly_cap_tip", "XP máxima a la semana por retos semanales. Ej.: 3.000"), 3000));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_reset_hour", "Hora de reinicio diario (0-23)"), 0, "resetHour", m.resetHour(), String.format("%02d:%02d", m.resetHour(), m.resetMinute()), pr.get(4),
-        Tr.s("zianutilities.pase.editor.set_reset_hour_tip", "A esta hora empieza el día de misiones; adelantarla reinicia ya (se pide confirmar)")));
+        Tr.s("zianutilities.pase.editor.set_reset_hour_tip", "Hora (0-23) en que empieza el día de misiones. Ej.: 4 = 04:00. Adelantarla reinicia ya (se pide confirmar)"), 4));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_reset_day", "Día de reinicio semanal"), 1, "resetDay", m.resetDay(), dayName(m.resetDay()), pr.get(5),
-        Tr.s("zianutilities.pase.editor.set_reset_day_tip", "Clic para pasar al día siguiente")));
+        Tr.s("zianutilities.pase.editor.set_reset_day_tip", "Clic para pasar al día siguiente"), 1));
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_roulette", "Ruleta de los niveles extra"), 2, "rouletteEnabled", m.roulette() ? 1 : 0,
         m.roulette() ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva"), "",
-        Tr.s("zianutilities.pase.editor.set_roulette_tip", "Muestra la ruleta al reclamar un premio de nivel extra")));
+        Tr.s("zianutilities.pase.editor.set_roulette_tip", "Muestra la ruleta al reclamar un premio de nivel extra"), 1));
     for (String dim : m.known()) {
       boolean open = m.unlocked().contains(dim);
       String bad = pr.get(6).contains(dim) ? pr.get(6) : "";
       out.add(new SRow(Tr.s("zianutilities.pase.editor.set_dimension", "Dimensión %s", dim), 3, dim, open ? 1 : 0, open ? Tr.s("zianutilities.pase.editor.dim_open", "Abierta") : Tr.s("zianutilities.pase.editor.dim_closed", "Cerrada"),
-          bad, Tr.s("zianutilities.pase.editor.set_dimension_tip", "Las misiones de una dimensión cerrada no salen en el sorteo")));
+          bad, Tr.s("zianutilities.pase.editor.set_dimension_tip", "Las misiones de una dimensión cerrada no salen en el sorteo"), -1));
     }
     return out;
   }
@@ -579,6 +586,13 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       SRow r = rows.get(i);
       int idx = i, by = y + (i - rowScroll) * ROW_STEP + (ROW_H - BTN_H) / 2;
       List<Component> tip = List.of(Component.literal(r.tip));
+      if (r.def >= 0) {
+        /* Back to the default value: disabled while the setting already has it. */
+        String shown = r.kind == 2 ? (r.def != 0 ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva")) : r.kind == 1 ? dayName((int) r.def)
+            : r.key.equals("resetHour") ? String.format("%02d:00", r.def) : num(r.def);
+        add(new Btn(x - GAP - 18, by, 18, "↺", false, r.value != r.def, () -> act(PaseEditorNetwork.M_SETTING, 0, r.def, r.key),
+            List.of(Component.literal(Tr.s("zianutilities.pase.editor.reset_tip", "Volver al valor por defecto: %s", shown)))));
+      }
       switch (r.kind) {
         case 0 -> {
           if (editRow == idx && mField.equals(r.key)) numBox = numField(x, by, SET_W);
@@ -629,7 +643,18 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String text = numBox == null ? "" : numBox.getValue().trim();
     long v = text.isEmpty() ? -1 : Long.parseLong(text);
     if (v < lo || v > hi) {
-      localNotice = Tr.s("zianutilities.pase.editor.number_range", "Escribe un número entre %s y %s", num(lo), num(hi));
+      long example = switch (mField) {
+        case "target" -> 32;
+        case "xp" -> 300;
+        case "weight" -> 10;
+        case "perDay" -> 4;
+        case "perWeek" -> 3;
+        case "dailyCap" -> Math.min(hi, 1400);
+        case "weeklyCap" -> 3000;
+        case "resetHour" -> 4;
+        default -> lo;
+      };
+      localNotice = Tr.s("zianutilities.pase.editor.number_range_ex", "Escribe un número entre %s y %s (por ejemplo %s)", num(lo), num(hi), num(example));
       return;
     }
     int idx = editRow;
@@ -700,12 +725,15 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       fType = (fType + 1) % 8;
       if (!takesFilter(fType)) fFilter = "";
       rebuildWidgets();
-    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Clic para cambiar el tipo")))));
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_type_tip", "Qué hay que hacer. Clic para cambiar el tipo")))));
     add(new Btn(fx, formLine(2), 220, dims.isEmpty() ? "" : dims.get(Math.min(fDim, dims.size() - 1)), false, true, () -> {
       fDim = (fDim + 1) % Math.max(1, dims.size());
       rebuildWidgets();
-    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_dim_tip", "Clic para cambiar la dimensión donde cuenta la misión")))));
-    filterBox = formBox(fx, formLine(3), fw, 400, fFilter, t -> fFilter = t, false);
+    }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.form_dim_tip", "Dimensión donde cuenta la misión, ej.: minecraft:the_nether. Clic para cambiarla")))));
+    filterBox = formBox(fx, formLine(3), fw, 400, fFilter, t -> {
+      fFilter = t;
+      showSuggestions();
+    }, false);
     filterBox.setEditable(takesFilter(fType));
     filterBox.setHint(Component.literal(Tr.s("zianutilities.pase.editor.form_filter_hint", "Ids o #etiquetas separados por espacio; vacío = cualquiera")));
     nameBox = formBox(fx, formLine(4), fw, 64, fName, t -> fName = t, false);
@@ -723,6 +751,68 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     }
     setInitialFocus(add ? idBox : filterBox);
     add(new Btn(fx, formLine(last), 120, add ? Tr.s("zianutilities.pase.editor.add_confirm", "Añadir") : Tr.s("zianutilities.pase.editor.apply", "Aplicar"), true, true, this::submitForm, null));
+    showSuggestions();
+  }
+
+  private final List<AbstractButton> suggestions = new ArrayList<>();
+
+  /** What the filter can be for the current type: ids of blocks, items or entities, and #tags; matched against the word being typed. */
+  private List<String> candidates(String token) {
+    net.minecraft.core.Registry<?> registry = switch (fType) {
+      case 0, 1 -> BuiltInRegistries.BLOCK;
+      case 2, 3 -> BuiltInRegistries.ENTITY_TYPE;
+      case 7 -> BuiltInRegistries.ITEM;
+      default -> null;
+    };
+    String q = token.toLowerCase(Locale.ROOT);
+    if (registry == null || q.isEmpty()) return List.of();
+    boolean tag = q.startsWith("#");
+    String needle = tag ? q.substring(1) : q;
+    List<String> found = new ArrayList<>();
+    if (tag) registry.getTagNames().forEach(k -> found.add("#" + k.location()));
+    else registry.keySet().forEach(id -> found.add(id.toString()));
+    List<String> out = new ArrayList<>();
+    for (String c : found) if (c.toLowerCase(Locale.ROOT).contains(needle)) out.add(c);
+    out.sort(java.util.Comparator.comparing((String c) -> {
+      String bare = c.startsWith("#") ? c.substring(1) : c;
+      return bare.substring(bare.indexOf(':') + 1).startsWith(needle) || bare.startsWith(needle) ? 0 : 1;
+    }).thenComparing(c -> c));
+    return out.subList(0, Math.min(3, out.size()));
+  }
+
+  /** Up to three suggestions under the filter box; a click puts one in place of the word being typed. They change with every letter, so they are swapped without rebuilding the screen. */
+  private void showSuggestions() {
+    for (AbstractButton b : suggestions) removeWidget(b);
+    suggestions.clear();
+    if (mode != Mode.MADD && mode != Mode.MEDIT || !takesFilter(fType)) return;
+    int cut = Math.max(fFilter.lastIndexOf(' '), fFilter.lastIndexOf(','));
+    String head = fFilter.substring(0, cut + 1), token = fFilter.substring(cut + 1);
+    int sx = mode == Mode.MADD ? formX() + 100 : formX(), sw = panelX() + panelW() - MARGIN - sx;
+    int i = 0;
+    for (String c : candidates(token)) {
+      Btn b = new Btn(sx, formLine(5 + i++), sw, c, false, true, () -> {
+        filterBox.setValue(head + c + " ");
+        setFocused(filterBox);
+      }, List.of(Component.literal(Tr.s("zianutilities.pase.editor.suggest_tip", "Clic para usar esta sugerencia"))));
+      suggestions.add(b);
+      addRenderableWidget(b);
+    }
+  }
+
+  private List<Component> formTip(int mx, int my) {
+    String[] tips = {Tr.s("zianutilities.pase.editor.form_id_tip", "Nombre técnico único, sin espacios. Ej.: mine-iron"), null, null,
+        Tr.s("zianutilities.pase.editor.form_filter_tip", "Bloque, ítem, entidad o etiqueta (#) según el tipo; vacío = cualquiera. Ej.: #minecraft:iron_ores"),
+        Tr.s("zianutilities.pase.editor.form_name_tip", "Nombre que verán los jugadores (opcional). Ej.: Minar hierro"),
+        Tr.s("zianutilities.pase.editor.form_target_tip", "Cuántas veces o unidades hay que hacer. Ej.: 32"),
+        Tr.s("zianutilities.pase.editor.form_xp_tip", "XP que paga al completarla. Ej.: 300"),
+        Tr.s("zianutilities.pase.editor.form_weight_tip", "Probabilidad relativa en el sorteo; 0 no sale. Ej.: 10")};
+    int fx = formX();
+    for (int i = 0; i < (mode == Mode.MADD ? 8 : 5); i++) {
+      int ly = formLine(i);
+      boolean onBox = i >= 5 ? mx >= fx && mx < fx + 90 : mx >= fx;
+      if (tips[i] != null && my >= ly && my < ly + BTN_H && mx >= panelX() && (mx < fx || onBox)) return List.of(Component.literal(tips[i]));
+    }
+    return List.of();
   }
 
   private static long digits(String text, long fallback) {
@@ -945,7 +1035,10 @@ public final class PaseEditorScreen extends ResponsiveScreen {
           else tip = List.of(Component.literal(name));
         }
       }
-    } else drawPickerHead(g, px, py, pw);
+    } else {
+      drawPickerHead(g, px, py, pw);
+      if (mode == Mode.MADD || mode == Mode.MEDIT) tip = formTip(mx, my);
+    }
     super.renderCanvas(g, mx, my, partial);
     /* The hint is drawn here because the box hides its own while it has the focus, which is the normal state of this one. */
     if (gotoBox != null && mode == Mode.NONE && levels() && gotoBox.getValue().isEmpty())
@@ -979,7 +1072,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       return tip;
     }
     List<SRow> rows = settingRows();
-    int right = px + pw - MARGIN - SET_W - GAP;
+    int right = px + pw - MARGIN - SET_W - GAP - 18 - GAP;
     for (int i = rowScroll; i < rows.size() && i < rowScroll + visibleRows(); i++) {
       int ry = rowsY() + (i - rowScroll) * ROW_STEP;
       SRow r = rows.get(i);
@@ -1047,7 +1140,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       text = Tr.decS(state.notice());
       color = state.ok() ? GREEN : RED;
     } else if (invalid > 0) {
-      text = Tr.s("zianutilities.pase.editor.invalid", "No se puede guardar (filas no válidas: %s): %s", invalid, Tr.decS(first));
+      text = Tr.s("zianutilities.pase.editor.invalid", "Corrige para guardar (%s): %s", invalid, Tr.decS(first));
       color = RED;
     } else if (groupM() ? mv().dirty() : state.dirty()) {
       text = Tr.s("zianutilities.pase.editor.dirty", "Hay cambios sin guardar");

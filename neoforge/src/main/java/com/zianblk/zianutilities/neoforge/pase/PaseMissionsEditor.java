@@ -35,7 +35,7 @@ import net.minecraft.server.level.ServerPlayer;
  * pins them), so nobody loses progress: the new pool is used from the next draw.
  */
 final class PaseMissionsEditor {
-  static final String ERR_FILTER = "zianutilities.editor.err.m_filter", ES_FILTER = "«%s» no existe en este servidor (bloque, ítem, entidad o etiqueta)";
+  static final String ERR_FILTER = "zianutilities.editor.err.m_filter", ES_FILTER = "«%s» no existe en este servidor; ej.: minecraft:stone o #minecraft:iron_ores";
   /** The last text the editor wrote: undo refuses when the file on disk is no longer that (somebody edited it by hand). */
   private static String lastWritten;
 
