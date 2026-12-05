@@ -629,7 +629,7 @@ public final class PaseScreen extends ResponsiveScreen {
     return x + w - 6 - font.width(Tr.s("zianutilities.pase.ui.mission_xp", "+%s XP", num(9_999))) - 8 - Math.max(40, w / 3);
   }
 
-  private static String clock(long seconds) {
+  static String clock(long seconds) {
     long d = seconds / 86400;
     String hms = String.format(Locale.ROOT, "%02d:%02d:%02d", seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
     return d > 0 ? d + "d " + hms : hms;

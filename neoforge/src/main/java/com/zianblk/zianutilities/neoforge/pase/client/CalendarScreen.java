@@ -16,17 +16,18 @@ import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** The connection calendar: a 7x4 grid of days with their state, the next-prize countdown and the claim button. It only draws what the server sent. */
 public final class CalendarScreen extends ResponsiveScreen {
   /* The grid is 536 px wide whatever the screen: 7 cells of 72 px. Spare screen stays outside it. */
-  static final int VIEW_W = 548, VIEW_H = 464, MARGIN = 6, HEAD_H = 18, GAP = 4, PAD = 4, CELL_H = 90, BTN_H = 18, CLAIM_W = 190;
+  static final int VIEW_W = 548, VIEW_H = 472, MARGIN = 6, HEAD_H = 26, GAP = 4, PAD = 4, CELL_H = 90, BTN_H = 18, CLAIM_W = 190;
   private static final int GREEN = 0xFF88D5AD, ORANGE = 0xFFE8A33D, CLAIMED_SCRIM = 0x66000000;
 
   private CalendarNetwork.State state;
   private long received = System.nanoTime();
   private int ticks;
-  private boolean refreshed;
+  private static final int CLAIMED_FILL = 0xFF2B3A33;
 
   private CalendarScreen(CalendarNetwork.State state) {
     super(Component.translatableWithFallback("zianutilities.calendar.ui.title", "Diario del entrenador"));
@@ -40,7 +41,6 @@ public final class CalendarScreen extends ResponsiveScreen {
       else if (mc.screen instanceof CalendarScreen old && old.state.session().equals(state.session())) {
         old.state = state;
         old.received = System.nanoTime();
-        old.refreshed = false;
         old.rebuildWidgets();
       }
     });
@@ -76,7 +76,7 @@ public final class CalendarScreen extends ResponsiveScreen {
   protected void init() {
     fitViewport(VIEW_W, VIEW_H);
     int x = left(), w = cw();
-    addRenderableWidget(new Btn(x + w - 56, headY(), 56, HEAD_H, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, true, this::onClose, List.of()));
+    addRenderableWidget(new Btn(x + w - 56, headY(), 56, BTN_H, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, true, this::onClose, List.of()));
     String label;
     boolean enabled = state.canClaim() || pendingOnly();
     List<Component> tip = List.of();
@@ -136,25 +136,51 @@ public final class CalendarScreen extends ResponsiveScreen {
 
   private long secondsLeft() { return Math.max(0, state.resetSeconds() - (System.nanoTime() - received) / 1_000_000_000L); }
 
-  static String hhmm(long seconds) { return String.format(java.util.Locale.ROOT, "%02d:%02d", seconds / 3600, seconds / 60 % 60); }
-
   @Override
   protected void renderCanvas(GuiGraphics g, int mx, int my, float partial) {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw();
-    int[] head = {x, headY(), x + w - 60, headY() + HEAD_H};
-    str(g, Tr.s("zianutilities.calendar.ui.title", "Diario del entrenador"), x + MARGIN, headY() + (HEAD_H - 8) / 2, ZianTheme.GOLD, head);
+    /* Header: the title at 2x, centered, with a book on each side and a thin gold line under it. */
+    int[] head = {x, headY(), x + w, headY() + HEAD_H};
+    String title = Tr.s("zianutilities.calendar.ui.title", "Diario del entrenador");
+    int tw = font.width(title) * 2, tx = x + (w - tw) / 2, ty = headY() + 4;
+    g.pose().pushPose();
+    g.pose().translate(tx, ty, 0);
+    g.pose().scale(2f, 2f, 1f);
+    g.drawString(font, title, 0, 0, ZianTheme.GOLD);
+    g.pose().popPose();
+    if (DEBUG_LAYOUT) rects.add(new TextRect(title, tx, ty, tw, 16, head));
+    g.renderItem(new ItemStack(Items.WRITABLE_BOOK), tx - 22, ty);
+    g.renderItem(new ItemStack(Items.WRITABLE_BOOK), tx + tw + 6, ty);
+    g.fill(x + PAD, headY() + HEAD_H - 3, x + w - PAD, headY() + HEAD_H - 2, ZianTheme.GOLD);
     /* Left: cycle and progress. Right: the countdown. The claim button sits in the middle. */
     int sideW = (w - CLAIM_W) / 2 - 2 * MARGIN;
-    int[] l = {x, infoY(), x + (w - CLAIM_W) / 2 - 2, infoY() + BTN_H}, r = {x + (w + CLAIM_W) / 2 + 2, infoY(), x + w, infoY() + BTN_H};
+    int[] r = {x + (w + CLAIM_W) / 2 + 2, infoY(), x + w, infoY() + BTN_H};
+    /* The cycle bar, in the style of the XP bar of the pass, with a gold mark on each big day. */
+    int bx = x + PAD, bw = (w - CLAIM_W) / 2 - PAD - 2 * GAP, by = infoY();
+    int[] bar = {bx, by, bx + bw, by + BTN_H};
+    g.fill(bx, by, bx + bw, by + BTN_H, ZianTheme.BUTTON);
+    g.fill(bx, by, bx + (int) (bw * Math.min(1.0, state.cycleDays() == 0 ? 0 : (double) state.claimed() / state.cycleDays())), by + BTN_H, ZianTheme.GOLD_DARK);
+    g.renderOutline(bx, by, bw, BTN_H, ZianTheme.GOLD_DARK);
+    for (var d : state.slots()) {
+      if (!d.big()) continue;
+      int mxk = Math.min(bx + bw - 2, bx + Math.round(bw * (float) d.day() / state.cycleDays()) - 1);
+      g.fill(mxk, by + BTN_H - 4, mxk + 2, by + BTN_H - 1, ZianTheme.GOLD);
+    }
     String progress = Tr.s("zianutilities.calendar.ui.cycle", "Ciclo %s · día %s de %s", state.cycle(), Math.min(state.cycleDays(), state.claimed() + (state.claimedToday() ? 0 : 1)), state.cycleDays());
-    str(g, ellipsize(progress, sideW), l[0] + MARGIN, infoY() + (BTN_H - 8) / 2, ZianTheme.TEXT, l);
-    String next = Tr.s("zianutilities.calendar.ui.next_in", "Siguiente premio en %s", hhmm(secondsLeft()));
+    cstr(g, ellipsize(progress, bw - 8), bx + bw / 2, by + 3, ZianTheme.TEXT, bar);
+    String next = Tr.s("zianutilities.calendar.ui.next_in", "Siguiente premio en %s", PaseScreen.clock(secondsLeft()));
     if (state.completed()) next = "";
     str(g, ellipsize(next, sideW), r[0] + MARGIN, infoY() + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, r);
     int py = panelY();
     g.fill(x, py, x + w, py + panelH(), ZianTheme.BUTTON_GOLD);
     g.renderOutline(x, py, w, panelH(), ZianTheme.BUTTON_DISABLED);
+    /* Gold corners on the frame of the panel. */
+    int ph = panelH();
+    for (int[] c : new int[][] {{x, py, 1, 1}, {x + w, py, -1, 1}, {x, py + ph, 1, -1}, {x + w, py + ph, -1, -1}}) {
+      g.fill(Math.min(c[0], c[0] + 10 * c[2]), c[1] - (c[3] < 0 ? 2 : 0), Math.max(c[0], c[0] + 10 * c[2]), c[1] + (c[3] > 0 ? 2 : 0), ZianTheme.GOLD);
+      g.fill(c[0] - (c[2] < 0 ? 2 : 0), Math.min(c[1], c[1] + 10 * c[3]), c[0] + (c[2] > 0 ? 2 : 0), Math.max(c[1], c[1] + 10 * c[3]), ZianTheme.GOLD);
+    }
     List<Component> tip = List.of();
     int[] hover = null;
     for (int i = 0; i < state.slots().size(); i++) {
@@ -197,8 +223,12 @@ public final class CalendarScreen extends ResponsiveScreen {
       }
     }
     String streak = state.streakOn() ? Tr.s("zianutilities.calendar.ui.streak", "Racha: %s días", PaseScreen.num(state.streak())) : "";
-    int streakW = streak.isEmpty() ? 0 : font.width(streak) + 2 * MARGIN;
-    if (!streak.isEmpty()) str(g, streak, x + w - font.width(streak) - MARGIN, y + (BTN_H - 8) / 2, ZianTheme.GOLD, box);
+    int streakW = streak.isEmpty() ? 0 : font.width(streak) + 2 * MARGIN + 18;
+    if (!streak.isEmpty()) {
+      int sx = x + w - font.width(streak) - MARGIN;
+      g.renderItem(new ItemStack(Items.BLAZE_POWDER), sx - 18, y + 1);
+      str(g, streak, sx, y + (BTN_H - 8) / 2, ZianTheme.GOLD, box);
+    }
     str(g, ellipsize(left, w - streakW - 2 * MARGIN), x + MARGIN, y + (BTN_H - 8) / 2, color, box);
   }
 
@@ -239,9 +269,11 @@ public final class CalendarScreen extends ResponsiveScreen {
     int[] box = {x, y, x + w, y + h};
     boolean today = st == SlotState.TODAY, big = d.big();
     int border = today ? ZianTheme.GOLD : st == SlotState.PENDING || st == SlotState.REVIEW ? ORANGE : big ? ZianTheme.GOLD : ZianTheme.BUTTON_DISABLED;
-    g.fill(x, y, x + w, y + h, ZianTheme.BUTTON);
+    if (today) border = ((150 + (int) (105 * (0.5 + 0.5 * Math.sin(System.nanoTime() / 1e9 * 3)))) << 24) | (ZianTheme.GOLD & 0xFFFFFF);
+    g.fill(x, y, x + w, y + h, st == SlotState.CLAIMED ? CLAIMED_FILL : ZianTheme.BUTTON);
     g.renderOutline(x, y, w, h, border);
     if (big || today) g.renderOutline(x + 1, y + 1, w - 2, h - 2, border);
+    if (big) cstr(g, "★", x + w - 9, y + 4, ZianTheme.GOLD, box);
     boolean dim = st == SlotState.CLAIMED || st == SlotState.FUTURE || st == SlotState.NEXT;
     cstr(g, String.valueOf(d.day()), cx, y + 4, big ? ZianTheme.GOLD : ZianTheme.TEXT_MUTED, box);
     /* The prize icon at 2x (32 px) is what stands out in the cell. */
@@ -273,7 +305,7 @@ public final class CalendarScreen extends ResponsiveScreen {
       for (int i = 0; i < lines.size(); i++) cstr(g, lines.get(i), cx, y + 51 + i * 10, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, box);
     }
     if (big) sstr(g, Tr.s("zianutilities.calendar.ui.big", "Premio grande"), cx, y + 62, ZianTheme.GOLD, 0.85f, box);
-    if (st == SlotState.CLAIMED || st == SlotState.NEXT) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, CLAIMED_SCRIM);
+    if (st == SlotState.NEXT) g.fill(x + 1, y + 1, x + w - 1, y + h - 1, CLAIMED_SCRIM);
     String label = switch (st) {
       case CLAIMED -> "✓ " + Tr.s("zianutilities.calendar.ui.cell_claimed", "Reclamado");
       case PENDING -> Tr.s("zianutilities.calendar.ui.cell_pending", "Pendiente");
@@ -333,10 +365,8 @@ public final class CalendarScreen extends ResponsiveScreen {
   public void tick() {
     super.tick();
     if (++ticks % 200 == 0) ask(CalendarNetwork.KIND_REFRESH);
-    if (!refreshed && secondsLeft() == 0) {
-      refreshed = true;
-      ask(CalendarNetwork.KIND_REFRESH);
-    }
+    /* At 0 the day changes: ask for the new state (again every 2 s in case the server clock is a moment behind). */
+    if (secondsLeft() == 0 && ticks % 40 == 0) ask(CalendarNetwork.KIND_REFRESH);
   }
 
   @Override
