@@ -57,6 +57,17 @@ final class WeeklyCommands {
               say(c.getSource(), Tr.c("zianutilities.raids.weekly.admin.fixed", "Raid semanal fijada: %s. Termina el %s.", WeeklyRuntime.active.displayName(), WeeklyRuntime.when(WeeklyRuntime.state.week.endsAt())));
               return 1;
             })));
+    weekly.then(Commands.literal("deshacer").requires(RaidCommands::op).executes(c -> {
+      try {
+        String error = RaidEditor.undoFile(true);
+        if (error != null) return fail(c.getSource(), error);
+      } catch (java.io.IOException failure) {
+        return fail(c.getSource(), Tr.enc("zianutilities.raids.err.failed", "No se pudo completar la acción: %s", String.valueOf(failure.getMessage())));
+      }
+      RaidCommands.audit(c.getSource(), "weekly config undo");
+      say(c.getSource(), Tr.c("zianutilities.raids.weekly.admin.undone", "Se restauró la copia anterior de la configuración semanal. La raid activa sigue con su copia congelada hasta la próxima rotación."));
+      return 1;
+    }));
     weekly.then(Commands.literal("recargar").requires(WeeklyCommands::admin).executes(c -> {
       String error = WeeklyRuntime.reload();
       if (error != null) {

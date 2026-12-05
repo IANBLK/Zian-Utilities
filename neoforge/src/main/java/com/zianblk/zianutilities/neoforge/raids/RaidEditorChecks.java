@@ -223,13 +223,17 @@ public final class RaidEditorChecks {
     if (r.has("displayName") && (name == null || name.isBlank() || name.length() > 80)) out.add(new Issue(path + ".displayName", ERR_TEXT, ES_TEXT, List.of("displayName", 80)));
     choice(r, "mode", path + ".mode", List.of("DUEL", "BATTLE"), out);
     JsonObject boss = r.has("boss") && r.get("boss").isJsonObject() ? r.getAsJsonObject("boss") : null;
-    if (boss != null) {
+    if (boss == null) {
+      out.add(new Issue(path + ".boss", ERR_TEXT, ES_TEXT, List.of("boss", 80)));
+    } else {
+      if (!boss.has("raid_tier")) out.add(new Issue(path + ".boss.raid_tier", ERR_CHOICE, ES_CHOICE, List.of("raid_tier", "-")));
+      if (!boss.has("raid_type")) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of("raid_type", 40)));
       choice(boss, "raid_tier", path + ".boss.raid_tier", TIERS, out);
       number(boss, "required_damage", path + ".boss.required_damage", 0, 1, false, out);
       JsonObject mon = boss.has("pokemon") && boss.get("pokemon").isJsonObject() ? boss.getAsJsonObject("pokemon") : null;
       number(mon, "level", path + ".boss.pokemon.level", 1, 100, true, out);
       String species = text(mon, "species");
-      if (mon != null && mon.has("species") && (species == null || species.isBlank())) out.add(new Issue(path + ".boss.pokemon.species", ERR_TEXT, ES_TEXT, List.of("species", 80)));
+      if (mon == null || !mon.has("species") || species == null || species.isBlank()) out.add(new Issue(path + ".boss.pokemon.species", ERR_TEXT, ES_TEXT, List.of("species", 80)));
       String type = text(boss, "raid_type");
       if (boss.has("raid_type") && (type == null || type.isBlank())) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of("raid_type", 40)));
       String loot = text(boss, "loot_table");
