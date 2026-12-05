@@ -1136,7 +1136,7 @@
   "zianutilities.pase.editor.form_filter": "Filtro",
   "zianutilities.pase.editor.form_name": "Nombre",
   "zianutilities.pase.editor.form_target": "Objetivo",
-  "zianutilities.pase.editor.name_mismatch": "El nombre «%s» no coincide con el tipo nuevo; vacíalo para usar el automático: %s",
+  "zianutilities.pase.editor.name_mismatch": "El nombre «%s» no coincide con el tipo. Vacíalo para usar: %s",
   "zianutilities.pase.editor.form_target_travel": "Distancia (bloques)",
   "zianutilities.pase.editor.form_target_explore": "Biomas/estructuras",
   "zianutilities.pase.editor.form_xp": "XP",

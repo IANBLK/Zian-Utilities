@@ -1136,7 +1136,7 @@
   "zianutilities.pase.editor.form_filter": "Filter",
   "zianutilities.pase.editor.form_name": "Name",
   "zianutilities.pase.editor.form_target": "Goal",
-  "zianutilities.pase.editor.name_mismatch": "The name \"%s\" does not match the new type; empty it to use the automatic one: %s",
+  "zianutilities.pase.editor.name_mismatch": "The name \"%s\" does not match the type. Empty it to use: %s",
   "zianutilities.pase.editor.form_target_travel": "Distance (blocks)",
   "zianutilities.pase.editor.form_target_explore": "Biomes/structures",
   "zianutilities.pase.editor.form_xp": "XP",

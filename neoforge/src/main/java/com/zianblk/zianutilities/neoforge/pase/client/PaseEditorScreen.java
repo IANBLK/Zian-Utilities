@@ -820,7 +820,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     if (auto) {
       fName = "";
       localNotice = null;
-    } else localNotice = Tr.s("zianutilities.pase.editor.name_mismatch", "El nombre «%s» no coincide con el tipo nuevo; vacíalo para usar el automático: %s", fName.trim(), autoDesc(next, digits(fTarget, 1)));
+    } else localNotice = Tr.s("zianutilities.pase.editor.name_mismatch", "El nombre «%s» no coincide con el tipo. Vacíalo para usar: %s", fName.trim(), autoDesc(next, digits(fTarget, 1)));
     fType = next;
     if (!takesFilter(fType)) fFilter = "";
   }
@@ -835,7 +835,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     return b;
   }
 
-  private int formX() { return panelX() + 112; }
+  private int formX() { return panelX() + 120; }
 
   private int formLine(int n) { return rowsY() + n * (BTN_H + GAP); }
 
@@ -1071,7 +1071,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     for (int i = 0; i < lines.length; i++) {
       if (lines[i] == null) continue;
       int ly = pkLine(i);
-      str(g, ellipsize(lines[i][0], 100), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 106, ly + BTN_H});
+      str(g, ellipsize(lines[i][0], 106), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 114, ly + BTN_H});
     }
   }
 
@@ -1626,7 +1626,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         Tr.s("zianutilities.pase.editor.form_xp", "XP"), Tr.s("zianutilities.pase.editor.form_weight", "Peso")};
     for (int i = 0; i < (mode == Mode.MADD ? 8 : 5); i++) {
       int ly = formLine(i);
-      str(g, ellipsize(labels[i], 100), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 106, ly + BTN_H});
+      str(g, ellipsize(labels[i], 106), px + 6, ly + (BTN_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ly, px + 114, ly + BTN_H});
     }
   }
 
