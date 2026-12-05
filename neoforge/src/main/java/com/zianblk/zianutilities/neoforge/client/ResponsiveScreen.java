@@ -76,7 +76,8 @@ public abstract class ResponsiveScreen extends Screen {
   /** Under the control (above only when there is no room), right of the pointer, always inside the screen. */
   static int[] placeTooltip(int screenW, int screenH, int mouseX, int mouseY, int tipW, int tipH, int[] rect) {
     int margin = 6;
-    int x = Math.min(mouseX + 12, screenW - tipW - margin);
+    int x = mouseX + 12 + tipW + margin <= screenW ? mouseX + 12 : mouseX - 12 - tipW;
+    x = Math.min(x, screenW - tipW - margin);
     int y = rect == null ? mouseY + 14 : rect[1] + rect[3] + margin;
     if (y + tipH + margin > screenH) y = rect == null ? mouseY - tipH - margin : rect[1] - tipH - margin;
     return new int[] {Math.max(margin, x), Math.max(margin, Math.min(y, screenH - tipH - margin))};
@@ -104,8 +105,11 @@ public abstract class ResponsiveScreen extends Screen {
     if(itemTooltip!=null)g.renderTooltip(font,itemTooltip,mouseX,mouseY);
     else {
       List<net.minecraft.util.FormattedCharSequence> lines = new java.util.ArrayList<>();
+      /* Room on the better side of the pointer: a tooltip that fits neither side is wrapped to the room there is (never off any edge). */
+      int screenW = minecraft.getWindow().getGuiScaledWidth(), room = Math.max(mouseX - 12, screenW - mouseX - 12) - 12;
+      int wrapW = Math.max(40, Math.min(TOOLTIP_MAX_WIDTH, Math.min(room, screenW - 12)));
       for (Component c : tooltip) {
-        var wrapped = font.split(c, TOOLTIP_MAX_WIDTH);
+        var wrapped = font.split(c, wrapW);
         if (wrapped.isEmpty()) lines.add(net.minecraft.util.FormattedCharSequence.EMPTY);
         else lines.addAll(wrapped);
       }

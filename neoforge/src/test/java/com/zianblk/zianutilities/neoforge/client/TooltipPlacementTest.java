@@ -20,6 +20,11 @@ class TooltipPlacementTest {
     assertTrue(at[1] + 40 <= 244, "ends above the control");
   }
 
+  @Test void flipsLeftOfThePointerNearTheRightEdge() {
+    int[] at = ResponsiveScreen.placeTooltip(W, H, 440, 100, 120, 40, new int[] {400, 94, 70, 18});
+    assertEquals(440 - 12 - 120, at[0]);
+  }
+
   @Test void staysInsideTheScreen() {
     int[] at = ResponsiveScreen.placeTooltip(W, H, 470, 100, 200, 60, new int[] {400, 94, 70, 18});
     assertTrue(at[0] + 200 <= W && at[0] >= 0);
