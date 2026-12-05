@@ -590,7 +590,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
         /* Back to the default value: disabled while the setting already has it. */
         String shown = r.kind == 2 ? (r.def != 0 ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva")) : r.kind == 1 ? dayName((int) r.def)
             : r.key.equals("resetHour") ? String.format("%02d:00", r.def) : num(r.def);
-        add(new Btn(x - GAP - 18, by, 18, "«", false, r.value != r.def, () -> act(PaseEditorNetwork.M_SETTING, 0, r.def, r.key),
+        add(new Btn(x - GAP - 24, by, 24, "«", false, r.value != r.def, () -> act(PaseEditorNetwork.M_SETTING, 0, r.def, r.key),
             List.of(Component.literal(Tr.s("zianutilities.pase.editor.reset_tip", "Volver al valor por defecto: %s", shown)))));
       }
       switch (r.kind) {
@@ -1073,7 +1073,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       return tip;
     }
     List<SRow> rows = settingRows();
-    int right = px + pw - MARGIN - SET_W - GAP - 18 - GAP;
+    int right = px + pw - MARGIN - SET_W - GAP - 24 - GAP;
     for (int i = rowScroll; i < rows.size() && i < rowScroll + visibleRows(); i++) {
       int ry = rowsY() + (i - rowScroll) * ROW_STEP;
       SRow r = rows.get(i);
