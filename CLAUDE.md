@@ -1,6 +1,6 @@
 # Zian-Utilities
 
-Gacha, misiones semanales, filtro de generación (ex Zian-Generation-Spawns), vuelo con Pokémon y Zian Breeding (crianza propia, sin Cobbreeding ni Incubator). Módulos `core` y `neoforge`. Cobblemon 1.8.4.
+Pase de batalla (el módulo más grande: misiones diarias y semanales del pase, editor OP en el juego, menú `/ZianUtilities menu`, premios con Pokémon, comandos y AveCoins), gacha, misiones globales semanales (`quests`, distintas de las del pase), filtro de generación (ex Zian-Generation-Spawns), vuelo con Pokémon y Zian Breeding (crianza propia, sin Cobbreeding ni Incubator). Módulos `core` y `neoforge`. Cobblemon 1.8.4.
 
 ## Reglas fijas (detalle en la skill `zian-mods`)
 
@@ -8,7 +8,7 @@ Gacha, misiones semanales, filtro de generación (ex Zian-Generation-Spawns), vu
 - No reformatear líneas que no cambias. No subir jars. No subir dependencias fuera de ramas `chore/*`.
 - No cambiar formatos de datos guardados sin migración. Los ids de registro son intocables.
 - Todo subcomando admin lleva `.requires` explícito (en Youer olvidarlo lo abre a todos). Lo nuevo no depende de plugins: debe funcionar en NeoForge puro.
-- Texto nuevo en `es_es`, `en_us` y `es_mx` con las mismas claves; el `es_es` existente no cambia.
+- Texto nuevo en `es_es`, `en_us` y `es_mx` con las mismas claves; el `es_es` existente no cambia salvo que Ian lo pida (el hook solo avisa).
 - Toda función nueva trae su configuración editable dentro del juego (por ahora solo OP).
 - No des nada por terminado sin compilar y probar; si no puedes, dilo.
 - Pruebas completas con el banco (`D:\Claude\zian\banco`, skill `zian-banco`) antes de pedir prueba o fusión.
