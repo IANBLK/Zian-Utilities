@@ -79,6 +79,14 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
           var s = r.pokemon();
           if (s.species() != null && species(s.species()) == null) return PaseRewardJson.bad("unknown_species", "Especie desconocida: %s", s.species());
           for (String id : s.pool()) if (species(id) == null) return PaseRewardJson.bad("unknown_species", "Especie desconocida: %s", id);
+          if (s.species() == null && candidates(s, generationFor(s)).isEmpty())
+            return PaseRewardJson.bad("no_species", "Con esos filtros no queda ninguna especie: prueba con «Cualquiera» en legendarios o desactiva el filtro de generación");
+        }
+        case RANDOM -> {
+          for (var e : r.table()) {
+            RuntimeException inner = validate(e.reward(), registries, commands);
+            if (inner != null) return inner;
+          }
         }
       }
       return null;
@@ -133,16 +141,29 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
       if (state != null && denied(s, state)) { why[0] = "GENERATION_DISABLED"; return null; }
       return s.getResourceIdentifier().toString();
     }
-    List<Species> candidates = new ArrayList<>();
-    if (spec.pool().isEmpty()) candidates.addAll(PokemonSpecies.INSTANCE.getImplemented());
-    else for (String id : spec.pool()) { Species s = species(id); if (s != null) candidates.add(s); }
-    candidates.removeIf(s -> (spec.legendary() == PaseReward.Legendary.ONLY && !legendary(s)) || (spec.legendary() == PaseReward.Legendary.NONE && legendary(s)));
-    if (state != null) candidates.removeIf(s -> denied(s, state));
+    List<String> candidates = candidates(spec, state);
     if (candidates.isEmpty()) { why[0] = "NO_SPECIES"; return null; }
-    candidates.sort(Comparator.comparing(s -> s.getResourceIdentifier().toString()));
     long seed = com.zianblk.zianutilities.core.pase.LootTable.seed(player.getUUID(), z.id, 0);
-    return candidates.get(new SplittableRandom(seed).nextInt(candidates.size())).getResourceIdentifier().toString();
+    return com.zianblk.zianutilities.core.pase.PokemonPicker.pick(candidates, seed);
   }
+
+  /** The species a random spec can give with the legendary filter and (unless ignored) the generation filter, sorted. Empty = no species left. */
+  static List<String> candidates(PaseReward.PokemonSpec spec, com.zianblk.zianutilities.core.generation.GenerationState state) {
+    List<Species> base = new ArrayList<>();
+    if (spec.pool().isEmpty()) base.addAll(PokemonSpecies.INSTANCE.getImplemented());
+    else for (String id : spec.pool()) { Species s = species(id); if (s != null) base.add(s); }
+    Map<String, Species> byId = new HashMap<>();
+    List<com.zianblk.zianutilities.core.pase.PokemonPicker.Candidate> all = new ArrayList<>();
+    for (Species s : base) {
+      String id = s.getResourceIdentifier().toString();
+      byId.put(id, s);
+      all.add(new com.zianblk.zianutilities.core.pase.PokemonPicker.Candidate(id, legendary(s)));
+    }
+    return com.zianblk.zianutilities.core.pase.PokemonPicker.candidates(all, spec, state == null ? null : id -> denied(byId.get(id), state));
+  }
+
+  /** The generation filter as it is now, for the editor check (null when the spec ignores it). */
+  static com.zianblk.zianutilities.core.generation.GenerationState generationFor(PaseReward.PokemonSpec spec) { return spec.ignoreGeneration() ? null : generationState(); }
 
   /** Fixed per player and prize: delivering the same prize again can only ever find or insert this one Pokemon. */
   static UUID pokemonId(UUID playerId, Prize z) {
@@ -160,7 +181,7 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
     var spec = z.reward.pokemon();
     int level = spec.ignoreLevelCap() ? spec.level() : Math.min(spec.level(), Math.min(season.levelCap(), RctLevelCap.of(player)));
     long seed = com.zianblk.zianutilities.core.pase.LootTable.seed(player.getUUID(), z.id, 1);
-    return PaseMons.build(z.detail, level, spec.ivs(), spec.minPerfectIvs(), spec.alpha(), spec.shiny(), pokemonId(player.getUUID(), z), seed, player.getUUID());
+    return PaseMons.build(z.detail, level, spec.ivs(), spec.ivMin(), spec.ivMax(), spec.minPerfectIvs(), spec.alpha(), spec.shiny(), pokemonId(player.getUUID(), z), seed, player.getUUID());
   }
 
   // ---------------------------------------------------------------- Gateway
@@ -206,6 +227,7 @@ final class PaseDelivery implements PrizeClaimer.Gateway {
       case COINS -> giveCoins(z);
       case COMMAND -> giveCommand(z);
       case POKEMON -> givePokemon(z);
+      case RANDOM -> throw new IllegalStateException("a random prize is drawn when it is planned");
     };
   }
 

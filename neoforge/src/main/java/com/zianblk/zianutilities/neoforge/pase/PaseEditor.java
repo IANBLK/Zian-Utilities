@@ -137,13 +137,18 @@ final class PaseEditor {
   private static Set<String> commandsOf(SeasonRewards s) {
     Set<String> out = new HashSet<>();
     s.levels().values().forEach(l -> {
-      for (PaseReward r : l.free()) if (r.kind() == PaseReward.Kind.COMMAND) out.add(r.command());
-      for (PaseReward r : l.premium()) if (r.kind() == PaseReward.Kind.COMMAND) out.add(r.command());
+      for (PaseReward r : l.free()) addCommands(out, r);
+      for (PaseReward r : l.premium()) addCommands(out, r);
     });
     s.loot().forEach(e -> {
-      if (e.reward().kind() == PaseReward.Kind.COMMAND) out.add(e.reward().command());
+      addCommands(out, e.reward());
     });
     return out;
+  }
+
+  private static void addCommands(Set<String> out, PaseReward r) {
+    if (r.kind() == PaseReward.Kind.COMMAND) out.add(r.command());
+    for (var e : r.table()) addCommands(out, e.reward());
   }
 
   static void close(UUID id) { SESSIONS.remove(id); }
@@ -202,6 +207,7 @@ final class PaseEditor {
       case PaseEditorNetwork.ADD -> {
         PaseReward r = parseNew(a.text());
         if (r == null) return Notice.fail("zianutilities.pase.editor.bad_reward", "La recompensa no es válida");
+        if (r.kind() == PaseReward.Kind.RANDOM && track == Track.LOOT) return Notice.fail("zianutilities.pase.editor.random_in_loot", "El sorteo de los niveles extra no admite un premio aleatorio");
         /* A new row never gets the exception for commands already in the file: it would let an OP 2 duplicate one. */
         Problem bad = check(p, s, r, Set.of());
         if (bad == null && r.kind() == PaseReward.Kind.COMMAND) bad = RewardChecks.checkForAdd(r, p.hasPermissions(4), PaseRewards.commands());
@@ -270,11 +276,10 @@ final class PaseEditor {
     return n;
   }
 
-  /** Only items, coins and commands can be created from the screen; the reward comes as the season file writes it. */
+  /** Any kind of reward can be created from the screen; the reward comes as the season file writes it. */
   private static PaseReward parseNew(String text) {
     try {
-      PaseReward r = PaseRewardJson.reward(JsonParser.parseString(text).getAsJsonObject());
-      return r.kind() == PaseReward.Kind.POKEMON ? null : r;
+      return PaseRewardJson.reward(JsonParser.parseString(text).getAsJsonObject());
     } catch (RuntimeException invalid) {
       return null;
     }
@@ -409,9 +414,10 @@ final class PaseEditor {
         quantity = r.amount();
       }
       case COMMAND -> text = r.command();
-      default -> text = r.pokemon().species() != null ? r.pokemon().species() : String.join(", ", r.pokemon().pool());
+      default -> text = PaseRewardJson.toJsonLight(r).toString();
     }
-    if (text.length() > 200) text = text.substring(0, 200);
+    if (text.length() > 200 && r.kind() != PaseReward.Kind.POKEMON && r.kind() != PaseReward.Kind.RANDOM) text = text.substring(0, 200);
+    else if (text.length() > 7000) text = text.substring(0, 7000);
     return new RowView(r.id() == null ? "" : r.id(), (byte) r.kind().ordinal(), stack, text, quantity, row.weight(), row.active(), problem == null ? "" : enc(problem));
   }
 

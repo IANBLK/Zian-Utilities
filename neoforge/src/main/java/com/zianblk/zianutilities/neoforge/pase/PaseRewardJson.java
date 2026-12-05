@@ -39,7 +39,8 @@ final class PaseRewardJson {
   private static final Set<String> ITEM = Set.of("type", "id", "item", "count", "components", "addedAt");
   private static final Set<String> COINS = Set.of("type", "id", "currency", "amount", "addedAt");
   private static final Set<String> COMMAND = Set.of("type", "id", "command", "addedAt");
-  private static final Set<String> POKEMON = Set.of("type", "id", "species", "pool", "legendary", "level", "ivs", "min_perfect_ivs", "alpha", "shiny", "ignore_generation", "ignore_level_cap", "addedAt");
+  private static final Set<String> POKEMON = Set.of("type", "id", "species", "pool", "legendary", "level", "ivs", "min_perfect_ivs", "alpha", "shiny", "ignore_generation", "ignore_level_cap", "iv_min", "iv_max", "ivMin", "ivMax", "addedAt");
+  private static final Set<String> RANDOM = Set.of("type", "id", "table", "addedAt");
 
   private PaseRewardJson() {}
 
@@ -88,7 +89,21 @@ final class PaseRewardJson {
           }
           yield PaseReward.pokemon(new PaseReward.PokemonSpec(o.has("species") ? string(o, "species") : null, pool, legendary,
               integer(o, "level"), o.has("ivs") ? integer(o, "ivs") : -1, o.has("min_perfect_ivs") ? integer(o, "min_perfect_ivs") : 0,
-              bool(o, "alpha"), bool(o, "shiny"), bool(o, "ignore_generation"), bool(o, "ignore_level_cap"))).withId(optionalId(o));
+              bool(o, "alpha"), bool(o, "shiny"), bool(o, "ignore_generation"), bool(o, "ignore_level_cap"),
+              o.has("iv_min") ? integer(o, "iv_min") : o.has("ivMin") ? integer(o, "ivMin") : 0, o.has("iv_max") ? integer(o, "iv_max") : o.has("ivMax") ? integer(o, "ivMax") : 31)).withId(optionalId(o));
+        }
+        case "random" -> {
+          unknown(o, RANDOM, "random");
+          List<LootTable.Entry> table = new ArrayList<>();
+          for (JsonElement el : array(o, "table")) {
+            if (!el.isJsonObject()) throw bad("type_object", "«%s» debe ser un objeto", "table");
+            JsonObject entry = el.getAsJsonObject();
+            unknown(entry, LOOT, "table");
+            PaseReward inner = reward(object(entry, "reward"));
+            if (inner.kind() == PaseReward.Kind.RANDOM) throw bad("random_nested", "Un premio aleatorio no puede llevar otro premio aleatorio dentro");
+            table.add(new LootTable.Entry(integer(entry, "weight"), inner, !entry.has("enabled") || bool(entry, "enabled")));
+          }
+          yield PaseReward.random(table).withId(optionalId(o));
         }
         default -> throw bad("reward_type", "Tipo de premio desconocido: %s", type);
       };
@@ -136,14 +151,43 @@ final class PaseRewardJson {
         o.addProperty("legendary", s.legendary().name().toLowerCase(java.util.Locale.ROOT));
         o.addProperty("level", s.level());
         if (s.ivs() >= 0) o.addProperty("ivs", s.ivs());
+        if (s.ivMin() > 0) o.addProperty("iv_min", s.ivMin());
+        if (s.ivMax() < 31) o.addProperty("iv_max", s.ivMax());
         if (s.minPerfectIvs() > 0) o.addProperty("min_perfect_ivs", s.minPerfectIvs());
         o.addProperty("alpha", s.alpha());
         o.addProperty("shiny", s.shiny());
         o.addProperty("ignore_generation", s.ignoreGeneration());
         o.addProperty("ignore_level_cap", s.ignoreLevelCap());
       }
+      case RANDOM -> {
+        o.addProperty("type", "random");
+        if (r.id() != null) o.addProperty("id", r.id());
+        JsonArray table = new JsonArray();
+        for (LootTable.Entry e : r.table()) {
+          JsonObject entry = new JsonObject();
+          entry.addProperty("weight", e.weight());
+          if (!e.enabled()) entry.addProperty("enabled", false);
+          entry.add("reward", toJson(e.reward()));
+          table.add(entry);
+        }
+        o.add("table", table);
+      }
     }
     if (r.addedAt() > 0) o.addProperty("addedAt", r.addedAt());
+    return o;
+  }
+
+  /** The reward for the editor screen: the same, without the components of items (heavy) and without the ids. */
+  static JsonObject toJsonLight(PaseReward r) {
+    JsonObject o = toJson(r);
+    o.remove("components");
+    o.remove("addedAt");
+    if (o.has("table"))
+      for (JsonElement e : o.getAsJsonArray("table")) {
+        JsonObject inner = e.getAsJsonObject().getAsJsonObject("reward");
+        inner.remove("components");
+        inner.remove("addedAt");
+      }
     return o;
   }
 
@@ -182,7 +226,9 @@ final class PaseRewardJson {
               if (!el.isJsonObject()) throw bad("type_object", "«%s» debe ser un objeto", "extra.loot");
               JsonObject entry = el.getAsJsonObject();
               unknown(entry, LOOT, "extra.loot");
-              loot.add(new LootTable.Entry(integer(entry, "weight"), reward(object(entry, "reward")), !entry.has("enabled") || bool(entry, "enabled")));
+              PaseReward drawn = reward(object(entry, "reward"));
+              if (drawn.kind() == PaseReward.Kind.RANDOM) throw bad("random_in_loot", "El sorteo de los niveles extra no admite un premio aleatorio");
+              loot.add(new LootTable.Entry(integer(entry, "weight"), drawn, !entry.has("enabled") || bool(entry, "enabled")));
             } catch (PaseDataException wrong) {
               throw bad("in_loot", "En extra.loot: %s", bad(wrong));
             } catch (LocalizedException.Argument wrong) {

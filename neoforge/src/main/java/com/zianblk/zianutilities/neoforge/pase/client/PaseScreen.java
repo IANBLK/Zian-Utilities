@@ -402,9 +402,9 @@ public final class PaseScreen extends ResponsiveScreen {
     g.fill(bx, by, bx + 20, by + 20, ZianTheme.PANEL);
     g.renderOutline(bx, by, 20, 20, ZianTheme.BUTTON_DISABLED);
     Reward first = c.rewards().get(0);
-    ItemStack stack = first.kind() == Kind.ITEM ? item(first.text()) : ItemStack.EMPTY;
+    ItemStack stack = RewardIcons.of(first.kind(), first.text());
     if (!stack.isEmpty()) g.renderItem(stack, bx + 2, by + 2);
-    else cstr(g, switch (first.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, by + 6, ZianTheme.GOLD, box);
+    else cstr(g, RewardIcons.glyph(first.kind()), cx, by + 6, ZianTheme.GOLD, box);
     String name = shortName(first, stack) + (c.rewards().size() > 1 ? " +" + (c.rewards().size() - 1) : "");
     nameLines(g, name, cx, y + 40, inner, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, 2, box);
     if (st == CellState.CLAIMED) g.fill(x + 1, y + 3, x + w - 1, y + h - 1, CLAIMED_SCRIM);
@@ -426,7 +426,10 @@ public final class PaseScreen extends ResponsiveScreen {
     line(g, label, cx, y + h - 13, inner, sc, box);
     if (mx < x || mx >= x + w || my < y || my >= y + h) return List.of();
     List<Component> tip = new ArrayList<>();
-    for (Reward r : c.rewards()) tip.add(Component.literal(describe(r)));
+    for (Reward r : c.rewards()) {
+      tip.add(Component.literal(describe(r)));
+      if (r.kind() == Kind.RANDOM) tip.addAll(chances(r));
+    }
     if (st == CellState.LOCKED) {
       tip.add(Component.literal(Tr.s("zianutilities.pase.ui.state_locked_head", "Requiere Pase Premium")).withStyle(ChatFormatting.LIGHT_PURPLE));
       tip.add(Component.literal(Tr.s("zianutilities.pase.ui.state_locked_shop", "Se compra en la tienda del servidor")).withStyle(ChatFormatting.GRAY));
@@ -462,7 +465,23 @@ public final class PaseScreen extends ResponsiveScreen {
       case COINS -> num(r.amount()) + " " + itemName(r.text());
       case POKEMON -> r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text());
       case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
+      case RANDOM -> Tr.s("zianutilities.pase.ui.reward_random", "Premio aleatorio");
     };
+  }
+
+  /** The tooltip lines of a random prize: every possible result and its chance, in the order of the file. */
+  private static List<Component> chances(Reward r) {
+    long total = 0;
+    for (PaseScreenModel.Choice c : r.choices()) total += Math.max(0, c.weight());
+    List<Component> out = new ArrayList<>();
+    for (PaseScreenModel.Choice c : r.choices()) {
+      double pct = total <= 0 ? 0 : 100.0 * c.weight() / total;
+      String chance = String.format(Locale.ROOT, pct < 10 && pct != Math.rint(pct) ? "%.1f" : "%.0f", pct);
+      String lang = Minecraft.getInstance().options.languageCode;
+      if (lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es")) chance = chance.replace('.', ',');
+      out.add(Component.literal(Tr.s("zianutilities.pase.ui.random_chance", "  %s %% · %s", chance, describe(c.reward()))).withStyle(ChatFormatting.GRAY));
+    }
+    return out;
   }
 
   private static ItemStack item(String id) {
@@ -479,6 +498,7 @@ public final class PaseScreen extends ResponsiveScreen {
       case COINS -> num(r.amount()) + " " + itemName(r.text());
       case POKEMON -> (r.text().isEmpty() ? Tr.s("zianutilities.pase.ui.pokemon_random", "Pokémon al azar") : nice(r.text())) + " " + Tr.s("zianutilities.pase.ui.pokemon_level", "(nivel %s)", r.amount());
       case HIDDEN -> Tr.s("zianutilities.pase.ui.reward_hidden", "Premio sorpresa");
+      case RANDOM -> Tr.s("zianutilities.pase.ui.reward_random", "Premio aleatorio");
     };
   }
 
@@ -655,10 +675,10 @@ public final class PaseScreen extends ResponsiveScreen {
   private void slot(GuiGraphics g, Reward r, int x, int y, int w) {
     g.fill(x + 1, y, x + w - 1, y + STRIP_H, ZianTheme.BUTTON);
     g.renderOutline(x + 1, y, w - 2, STRIP_H, ZianTheme.BUTTON_DISABLED);
-    ItemStack stack = r.kind() == Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
+    ItemStack stack = RewardIcons.of(r.kind(), r.text());
     int cx = x + w / 2;
     if (!stack.isEmpty()) g.renderItem(stack, cx - 8, y + 6);
-    else g.drawCenteredString(font, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, cx, y + 10, ZianTheme.GOLD);
+    else g.drawCenteredString(font, RewardIcons.glyph(r.kind()), cx, y + 10, ZianTheme.GOLD);
     List<String> names = wrapLines(shortName(r, stack), w - 6, 2);
     for (int i = 0; i < names.size(); i++) g.drawCenteredString(font, names.get(i), cx, y + 27 + i * 10, ZianTheme.TEXT);
   }
@@ -687,12 +707,12 @@ public final class PaseScreen extends ResponsiveScreen {
       return;
     }
     Reward r = roulette.result();
-    ItemStack stack = r.kind() == Kind.ITEM ? item(r.text()) : ItemStack.EMPTY;
+    ItemStack stack = RewardIcons.of(r.kind(), r.text());
     g.pose().pushPose();
     g.pose().translate(cx - 16, sy + 2, 0);
     g.pose().scale(2f, 2f, 1f);
     if (!stack.isEmpty()) g.renderItem(stack, 0, 0);
-    else cstr(g, switch (r.kind()) { case COINS -> "$"; case POKEMON -> "P"; default -> "?"; }, 8, 4, ZianTheme.GOLD);
+    else cstr(g, RewardIcons.glyph(r.kind()), 8, 4, ZianTheme.GOLD);
     g.pose().popPose();
     String name = describe(r);
     cstr(g, font.plainSubstrByWidth(name, ROULETTE_W - 24), cx, sy + 40, ZianTheme.TEXT);

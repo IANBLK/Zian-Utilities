@@ -56,7 +56,14 @@ public final class PrizePlanner {
     for (PaseReward reward : rewards) {
       /* A reward the editor added after the player reached this level is not owed to them: only what is earned from now on. */
       if (reward.addedAt() > 0 && reached < reward.addedAt()) continue;
-      Prize z = new Prize(season, track, level, reward.id() == null ? "0" : reward.id(), reward);
+      PaseReward given = reward;
+      if (reward.kind() == PaseReward.Kind.RANDOM) {
+        /* The server draws now and the prize keeps the result: claiming twice, a restart or an edit of the file cannot change it. */
+        PaseReward drawn = LootTable.draw(reward.table(), LootTable.seed(p.id, season + "|" + track.name().toLowerCase(java.util.Locale.ROOT) + "|" + reward.id(), level));
+        if (drawn == null) continue;
+        given = drawn.withId(reward.id()).withAddedAt(reward.addedAt());
+      }
+      Prize z = new Prize(season, track, level, reward.id() == null ? "0" : reward.id(), given);
       if (p.prizes.putIfAbsent(z.id, z) == null) {
         z.updated = now;
         added++;

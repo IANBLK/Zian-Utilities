@@ -28,6 +28,13 @@ public final class RewardChecks {
         if (!whitelist.contains(r.command())) return new Problem(-1, ERR_LIST, ES_LIST, List.of(r.command()));
         if (!op4 && !existing.contains(r.command())) return new Problem(-1, ERR_OP4, ES_OP4, List.of(r.command()));
       }
+      case RANDOM -> {
+        /* Every option is checked as if it were a reward of its own: a command inside needs the whitelist and OP level 4 too. */
+        for (var e : r.table()) {
+          Problem inner = check(e.reward(), op4, whitelist, existing);
+          if (inner != null) return inner;
+        }
+      }
       default -> {}
     }
     return null;

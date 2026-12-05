@@ -25,8 +25,8 @@ public final class PaseEditorNetwork {
   public static final byte FREE = 0, PREMIUM = 1, LOOT = 2, DAILY = 3, WEEKLY = 4, SETTINGS = 5;
   /** Mission and settings actions (the track says which pool). M_ADD/M_EDIT: {@code text} is the mission as JSON; M_NUM: {@code text} is the field (weight, target, xp); M_SETTING: {@code text} is the name in the file; M_DIM: {@code text} is the dimension, {@code value} 1 = open. */
   public static final byte M_REMOVE = 20, M_NUM = 21, M_ACTIVE = 22, M_SETTING = 23, M_DIM = 24, M_ADD = 25, M_EDIT = 26;
-  /** The kind of a row: the ordinal of PaseReward.Kind (ITEM, COINS, POKEMON, COMMAND). */
-  public static final byte ITEM = 0, COINS = 1, POKEMON = 2, COMMAND = 3;
+  /** The kind of a row: the ordinal of PaseReward.Kind (ITEM, COINS, POKEMON, COMMAND, RANDOM). For POKEMON and RANDOM {@code text} is the reward as light JSON (no components). */
+  public static final byte ITEM = 0, COINS = 1, POKEMON = 2, COMMAND = 3, RANDOM = 4;
 
   private PaseEditorNetwork() {}
 

@@ -172,10 +172,27 @@ public final class PaseNetwork {
       b.writeVarInt(r.kind().ordinal());
       b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
+      if (r.kind() != Kind.RANDOM) return;
+      b.writeVarInt(r.choices().size());
+      for (PaseScreenModel.Choice c : r.choices()) {
+        writeReward(b, c.reward());
+        b.writeVarInt(c.weight());
+      }
     }
 
     private static Reward readReward(RegistryFriendlyByteBuf b) {
-      return new Reward(Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)], b.readUtf(PaseScreenModel.MAX_TEXT), b.readVarLong());
+      Kind kind = Kind.values()[bounded(b.readVarInt(), Kind.values().length - 1)];
+      String text = b.readUtf(PaseScreenModel.MAX_TEXT);
+      long amount = b.readVarLong();
+      if (kind != Kind.RANDOM) return new Reward(kind, text, amount);
+      int n = bounded(b.readVarInt(), PaseScreenModel.MAX_CHOICES);
+      List<PaseScreenModel.Choice> choices = new ArrayList<>();
+      for (int i = 0; i < n; i++) {
+        Reward inner = readReward(b);
+        if (inner.kind() == Kind.RANDOM) throw new IllegalArgumentException("Invalid pase packet: nested random prize");
+        choices.add(new PaseScreenModel.Choice(inner, b.readVarInt()));
+      }
+      return new Reward(kind, text, amount, choices);
     }
 
     private static void writeCell(RegistryFriendlyByteBuf b, Cell c) {
