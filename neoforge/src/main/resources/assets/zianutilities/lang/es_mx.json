@@ -1395,5 +1395,7 @@
   "zianutilities.calendar.editor.bad_cycle": "El ciclo debe ser de 7 o de 28 días",
   "zianutilities.calendar.editor.saved": "Guardado. Lo que los jugadores ya han reclamado no cambia",
   "zianutilities.calendar.editor.big_on": "Día grande: sí",
-  "zianutilities.calendar.editor.big_off": "Día grande: no"
+  "zianutilities.calendar.editor.big_off": "Día grande: no",
+  "zianutilities.calendar.editor.on": "Activado",
+  "zianutilities.calendar.editor.off": "Desactivado"
 }

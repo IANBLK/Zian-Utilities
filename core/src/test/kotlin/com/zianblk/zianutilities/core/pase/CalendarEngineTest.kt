@@ -269,6 +269,17 @@ class CalendarEngineTest {
         assertEquals(10, CalendarEngine.claim(c, k, day(3), 0L, alive(1, 2, 3)).day())
     }
 
+    @Test fun `the main prize of a day goes first (big or pokemon, else the first)`() {
+        val a = PaseReward.item("minecraft:bread", 1, null).withId("base")
+        val b = PaseReward.coins("avecoins:goldcoin", 2).withId("big")
+        val c = PaseReward.item("minecraft:stone", 1, null).withId("x")
+        assertEquals(listOf(b, a), CalendarEngine.mainFirst(listOf(a, b)))
+        assertEquals(listOf(a, c), CalendarEngine.mainFirst(listOf(a, c)))
+        assertEquals("pokemon", CalendarEngine.mainFirst(listOf(a, c, PaseReward.item("minecraft:dirt", 1, null).withId("pokemon")))[0].id())
+        val k = CalendarConfig(true, 28, setOf(7), 0, false, false, CalendarConfig.wrap(mapOf(7 to listOf(a, b))))
+        assertEquals("big", CalendarEngine.view(player(), k, day(1), none).slots()[6].rewards()[0].id())
+    }
+
     @Test fun `a claim dated in the future after a clock change cannot be repeated`() {
         val c = player(); val k = cfg()
         CalendarEngine.claim(c, k, day(10), 0L, none)

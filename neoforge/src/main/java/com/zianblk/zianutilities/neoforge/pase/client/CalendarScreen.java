@@ -263,8 +263,13 @@ public final class CalendarScreen extends ResponsiveScreen {
         g.pose().popPose();
       }
       for (Reward r : d.rewards()) if (r.kind() == Kind.POKEMON && r.has(Reward.SHINY)) cstr(g, "★", x + w - 8, y + 15, ZianTheme.GOLD, box);
-      String name = PaseScreen.shortName(first, stack) + (d.rewards().size() > 1 ? " +" + (d.rewards().size() - 1) : "");
-      List<String> lines = wrap(name, w - 8, big ? 1 : 2);
+      /* The "+N" is never cut: the name is shortened to leave room for it on the last line. */
+      String more = d.rewards().size() > 1 ? " +" + (d.rewards().size() - 1) : "";
+      List<String> lines = new ArrayList<>(wrap(PaseScreen.shortName(first, stack), w - 8, big ? 1 : 2));
+      if (!more.isEmpty()) {
+        int last = lines.size() - 1;
+        lines.set(last, ellipsize(lines.get(last), w - 8 - font.width(more)) + more);
+      }
       for (int i = 0; i < lines.size(); i++) cstr(g, lines.get(i), cx, y + 51 + i * 10, dim ? ZianTheme.TEXT_MUTED : ZianTheme.TEXT, box);
     }
     if (big) sstr(g, Tr.s("zianutilities.calendar.ui.big", "Premio grande"), cx, y + 62, ZianTheme.GOLD, 0.85f, box);

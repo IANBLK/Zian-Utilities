@@ -1395,5 +1395,7 @@
   "zianutilities.calendar.editor.bad_cycle": "The cycle must be 7 or 28 days",
   "zianutilities.calendar.editor.saved": "Saved. What players already claimed does not change",
   "zianutilities.calendar.editor.big_on": "Big day: yes",
-  "zianutilities.calendar.editor.big_off": "Big day: no"
+  "zianutilities.calendar.editor.big_off": "Big day: no",
+  "zianutilities.calendar.editor.on": "On",
+  "zianutilities.calendar.editor.off": "Off"
 }

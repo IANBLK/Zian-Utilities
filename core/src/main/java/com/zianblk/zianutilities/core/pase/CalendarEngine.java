@@ -140,6 +140,22 @@ public final class CalendarEngine {
     if (c.journal.prizes.values().removeIf(z -> z.state == Prize.State.DELIVERED && !z.seasonId.equals(keep))) c.markDirty();
   }
 
+  /** The prize that matters most of a day first (the one with the id "big" or "pokemon", else the first): the screen shows its icon and name, the rest as "+N". */
+  public static List<PaseReward> mainFirst(List<PaseReward> rewards) {
+    int main = 0;
+    for (int i = 0; i < rewards.size(); i++) {
+      String id = rewards.get(i).id();
+      if ("big".equals(id) || "pokemon".equals(id)) {
+        main = i;
+        break;
+      }
+    }
+    if (main == 0) return rewards;
+    List<PaseReward> out = new ArrayList<>(rewards);
+    out.add(0, out.remove(main));
+    return out;
+  }
+
   public enum SlotState { CLAIMED, PENDING, REVIEW, TODAY, WAITING, NEXT, FUTURE }
 
   public record Slot(int day, SlotState state, boolean big, List<PaseReward> rewards) {}
@@ -173,7 +189,7 @@ public final class CalendarEngine {
         }
       } else if (d == claimed + 1) st = claimedToday ? SlotState.NEXT : can ? SlotState.TODAY : SlotState.WAITING;
       else st = SlotState.FUTURE;
-      List<PaseReward> rewards = cfg.rewardsOf(d);
+      List<PaseReward> rewards = mainFirst(cfg.rewardsOf(d));
       slots.add(new Slot(d, st, cfg.isBig(d), rewards.size() > MAX_REWARDS ? rewards.subList(0, MAX_REWARDS) : rewards));
     }
     return new View(cfg.cycleDays(), pos[0], claimed, claimedToday, can, left, cfg.minOnlineMinutes(), pending, review, pos[2] == 1 ? 0 : c.streak, cfg.streak(), pos[2] == 1, completed, List.copyOf(slots));

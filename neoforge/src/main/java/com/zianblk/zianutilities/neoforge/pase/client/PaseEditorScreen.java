@@ -716,7 +716,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
 
   private List<SRow> calRows() {
     var c = state.cal();
-    String on = Tr.s("zianutilities.pase.editor.on", "Activa"), off = Tr.s("zianutilities.pase.editor.off", "Inactiva");
+    String on = Tr.s("zianutilities.calendar.editor.on", "Activado"), off = Tr.s("zianutilities.calendar.editor.off", "Desactivado");
     List<SRow> out = new ArrayList<>();
     out.add(new SRow(Tr.s("zianutilities.calendar.editor.set_enabled", "Diario activo"), 2, "enabled", c.enabled() ? 1 : 0, c.enabled() ? on : off, "",
         Tr.s("zianutilities.calendar.editor.set_enabled_tip", "Enciende o apaga el Diario del entrenador. Funciona aunque el pase esté apagado. Se aplica al guardar"), 0));
