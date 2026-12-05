@@ -1189,7 +1189,7 @@
   "zianutilities.pase.activation.failed": "The pass could not be changed: the previous file is kept (%s)",
   "zianutilities.pase.activation.on": "Pass turned on: players now earn XP",
   "zianutilities.pase.activation.off": "Pass turned off: nobody earns XP; player data is kept",
-  "zianutilities.pase.activation.confirm_off": "Players will stop earning XP and no rewards are given. Press \"Pass on\" again to turn it off",
+  "zianutilities.pase.activation.confirm_off": "Players will stop earning XP and no rewards are given. Press «Pass on» again to turn it off",
   "zianutilities.pase.activation.confirm_cmd": "Players will stop earning XP. To turn the pass off type /ZianUtilities pase admin desactivar confirmar",
   "zianutilities.pase.editor.pass_off": "The pass is off: turn it on in Settings to edit the rest",
   "zianutilities.pase.editor.set_enabled": "Pass on",
@@ -1285,5 +1285,7 @@
   "zianutilities.pase.editor.allowed_add_tip": "Adds the command to the list. It asks to confirm and is written in the change log",
   "zianutilities.pase.editor.allowed_remove_tip": "Remove from the list. It asks to confirm; not possible while a reward uses it",
   "zianutilities.pase.editor.allowed_title": "Allowed commands (%s)",
-  "zianutilities.pase.editor.examples": "Examples (click to use one; {player} is the player who gets the reward)"
+  "zianutilities.pase.editor.examples": "Examples (click to use one; {player} is the player who gets the reward)",
+  "zianutilities.pase.editor.pass_on": "On",
+  "zianutilities.pase.editor.pass_off_label": "Off"
 }

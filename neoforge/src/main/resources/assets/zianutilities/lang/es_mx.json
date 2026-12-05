@@ -1285,5 +1285,7 @@
   "zianutilities.pase.editor.allowed_add_tip": "Añade el comando a la lista. Pide confirmar y queda en el registro de cambios",
   "zianutilities.pase.editor.allowed_remove_tip": "Quitar de la lista. Pide confirmar; no se puede si algún premio lo usa",
   "zianutilities.pase.editor.allowed_title": "Comandos permitidos (%s)",
-  "zianutilities.pase.editor.examples": "Ejemplos (clic para usar uno; {player} es el jugador que recibe el premio)"
+  "zianutilities.pase.editor.examples": "Ejemplos (clic para usar uno; {player} es el jugador que recibe el premio)",
+  "zianutilities.pase.editor.pass_on": "Encendido",
+  "zianutilities.pase.editor.pass_off_label": "Apagado"
 }

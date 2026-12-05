@@ -638,7 +638,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
     String tipDay = Tr.s("zianutilities.pase.editor.set_per_day_tip", "Cuántas misiones diarias recibe cada jugador. Ej.: 4");
     List<SRow> out = new ArrayList<>();
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_enabled", "Pase activo"), 4, "enabled", state.active() ? 1 : 0,
-        state.active() ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva"), "",
+        state.active() ? Tr.s("zianutilities.pase.editor.pass_on", "Encendido") : Tr.s("zianutilities.pase.editor.pass_off_label", "Apagado"), "",
         Tr.s("zianutilities.pase.editor.set_enabled_tip", "Enciende o apaga el pase. Apagado, nadie gana XP ni premios, pero los datos de los jugadores se conservan. Apagarlo pide confirmar"), -1));
     if (!state.active()) return out;
     out.add(new SRow(Tr.s("zianutilities.pase.editor.set_per_day", "Misiones diarias por día"), 0, "perDay", m.perDay(), num(m.perDay()), pr.get(0), tipDay, 4));
