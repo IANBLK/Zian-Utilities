@@ -23,6 +23,10 @@ final class WeeklyCrystal {
   /** True once a crystal has been placed in this run: after that, finding the spot empty means somebody removed it. */
   private static boolean placedOnce;
 
+  private static final java.util.regex.Pattern PEDESTAL_SMOKE_NAME = java.util.regex.Pattern.compile("weekly[1-4]");
+  /** Read once: the environment does not change while the server runs. */
+  private static final boolean PEDESTAL_SMOKE = System.getenv("ZIANUTILITIES_RAIDS_SMOKE") != null && PEDESTAL_SMOKE_NAME.matcher(System.getenv("ZIANUTILITIES_RAIDS_SMOKE")).matches();
+
   private WeeklyCrystal() {}
 
   static void check(ClassLoader loader) {
@@ -33,9 +37,7 @@ final class WeeklyCrystal {
 
   /** True when Raid Dens has everything the crystal flow needs; the pedestal smokes (ZIANUTILITIES_RAIDS_SMOKE=weekly1..4) keep their pedestal on purpose. */
   static boolean available() {
-    String smoke = System.getenv("ZIANUTILITIES_RAIDS_SMOKE");
-    boolean pedestalSmoke = smoke != null && smoke.matches("weekly[1-4]");
-    return missing != null && missing.isEmpty() && !pedestalSmoke;
+    return missing != null && missing.isEmpty() && !PEDESTAL_SMOKE;
   }
 
   static boolean present(ServerLevel level, BlockPos pos) { return level.getBlockState(pos).getBlock() instanceof RaidCrystalBlock; }
