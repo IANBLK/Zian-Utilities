@@ -514,8 +514,7 @@ public final class RaidSmokeWeekly {
         var den = entrancePos().offset(0, 0, 8);
         var denBe = (com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity) level.getBlockEntity(den);
         check(!level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE) || !RaidGenerationFilter.denied(denBe.getRaidBoss()), "a saved natural den with a boss of a closed generation is switched off or gets an allowed boss on load");
-        REPORT.append("INFO natural den after the re-check: active=").append(level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE)).append(" boss=").append(denBe.getRaidBossLocation()).append('
-');
+        REPORT.append("INFO natural den after the re-check: active=").append(level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE)).append(" boss=").append(denBe.getRaidBossLocation()).append('\n');
         check(level.getBlockState(entrancePos()).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "the crystal of the admin or the weekly raid is not touched by the filter");
         level.removeBlock(den, false);
         new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
