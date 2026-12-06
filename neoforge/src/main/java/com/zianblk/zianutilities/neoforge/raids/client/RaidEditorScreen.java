@@ -51,6 +51,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private int tab, tier = 5, scroll, formIdx = -1, lastFile = -1;
   private boolean inRewards;
   private Picker picker = Picker.NONE;
+  private boolean noticeLive = true;
   private String localNotice, badPath = "", query = "", command = "", noticeFull = "";
   private List<RaidEditorChecks.Issue> issuesR = List.of(), issuesW = List.of();
   private final List<AbstractButton> suggestions = new ArrayList<>();
@@ -80,6 +81,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         old.state = state;
         old.denied = new HashSet<>(state.denied());
         old.localNotice = null;
+        old.noticeLive = true;
         old.badPath = state.ok() ? "" : state.noticePath();
         if (state.ok() || state.notice().contains("file_changed")) old.resetDraft(old.lastFile);
         old.lastFile = -1;
@@ -298,6 +300,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   private void changed() {
     localNotice = null;
+    noticeLive = false;
     badPath = "";
     refreshIssues();
     rebuildWidgets();
@@ -338,6 +341,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     b.setResponder(v -> {
       responder.accept(v);
       localNotice = null;
+      noticeLive = false;
       badPath = "";
       refreshIssues();
     });
@@ -444,7 +448,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     add(new Btn(x + w - 30, tabY(), 30, "▼", false, () -> true, () -> scroll(1), null));
     add(new Btn(x + w - 2 * 30 - GAP, tabY(), 30, "▲", false, () -> true, () -> scroll(-1), null));
     if (problemOpen(weeklyGroup())) return;
-    if (selector()) tierSelector();
+    if (selector() && picker == Picker.NONE) tierSelector();
     if (picker != Picker.NONE) pickerWidgets();
     else if (rewardsView()) rewardsWidgets();
     else if (tab == 4) raidsWidgets();
@@ -1153,7 +1157,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     super.renderCanvas(g, mx, my, partial);
     if (picker == Picker.ITEM && matches.isEmpty() && !query.isBlank())
       str(g, Tr.s("zianutilities.raids.editor.no_match", "Ningún ítem coincide"), px + 6, listTop() + BTN_H + GAP + 6, ZianTheme.TEXT_MUTED, null);
-    if (tip.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) tip = List.of(Component.literal(noticeFull));
+    if (tip.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) {
+      tip = List.of(Component.literal(noticeFull));
+      tipBox = new int[] {left(), noticeY(), cw(), BTN_H};
+    }
     if (!tip.isEmpty()) {
       if (tipBox == null) queueTooltip(tip);
       else queueTooltip(tip, tipBox[0], tipBox[1], tipBox[2], tipBox[3]);
@@ -1191,7 +1198,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     if (localNotice != null) {
       text = localNotice;
       color = RED;
-    } else if (has(state.notice())) {
+    } else if (noticeLive && has(state.notice())) {
       text = Tr.decS(state.notice());
       color = state.ok() ? GREEN : RED;
     } else if (problemOpen(wk)) {
