@@ -119,7 +119,7 @@ public final class BreedingNetwork {
               b.writeVarInt(s.parents.size());
               for (var p : s.parents) {
                 text(b, p.id, 36);
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(b, p.icon);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.stack(b, p.icon);
                 text(b, p.name, 128);
                 b.writeVarInt(p.level);
                 text(b, p.sex, 16);
@@ -128,7 +128,7 @@ public final class BreedingNetwork {
                 text(b, p.groups, 256);
                 for (int n : p.stats) b.writeVarInt(n);
                 for (int n : p.ivs) b.writeVarInt(n);
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(b, p.held);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.stack(b, p.held);
                 text(b, p.reason, 512);
               }
               b.writeVarInt(s.jobs.size());
@@ -157,7 +157,7 @@ public final class BreedingNetwork {
               b.writeLong(s.serverNow);
               b.writeVarInt(s.offspring.size());
               for (var child : s.offspring) {
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(b, child.icon);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.stack(b, child.icon);
                 text(b, child.name, 128);
                 text(b, child.form, 128);
                 for (int n : child.stats) b.writeVarInt(n);
@@ -276,7 +276,7 @@ public final class BreedingNetwork {
   }
 
   private static void text(RegistryFriendlyByteBuf b, String s, int max) {
-    b.writeUtf(trim(s, max), max);
+    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, trim(s, max), max);
   }
 
   private static String trim(String s, int max) {

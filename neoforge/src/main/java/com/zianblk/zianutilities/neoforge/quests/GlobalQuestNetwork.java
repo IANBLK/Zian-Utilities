@@ -90,8 +90,8 @@ public final class GlobalQuestNetwork {
             (buffer, value) -> {
                 buffer.writeBoolean(value.accept);
                 buffer.writeLong(value.windowStartEpochMs);
-                buffer.writeUtf(value.targetSpecies, 128);
-                buffer.writeUtf(value.generationIds, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.targetSpecies, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.generationIds, 128);
             },
             buffer -> new Action(buffer.readBoolean(), buffer.readLong(),
                 buffer.readUtf(128), buffer.readUtf(128)));
@@ -111,15 +111,15 @@ public final class GlobalQuestNetwork {
                 buffer.writeBoolean(value.open);
                 buffer.writeLong(value.windowStartEpochMs);
                 buffer.writeLong(value.expiresAtEpochMs);
-                buffer.writeUtf(value.targetSpecies, 128);
-                buffer.writeUtf(value.generationIds, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.targetSpecies, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.generationIds, 128);
                 buffer.writeBoolean(value.accepted);
                 buffer.writeBoolean(value.captureComplete);
                 buffer.writeVarInt(value.battleWins);
                 buffer.writeBoolean(value.rewardsEnabled);
-                buffer.writeUtf(value.captureCurrency, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.captureCurrency, 128);
                 buffer.writeLong(value.captureAmount);
-                buffer.writeUtf(value.battleCurrency, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.battleCurrency, 128);
                 buffer.writeLong(value.battleAmount);
             },
             buffer -> new State(buffer.readBoolean(), buffer.readLong(), buffer.readLong(),

@@ -55,10 +55,10 @@ public final class PaseNetwork {
 
     private static void write(RegistryFriendlyByteBuf b, State s) {
       b.writeBoolean(s.open);
-      b.writeUtf(s.session, 36);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.session, 36);
       b.writeVarInt(s.season);
-      b.writeUtf(s.seasonId, 64);
-      b.writeUtf(s.previousId, 64);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.seasonId, 64);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.previousId, 64);
       b.writeVarInt(s.level);
       b.writeVarLong(s.xpInto);
       b.writeVarInt(s.xpPerLevel);
@@ -86,7 +86,7 @@ public final class PaseNetwork {
       }
       b.writeVarInt(s.missions.size());
       for (Mission m : s.missions) {
-        b.writeUtf(m.id, ID_MAX);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, m.id, ID_MAX);
         b.writeVarInt(m.type.ordinal());
         ComponentSerialization.STREAM_CODEC.encode(b, m.name);
         b.writeVarInt(m.progress);
@@ -96,7 +96,7 @@ public final class PaseNetwork {
       }
       b.writeVarInt(s.weekly.size());
       for (Mission m : s.weekly) {
-        b.writeUtf(m.id, ID_MAX);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, m.id, ID_MAX);
         b.writeVarInt(m.type.ordinal());
         ComponentSerialization.STREAM_CODEC.encode(b, m.name);
         b.writeVarInt(m.progress);
@@ -170,7 +170,7 @@ public final class PaseNetwork {
 
     static void writeReward(RegistryFriendlyByteBuf b, Reward r) {
       b.writeVarInt(r.kind().ordinal());
-      b.writeUtf(r.text(), PaseScreenModel.MAX_TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.text(), PaseScreenModel.MAX_TEXT);
       b.writeVarLong(r.amount());
       if (r.kind() == Kind.POKEMON) {
         b.writeVarInt(r.flags());
@@ -227,11 +227,11 @@ public final class PaseNetwork {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of(
         (b, a) -> {
-          b.writeUtf(a.session, 36);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.session, 36);
           b.writeByte(a.kind);
           b.writeByte(a.season);
           b.writeVarInt(a.page);
-          b.writeUtf(a.mission, ID_MAX);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.mission, ID_MAX);
           b.writeByte(a.track);
           b.writeVarInt(a.level);
         },

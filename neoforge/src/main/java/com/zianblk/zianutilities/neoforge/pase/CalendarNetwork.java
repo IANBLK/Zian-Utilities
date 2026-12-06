@@ -44,7 +44,7 @@ public final class CalendarNetwork {
 
     private static void write(RegistryFriendlyByteBuf b, State s) {
       b.writeBoolean(s.open);
-      b.writeUtf(s.session, 36);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.session, 36);
       b.writeVarInt(s.cycleDays);
       b.writeVarInt(s.cycle);
       b.writeVarInt(s.claimed);
@@ -67,7 +67,7 @@ public final class CalendarNetwork {
         b.writeVarInt(d.rewards.size());
         for (Reward r : d.rewards) PaseNetwork.State.writeReward(b, r);
       }
-      b.writeUtf(s.notice, NOTICE);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.notice, NOTICE);
       b.writeBoolean(s.ok);
     }
 
@@ -103,7 +103,7 @@ public final class CalendarNetwork {
   public record Action(String session, byte kind) implements CustomPacketPayload {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "calendar_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of((b, a) -> {
-      b.writeUtf(a.session, 36);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.session, 36);
       b.writeByte(a.kind);
     }, b -> new Action(b.readUtf(36), b.readByte()));
 
