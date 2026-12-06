@@ -12,7 +12,10 @@ final class RaidGenerationFilter {
 
   private RaidGenerationFilter() {}
 
-  static boolean enabled() { return RaidsModule.config != null && RaidsModule.config.respectGenerationFilter() && RaidsModule.server != null; }
+  static boolean enabled() { return applies(RaidsModule.config, RaidsModule.server != null); }
+
+  /** Depends only on respectGenerationFilter, never on the duel switch; a config that did not load keeps the filter on (fails closed). */
+  static boolean applies(RaidsConfig config, boolean serverUp) { return RaidsConfig.filterApplies(config, serverUp); }
 
   static boolean deniedSpecies(String speciesId) {
     if (!enabled() || speciesId == null) return false;

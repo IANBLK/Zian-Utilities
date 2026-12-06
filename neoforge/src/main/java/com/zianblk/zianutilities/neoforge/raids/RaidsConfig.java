@@ -36,6 +36,9 @@ public record RaidsConfig(
     return parse(defaultJson());
   }
 
+  /** The generation filter depends only on respectGenerationFilter (never on the duel switch); a config that did not load keeps it on. */
+  static boolean filterApplies(RaidsConfig config, boolean serverUp) { return serverUp && (config == null || config.respectGenerationFilter()); }
+
   public DuelParams paramsFor(int tier) {
     return tiers.getOrDefault(tier, DuelParams.defaults(tier));
   }
