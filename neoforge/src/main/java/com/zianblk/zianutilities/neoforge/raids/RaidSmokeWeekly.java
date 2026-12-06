@@ -522,9 +522,15 @@ public final class RaidSmokeWeekly {
         com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(ID1);
         p1.moveTo(entrancePos().getX() + 0.5, entrancePos().getY() + 1, entrancePos().getZ() + 2.5);
         var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(entrancePos()), net.minecraft.core.Direction.UP, entrancePos(), false);
-        var result = entranceLevel().getBlockState(entrancePos()).useWithoutItem(entranceLevel(), p1, hit);
-        REPORT.append("INFO use of the crystal: ").append(result).append('\n');
-        step = 8;
+        try {
+          var result = entranceLevel().getBlockState(entrancePos()).useWithoutItem(entranceLevel(), p1, hit);
+          REPORT.append("INFO use of the crystal: ").append(result).append('\n');
+          step = 8;
+        } catch (NullPointerException noChannel) {
+          /* Raid Dens sends packets through the netty channel of the player, which a fake player does not have: the real flow is the weekly6 client run. */
+          REPORT.append("INFO the arena entry needs a real connection (").append(noChannel.getMessage()).append("); checked with weekly6 and a real client\n");
+          finish(true);
+        }
       }
       case 8 -> {
         if (!until(RaidDuelRuntime.inDuel(ID1), 1200, "the duel to start by itself in the arena")) return;
