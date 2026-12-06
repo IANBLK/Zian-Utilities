@@ -1086,7 +1086,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       drawPokemonLabels(g);
     } else if (picker == Picker.COMMAND) {
       int ny = listTop() + 2 * (BTN_H + GAP);
-      str(g, ellipsize(Tr.s("zianutilities.raids.editor.command_note", "Solo comandos de la lista blanca (config/zianutilities-pase-commands.json); esa lista se edita por archivo o consola, nunca aquí"), pw - 12), px + 6, ny, ZianTheme.TEXT_MUTED, new int[] {px, ny - 2, px + pw, ny + 10});
+      str(g, ellipsize(Tr.s("zianutilities.raids.editor.command_note", "Solo comandos de la lista blanca (config/zianutilities-pase-commands.json); esa lista se edita por archivo o consola, nunca aquí"), pw - 12), px + 6, ny, ZianTheme.TEXT_MUTED, new int[] {px, ny - 4, px + pw, ny + 12});
     } else if (picker == Picker.NONE) {
       if (rewardsView()) {
         JsonArray list = extraList();
