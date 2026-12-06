@@ -122,7 +122,7 @@ public final class GachaNetwork {
         public static final StreamCodec<RegistryFriendlyByteBuf, RollResult> CODEC = StreamCodec.of(
             (buffer, value) -> {
                 buffer.writeVarInt(value.poolId);
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, value.prize);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.stack(buffer, value.prize);
             },
             buffer -> new RollResult(buffer.readVarInt(), ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer)));
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
@@ -140,23 +140,23 @@ public final class GachaNetwork {
                 buffer.writeVarInt(value.pools.size());
                 for (PoolView pool : value.pools) {
                     buffer.writeVarInt(pool.id);
-                    buffer.writeUtf(pool.name, 32);
-                    buffer.writeUtf(pool.ticket, 64);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, pool.name, 32);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, pool.ticket, 64);
                     buffer.writeVarInt(pool.cost);
                     buffer.writeBoolean(pool.enabled);
-                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer,pool.icon);
-                    buffer.writeUtf(pool.description,160);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.stack(buffer, pool.icon);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, pool.description,160);
                     buffer.writeVarInt(pool.prizes.size());
                     for (PrizeView prize : pool.prizes) {
-                        ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, prize.item);
+                        com.zianblk.zianutilities.neoforge.PayloadSafe.stack(buffer, prize.item);
                         buffer.writeVarInt(prize.weight);
                     }
                 }
                 buffer.writeVarInt(value.pending.size());
                 for (PendingView prize : value.pending) {
-                    buffer.writeUtf(prize.id, 36);
-                    buffer.writeUtf(prize.pool, 32);
-                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, prize.item);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, prize.id, 36);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, prize.pool, 32);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.stack(buffer, prize.item);
                 }
             },
             buffer -> {
@@ -203,7 +203,7 @@ public final class GachaNetwork {
                 buffer.writeByte(value.kind);
                 buffer.writeVarInt(value.poolId);
                 buffer.writeVarInt(value.index);
-                buffer.writeUtf(value.text, 160);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.text, 160);
             },
             buffer -> new Action(buffer.readByte(), buffer.readVarInt(),
                 buffer.readVarInt(), buffer.readUtf(160)));
