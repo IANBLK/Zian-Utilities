@@ -53,6 +53,9 @@ public final class RaidExtraPrizes {
 
   public static boolean ready() { return store != null && server != null; }
 
+  /** For the OPs' join warning and the tests. */
+  public static boolean failed() { return store == null; }
+
   /** Every tick of the server: now and then, proves the Pokemon in flight and writes what changed. */
   public static void tick() {
     if (store == null || server == null) return;
@@ -90,10 +93,25 @@ public final class RaidExtraPrizes {
    * A Raid Dens battle was won. Raid Dens can report the same win twice (and a duel closing reports it too), so a second call from the same player within
    * 10 seconds is ignored. Returns the prizes created (0 when none, -1 when the journal could not be written and nothing was given).
    */
-  public static int awardBattle(UUID player, String source, int tier, List<LootTable.Entry> table) {
+  public static int awardBattle(UUID player, String source, int tier, String raidKey, List<LootTable.Entry> table) {
     if (table == null || table.isEmpty()) return 0;
+    if (store == null) return unavailable(player, source);
     if (repeated(LAST_BATTLE, player, ticks)) return 0;
-    return award(player, source, tier, "battle-" + System.currentTimeMillis(), table);
+    /* The win is named by the raid (or den) it happened in and the server tick: two wins of the same player in the same raid can never share a key. */
+    String key = "battle-" + raidKey.replaceAll("[^A-Za-z0-9_.-]", "_") + "-" + (server == null ? ticks : server.getTickCount());
+    return award(player, source, tier, key, table);
+  }
+
+  private static long lastUnavailable = -1_000_000;
+
+  /** The store is not there (it failed to start): nothing is given, and the log says so at most once a minute. */
+  private static int unavailable(UUID player, String source) {
+    long now = System.currentTimeMillis();
+    if (now - lastUnavailable > 60_000) {
+      lastUnavailable = now;
+      LOG.error("[ZIAN-AUDIT] El diario de premios extra de raids no está disponible: el premio extra de {} para {} no se da", source, player);
+    }
+    return -1;
   }
 
   /** True when this player already won within the window (the map is updated either way). */
@@ -123,7 +141,8 @@ public final class RaidExtraPrizes {
    * {@code source} names the list it came from (tier-5, weekly-semana-x) and is part of the prize id.
    */
   public static int award(UUID player, String source, int tier, String winKey, List<LootTable.Entry> table) {
-    if (table == null || table.isEmpty() || store == null) return 0;
+    if (table == null || table.isEmpty()) return 0;
+    if (store == null) return unavailable(player, source);
     try {
       PlayerCalendar c = store.get(player);
       if (c.locked()) {

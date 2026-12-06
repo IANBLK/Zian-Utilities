@@ -22,7 +22,7 @@ final class RaidDensEvents {
       if (!RaidsModule.active()) return;
       int tier = com.zianblk.zianutilities.core.raids.RaidTierPolicy.tierOfOrdinal(boss.getTier().ordinal());
       if (com.zianblk.zianutilities.core.raids.RaidTierPolicy.isDuel(tier, RaidsModule.config.duelFromTier())) return;
-      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player, "tier-" + tier, tier, RaidsModule.config.extraFor(tier));
+      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player, "tier-" + tier, tier, String.valueOf(boss.getId()), RaidsModule.config.extraFor(tier));
     } catch (RuntimeException | LinkageError failure) {
       RaidsModule.LOG.error("Extra raid prize failed for {}; nothing was given blindly", player, failure);
     }
