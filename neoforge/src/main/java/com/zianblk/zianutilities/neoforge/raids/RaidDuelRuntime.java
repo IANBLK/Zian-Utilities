@@ -130,6 +130,7 @@ public final class RaidDuelRuntime {
 
   public static void install() {
     NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, RaidDuelRuntime::onIncoming);
+    NeoForge.EVENT_BUS.addListener(DuelEffects::onJoin);
     NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, RaidDuelRuntime::onPre);
     NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, true, RaidDuelRuntime::onDeath);
     NeoForge.EVENT_BUS.addListener((EntityJoinLevelEvent e) -> {
@@ -345,7 +346,7 @@ public final class RaidDuelRuntime {
         d.extras = RaidsModule.config.extraFor(tier);
         d.extraSource = "tier-" + tier;
       }
-      RaidsModule.bosses.put(boss.getUUID(), new PendingBossRestores.Entry(d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot));
+      RaidsModule.bosses.put(boss.getUUID(), new PendingBossRestores.Entry(d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot, d.bossHealthBefore));
       undo.bossEntry = true;
       log.started(d.id, p.getUUID(), tier, weekly ? WeeklyRuntime.JOURNAL_PREFIX + raidId : raidId.toString(), String.valueOf(session.boss().getId()), now + params.timeLimitSeconds() * 1000L,
           boss.getUUID(), d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z);
@@ -404,6 +405,7 @@ public final class RaidDuelRuntime {
   private static void applyEntry(Entity boss, PendingBossRestores.Entry e) {
     boss.setInvulnerable(e.invulnerable());
     boss.moveTo(e.x(), e.y(), e.z(), e.yRot(), 0);
+    if (e.healthBefore() > 0 && boss instanceof LivingEntity living && living.isAlive()) living.setHealth(Math.min(e.healthBefore(), living.getMaxHealth()));
   }
 
   /** Boss goes back to the exact state and place it had before the duel, and its pending entry is closed. */
@@ -530,6 +532,8 @@ public final class RaidDuelRuntime {
       if (ticks % 3 == 0) ring(d);
     }
     if (ticks % 10 == 0) updateBar(d);
+    /* Raid Dens puts its own bar back on the player now and then; the duel has its own, so it goes again. */
+    if (d.arena && ticks % 20 == 0) d.instance.removeFromBossEvent(p);
     if (d.engine.state() == DuelEngine.State.ENDED) finish(d, d.engine.result(), false);
   }
 

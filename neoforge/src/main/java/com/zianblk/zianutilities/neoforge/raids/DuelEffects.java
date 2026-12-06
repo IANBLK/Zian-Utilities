@@ -22,7 +22,10 @@ import net.minecraft.world.entity.EntityType;
  * particles, knockback, the entity health and a short-lived floating number are done here.
  */
 final class DuelEffects {
+  /** Tag of every damage number: one that comes back from disk (the server stopped within its second of life) is never let in. */
+  static final String TAG = "zianutilities_dmg";
   private static final int NUMBER_TICKS = 24;
+  private static int lastVetoWarn = -100_000;
   /** A glyph is 0.2 blocks tall at scale 1; raid bosses are big, so the number is made a little larger to be read from where the player stands. */
   private static final float NUMBER_SCALE = 2.0F;
   private static final List<Number> NUMBERS = new ArrayList<>();
@@ -52,6 +55,9 @@ final class DuelEffects {
   private static void number(ServerLevel level, double x, double y, double z, String text) {
     CompoundTag tag = new CompoundTag();
     tag.putString("id", "minecraft:text_display");
+    ListTag tags = new ListTag();
+    tags.add(net.minecraft.nbt.StringTag.valueOf(TAG));
+    tag.put("Tags", tags);
     tag.putString("text", Component.Serializer.toJson(Component.literal(text).withStyle(Style.EMPTY.withColor(0xFF5555).withBold(true)), level.registryAccess()));
     tag.putString("billboard", "center");
     tag.putInt("background", 0);
@@ -73,7 +79,10 @@ final class DuelEffects {
     if (number == null) return;
     number.setPos(x, y, z);
     if (level.addFreshEntity(number)) NUMBERS.add(new Number(number, ticks + NUMBER_TICKS));
-    else RaidsModule.LOG.warn("Damage number not added to the world (another mod vetoed it); the hit still counts");
+    else if (ticks - lastVetoWarn >= 1200) {
+      lastVetoWarn = ticks;
+      RaidsModule.LOG.warn("Damage number not added to the world (another mod vetoed it); the hit still counts (logged once a minute)");
+    }
   }
 
   private static ListTag floats(float... values) {
@@ -82,11 +91,16 @@ final class DuelEffects {
     return list;
   }
 
+  /** A damage number loaded from disk is an orphan: it is cancelled before it joins the world. */
+  static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {
+    if (e.loadedFromDisk() && e.getEntity().getTags().contains(TAG)) e.setCanceled(true);
+  }
+
   static void tick() {
     ticks++;
     if (NUMBERS.isEmpty()) return;
     NUMBERS.removeIf(n -> {
-      if (n.entity.isRemoved()) return true;
+      if (n.entity.isRemoved()) { n.entity.discard(); return true; }
       if (ticks < n.until) { n.entity.setPos(n.entity.getX(), n.entity.getY() + 0.02, n.entity.getZ()); return false; }
       n.entity.discard();
       return true;

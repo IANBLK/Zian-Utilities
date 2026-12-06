@@ -20,7 +20,10 @@ import java.util.UUID;
 public final class PendingBossRestores {
     public static final int FORMAT_VERSION = 1;
 
-    public record Entry(boolean invulnerable, double x, double y, double z, float yRot) {}
+    /** healthBefore is 0 when unknown (an entry written before it existed). */
+    public record Entry(boolean invulnerable, double x, double y, double z, float yRot, float healthBefore) {
+        public Entry(boolean invulnerable, double x, double y, double z, float yRot) { this(invulnerable, x, y, z, yRot, 0f); }
+    }
 
     private final Path file;
     private final Map<UUID, Entry> entries = new LinkedHashMap<>();
@@ -36,8 +39,8 @@ public final class PendingBossRestores {
         for (String key : p.stringPropertyNames()) {
             if (key.equals("formatVersion")) continue;
             String[] f = p.getProperty(key).split("\\|", -1);
-            if (f.length != 5) throw new IOException("Bad pending boss entry " + key);
-            out.entries.put(UUID.fromString(key), new Entry(Boolean.parseBoolean(f[0]), Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3]), Float.parseFloat(f[4])));
+            if (f.length != 5 && f.length != 6) throw new IOException("Bad pending boss entry " + key);
+            out.entries.put(UUID.fromString(key), new Entry(Boolean.parseBoolean(f[0]), Double.parseDouble(f[1]), Double.parseDouble(f[2]), Double.parseDouble(f[3]), Float.parseFloat(f[4]), f.length == 6 ? Float.parseFloat(f[5]) : 0f));
         }
         return out;
     }
@@ -65,7 +68,7 @@ public final class PendingBossRestores {
         try {
             Properties p = new Properties();
             p.setProperty("formatVersion", String.valueOf(FORMAT_VERSION));
-            entries.forEach((id, e) -> p.setProperty(id.toString(), e.invulnerable() + "|" + e.x() + "|" + e.y() + "|" + e.z() + "|" + e.yRot()));
+            entries.forEach((id, e) -> p.setProperty(id.toString(), e.invulnerable() + "|" + e.x() + "|" + e.y() + "|" + e.z() + "|" + e.yRot() + "|" + e.healthBefore()));
             StorageFiles.createDirectories(file.getParent());
             Path temp = StorageFiles.createTempFile(file.getParent(), "pending-bosses-", ".tmp");
             try {
