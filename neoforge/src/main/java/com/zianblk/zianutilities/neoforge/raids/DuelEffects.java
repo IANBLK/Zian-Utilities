@@ -1,0 +1,81 @@
+package com.zianblk.zianutilities.neoforge.raids;
+
+import com.cobblemon.mod.common.entity.pokemon.PokemonEntity;
+import com.zianblk.zianutilities.core.raids.DuelVisuals;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.DoubleTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+
+/**
+ * What a duel hit looks like. The real damage is cancelled (the duel owns the boss health), so the hurt flash, sound,
+ * particles, knockback, the entity health and a short-lived floating number are done here.
+ */
+final class DuelEffects {
+  private static final int NUMBER_TICKS = 24;
+  private static final List<Number> NUMBERS = new ArrayList<>();
+  private static int ticks;
+
+  private record Number(Entity entity, int until) {}
+
+  private DuelEffects() {}
+
+  static void hit(PokemonEntity boss, ServerPlayer attacker, double removedFraction, double bossHealth, double hpFraction, boolean win) {
+    if (!(boss.level() instanceof ServerLevel level) || !boss.isAlive()) return;
+    double x = boss.getX(), y = boss.getY() + boss.getBbHeight() * 0.6, z = boss.getZ();
+    level.broadcastEntityEvent(boss, (byte) 2);
+    boss.setHealth(DuelVisuals.visibleHealth(boss.getMaxHealth(), hpFraction));
+    boss.knockback(0.25, attacker.getX() - x, attacker.getZ() - z);
+    boss.hurtMarked = true;
+    level.playSound(null, x, y, z, win ? SoundEvents.PLAYER_ATTACK_CRIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.0F);
+    level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, x, y, z, 4, 0.25, 0.25, 0.25, 0.1);
+    level.sendParticles(ParticleTypes.CRIT, x, y, z, 8, 0.3, 0.3, 0.3, 0.2);
+    number(level, x, y + 0.7 + level.random.nextDouble() * 0.3, z, DuelVisuals.damageText(removedFraction, bossHealth));
+  }
+
+  /** A text_display entity: it always faces the player and is removed after a second. */
+  private static void number(ServerLevel level, double x, double y, double z, String text) {
+    CompoundTag tag = new CompoundTag();
+    tag.putString("id", "minecraft:text_display");
+    tag.putString("text", Component.Serializer.toJson(Component.literal(text).withStyle(Style.EMPTY.withColor(0xFF5555).withBold(true)), level.registryAccess()));
+    tag.putString("billboard", "center");
+    tag.putInt("background", 0);
+    tag.putBoolean("shadow", true);
+    tag.putFloat("view_range", 0.5F);
+    ListTag pos = new ListTag();
+    pos.add(DoubleTag.valueOf(x));
+    pos.add(DoubleTag.valueOf(y));
+    pos.add(DoubleTag.valueOf(z));
+    tag.put("Pos", pos);
+    Entity number = EntityType.create(tag, level).orElse(null);
+    if (number == null) return;
+    number.setPos(x, y, z);
+    if (level.addFreshEntity(number)) NUMBERS.add(new Number(number, ticks + NUMBER_TICKS));
+  }
+
+  static void tick() {
+    ticks++;
+    if (NUMBERS.isEmpty()) return;
+    NUMBERS.removeIf(n -> {
+      if (n.entity.isRemoved()) return true;
+      if (ticks < n.until) { n.entity.setPos(n.entity.getX(), n.entity.getY() + 0.02, n.entity.getZ()); return false; }
+      n.entity.discard();
+      return true;
+    });
+  }
+
+  static void clear() {
+    for (Number n : NUMBERS) n.entity.discard();
+    NUMBERS.clear();
+  }
+}

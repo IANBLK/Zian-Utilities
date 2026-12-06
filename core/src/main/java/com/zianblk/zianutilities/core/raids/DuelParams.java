@@ -39,6 +39,6 @@ public record DuelParams(
 
     public static DuelParams defaults(int tier) {
         int extra = Math.max(0, tier - 5);
-        return new DuelParams(240 + 60 * extra, 600 + 300 * extra, 6.0 + 2.0 * extra, 50, 20, 0.15, 60, defaultPhases());
+        return new DuelParams(240 + 60 * extra, 200 + 100 * extra, 6.0 + 2.0 * extra, 50, 20, 0.15, 60, defaultPhases());
     }
 }

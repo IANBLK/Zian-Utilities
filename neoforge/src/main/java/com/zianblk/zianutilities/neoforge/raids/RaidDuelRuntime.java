@@ -76,6 +76,7 @@ public final class RaidDuelRuntime {
     final Vec3 entryPos;
     final float yRot, xRot;
     final boolean bossWasInvulnerable;
+    final float bossHealthBefore;
     final Vec3 bossHome;
     final float bossYRot;
     final ServerBossEvent bar;
@@ -106,6 +107,7 @@ public final class RaidDuelRuntime {
       this.yRot = p.getYRot();
       this.xRot = p.getXRot();
       this.bossWasInvulnerable = boss.isInvulnerable();
+      this.bossHealthBefore = boss.getHealth();
       this.bossHome = boss.position();
       this.bossYRot = boss.getYRot();
       this.maxHealth = instance.getMaxHealth();
@@ -409,12 +411,14 @@ public final class RaidDuelRuntime {
   /** Boss goes back to the exact state and place it had before the duel. */
   private static void restoreBoss(Duel d) {
     d.boss.setInvulnerable(d.bossWasInvulnerable);
+    if (d.boss.isAlive() && !d.boss.isRemoved()) d.boss.setHealth(Math.min(d.bossHealthBefore, d.boss.getMaxHealth()));
     if (d.boss.isAlive() && !d.boss.isRemoved()) d.boss.moveTo(d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot, 0);
   }
 
   // ---------------------------------------------------------------- tick
 
   static void tick() {
+    DuelEffects.tick();
     if (BY_PLAYER.isEmpty()) return;
     ticks++;
     for (Duel d : new ArrayList<>(BY_PLAYER.values())) {
@@ -487,12 +491,13 @@ public final class RaidDuelRuntime {
     d.recorded = target;
     d.session.getDamageRecord(p).addDamage((float) (add * d.maxHealth));
     updateBar(d);
+    SafeSteps.guard(() -> DuelEffects.hit(d.boss, p, applied, d.params.bossHealth(), d.engine.bossHpFraction(), d.engine.state() == DuelEngine.State.ENDED), failure -> RaidsModule.LOG.error("Duel hit effects failed", failure));
   }
 
   private static void updateBar(Duel d) {
     d.bar.setProgress((float) Math.max(0, Math.min(1, d.engine.bossHpFraction())));
     int secs = d.engine.ticksLeft() / 20;
-    d.bar.setName(Component.literal(d.boss.getDisplayName().getString() + "  " + (secs / 60) + ":" + String.format("%02d", secs % 60)));
+    d.bar.setName(Component.literal(d.boss.getDisplayName().getString() + "  " + (int) Math.ceil(d.engine.bossHpFraction() * 100) + "%  " + (secs / 60) + ":" + String.format("%02d", secs % 60)));
   }
 
   // ---------------------------------------------------------------- finish
@@ -613,6 +618,7 @@ public final class RaidDuelRuntime {
     BY_PLAYER.clear();
     BY_RAID.clear();
     GRACE.clear();
+    DuelEffects.clear();
   }
 
   static boolean cancel(UUID player) {
