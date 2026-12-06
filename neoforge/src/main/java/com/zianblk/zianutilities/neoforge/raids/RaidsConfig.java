@@ -165,6 +165,12 @@ public record RaidsConfig(
     return gson().toJson(doc(d, allTiers)) + "\n";
   }
 
+  /** A number as the admin would write it: whole values without a decimal point. */
+  public static void putNum(JsonObject o, String key, double v) {
+    if (v == Math.rint(v) && Math.abs(v) < 1e15) o.addProperty(key, (long) v);
+    else o.addProperty(key, v);
+  }
+
   /** The config as a JSON document with every field written; only the default file leaves out tiers 1 to 4. */
   public static JsonObject doc(RaidsConfig c, boolean allTiers) {
     var root = new JsonObject();
@@ -178,21 +184,21 @@ public record RaidsConfig(
       DuelParams d = c.paramsFor(tier);
       var t = new JsonObject();
       t.addProperty("timeLimitSeconds", d.timeLimitSeconds());
-      t.addProperty("bossHealth", d.bossHealth());
-      t.addProperty("bossDamage", d.bossDamage());
+      putNum(t, "bossHealth", d.bossHealth());
+      putNum(t, "bossDamage", d.bossDamage());
       t.addProperty("attackIntervalTicks", d.attackIntervalTicks());
       t.addProperty("telegraphTicks", d.telegraphTicks());
-      t.addProperty("maxDamagePerHitFraction", d.maxDamagePerHitFraction());
+      putNum(t, "maxDamagePerHitFraction", d.maxDamagePerHitFraction());
       t.addProperty("cooldownMinutes", d.cooldownMinutes());
       t.addProperty("minPlayerLevel", d.minPlayerLevel());
       t.addProperty("minArmor", d.minArmor());
       var phases = new JsonArray();
       for (DuelPhase p : d.phases()) {
         var o = new JsonObject();
-        o.addProperty("hpBelow", p.hpBelow());
-        o.addProperty("damageMult", p.damageMult());
-        o.addProperty("intervalMult", p.intervalMult());
-        o.addProperty("radius", p.radius());
+        putNum(o, "hpBelow", p.hpBelow());
+        putNum(o, "damageMult", p.damageMult());
+        putNum(o, "intervalMult", p.intervalMult());
+        putNum(o, "radius", p.radius());
         phases.add(o);
       }
       t.add("phases", phases);

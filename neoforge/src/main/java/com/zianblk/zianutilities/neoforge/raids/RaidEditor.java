@@ -180,10 +180,10 @@ final class RaidEditor {
     rot.addProperty("announce", cfg.announce());
     JsonObject ent = section(root, "entrance");
     ent.addProperty("dimension", cfg.entrance().dimension());
-    ent.addProperty("x", cfg.entrance().x());
-    ent.addProperty("y", cfg.entrance().y());
-    ent.addProperty("z", cfg.entrance().z());
-    ent.addProperty("yaw", cfg.entrance().yaw());
+    RaidsConfig.putNum(ent, "x", cfg.entrance().x());
+    RaidsConfig.putNum(ent, "y", cfg.entrance().y());
+    RaidsConfig.putNum(ent, "z", cfg.entrance().z());
+    RaidsConfig.putNum(ent, "yaw", cfg.entrance().yaw());
     JsonObject lim = section(root, "limits");
     lim.addProperty("attemptsPerWeek", cfg.attemptsPerWeek());
     lim.addProperty("rewardsPerWeek", cfg.rewardsPerWeek());
