@@ -52,7 +52,8 @@ final class WeeklyRuntime {
   static final String TAG = "zian_weekly_boss";
   static final String JOURNAL_PREFIX = "weekly:";
   private static final int RETIRE_DELAY_TICKS = 200;
-  private static final int BATTLE_START_TICKS = 1800;
+  private static final int BATTLE_START_TICKS = 600;
+  private static final int CRYSTAL_BATTLE_START_TICKS = 1800;
   private static final int CRYSTAL_IDLE_TICKS = 1200;
   private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z", Locale.ROOT);
 
@@ -137,7 +138,6 @@ final class WeeklyRuntime {
     if (!WeeklyBossFactory.isWeekly(boss)) return false;
     String id = WeeklyBossFactory.raidIdOf(boss.getId());
     WeeklyConfig.Raid raid = config != null ? config.raid(id) : null;
-    if (raid == null && active != null && active.id().equals(id)) raid = active;
     if (raid == null) raid = active;
     return raid != null && raid.mode() == WeeklyConfig.Mode.DUEL;
   }
@@ -631,7 +631,7 @@ final class WeeklyRuntime {
   private static void watchBattle() {
     if (battle == null) return;
     ServerPlayer p = RaidsModule.server.getPlayerList().getPlayer(battle.player);
-    boolean timedOut = !battle.started && ticks - battle.sinceTick > BATTLE_START_TICKS;
+    boolean timedOut = !battle.started && ticks - battle.sinceTick > (crystalMode() ? CRYSTAL_BATTLE_START_TICKS : BATTLE_START_TICKS);
     boolean over = battle.started && (crystalMode() ? sessionOf(battle.player) == null : live != null && (live.session.isFinished() || (live.session.getActive() != null && live.session.getActive().isFinished())));
     boolean inBattle = p != null && BattleRegistry.getBattleByParticipatingPlayer(p) != null;
     battle.idleTicks = battle.started && !inBattle ? battle.idleTicks + 20 : 0;
