@@ -21,7 +21,14 @@ final class WeeklyBossFactory {
    * weekNumber > 0 gives the id weekly/<id>-w<week>, so two versions of the same raid id (the frozen snapshot of the
    * week and the edited one in the config) never share a registry entry.
    */
+  /** A raid whose boss names an item this server does not have: only that raid is switched off, the rest of the file keeps working. */
+  static final class BadItem extends IllegalArgumentException {
+    BadItem(String message) { super(message); }
+  }
+
   static RaidBoss build(WeeklyConfig.Raid raid, long weekNumber) {
+    String badItem = BossItems.unknown(raid.boss());
+    if (badItem != null) throw new BadItem("raid " + raid.id() + ": el ítem «" + badItem + "» del jefe no existe en este servidor");
     RaidBoss boss;
     try {
       boss = RaidBoss.GSON.fromJson(raid.boss().deepCopy(), RaidBoss.class);

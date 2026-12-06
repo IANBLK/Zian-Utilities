@@ -383,6 +383,12 @@ final class RaidEditor {
     } catch (RuntimeException unreadable) {
       /* every raid counts as changed */
     }
+    if (doc.has("entrance") && doc.get("entrance").isJsonObject() && doc.getAsJsonObject("entrance").has("dimension")) {
+      String dim = doc.getAsJsonObject("entrance").get("dimension").getAsString();
+      boolean dimKnown = false;
+      for (var key : RaidsModule.server.levelKeys()) if (key.location().toString().equals(dim)) dimKnown = true;
+      if (!dimKnown) return Notice.fail("entrance.dimension", "zianutilities.raids.editor.err.dimension", "La dimensión «%s» no existe en este servidor", dim);
+    }
     var raids = doc.has("raids") ? doc.getAsJsonArray("raids") : new JsonArray();
     Set<ResourceLocation> tables = null;
     for (int i = 0; i < raids.size(); i++) {
@@ -392,6 +398,8 @@ final class RaidEditor {
       if (n != null) return n;
       if (oldRaids.contains(r.toString()) || !r.has("boss") || !r.get("boss").isJsonObject()) continue;
       JsonObject boss = r.getAsJsonObject("boss");
+      String badItem = BossItems.unknown(boss);
+      if (badItem != null) return Notice.fail(path + ".boss", "zianutilities.raids.editor.err.item", "El ítem «%s» del jefe no existe en este servidor", badItem);
       String species = boss.has("pokemon") && boss.get("pokemon").isJsonObject() && boss.getAsJsonObject("pokemon").has("species") ? boss.getAsJsonObject("pokemon").get("species").getAsString() : null;
       if (species != null) {
         if (!RaidExtraChecks.speciesExists(species)) return Notice.fail(path + ".boss.pokemon.species", "zianutilities.raids.editor.err.species", "Especie desconocida: %s", species);

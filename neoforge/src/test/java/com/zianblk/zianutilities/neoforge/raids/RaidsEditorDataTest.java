@@ -86,6 +86,19 @@ class RaidsEditorDataTest {
         assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse("{\"formatVersion\":2,\"raids\":[" + String.format(RAID, ",\"extraRewards\":[{\"weight\":1,\"reward\":{\"type\":\"nope\"}}]") + "]}"));
     }
 
+    @Test void unknownBossKeysPassThroughUntouched() {
+        var raid = WeeklyConfig.parse("{\"formatVersion\":2,\"raids\":[" + String.format(RAID, "").replace("\"raid_type\":\"FIRE\"", "\"raid_type\":\"FIRE\",\"adventure\":[1]") + "]}").raids().get(0);
+        assertTrue(raid.boss().has("adventure"));
+        assertTrue(raid.raw().getAsJsonObject("boss").has("adventure"));
+    }
+
+    @Test void aWrongTimeZoneGetsItsOwnMessage() {
+        var issues = RaidEditorChecks.weekly(obj("{\"rotation\":{\"zone\":\"Mars/Base\"}}"));
+        assertEquals(RaidEditorChecks.ERR_ZONE, issues.get(0).key());
+        assertTrue(RaidEditorChecks.weekly(obj("{\"rotation\":{\"zone\":\"America/Mexico_City\"}}")).isEmpty());
+        assertTrue(RaidEditorChecks.weekly(obj("{\"rotation\":{\"zone\":\"\"}}")).isEmpty());
+    }
+
     @Test void phaseOrderIsReportedOnTheRightPhase() {
         var doc = obj("{\"tiers\":{\"5\":{\"phases\":[{\"hpBelow\":1,\"damageMult\":1,\"intervalMult\":1,\"radius\":3},{\"hpBelow\":0.4,\"damageMult\":1,\"intervalMult\":1,\"radius\":3},{\"hpBelow\":0.6,\"damageMult\":1,\"intervalMult\":1,\"radius\":3}]}}}");
         var issues = RaidEditorChecks.raids(doc);

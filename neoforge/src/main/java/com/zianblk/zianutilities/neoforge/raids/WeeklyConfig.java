@@ -50,6 +50,8 @@ public record WeeklyConfig(
   private static final Set<String> RAID = Set.of("id", "displayName", "mode", "boss", "duel", "limits", "extraRewards");
   private static final Set<String> DUEL = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "phases", "minPlayerLevel", "minArmor");
 
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("ZianUtilities/WeeklyConfig");
+
   public enum Mode { DUEL, BATTLE }
 
   public record Entrance(String dimension, double x, double y, double z, float yaw) {}
@@ -62,6 +64,11 @@ public record WeeklyConfig(
   }
 
   public WeeklySchedule.Rule rule() { return new WeeklySchedule.Rule(zone, day, time, order); }
+
+  /** The same file with another list of raids (the ones that could be loaded). */
+  public WeeklyConfig withRaids(List<Raid> list) {
+    return new WeeklyConfig(enabled, zone, day, time, order, entrance, attemptsPerWeek, rewardsPerWeek, turnSeconds, maxTurnMinutes, announce, List.copyOf(list));
+  }
 
   public List<String> ids() { return raids.stream().map(Raid::id).toList(); }
 
@@ -147,7 +154,8 @@ public record WeeklyConfig(
     }
     if (!o.has("boss")) throw new IllegalArgumentException(where + ": falta boss");
     JsonObject boss = object(o.get("boss"), where + ".boss").deepCopy();
-    unknown(boss, BOSS, where + ".boss");
+    /* Keys this version does not know are kept as they are (newer Raid Dens versions bring new ones; RaidBoss.GSON ignores what it does not read). */
+    for (String key : boss.keySet()) if (!BOSS.contains(key)) LOG.warn("Weekly raid {}: boss key '{}' is not known to this version of Zian Utilities; it is passed to Raid Dens untouched", id, key);
     JsonObject pokemon = boss.has("pokemon") ? object(boss.get("pokemon"), where + ".boss.pokemon") : null;
     if (pokemon != null) unknown(pokemon, POKEMON, where + ".boss.pokemon");
     if (boss.has("boss")) unknown(object(boss.get("boss"), where + ".boss.boss"), POKEMON, where + ".boss.boss");
