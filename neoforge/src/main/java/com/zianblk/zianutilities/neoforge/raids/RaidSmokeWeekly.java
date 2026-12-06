@@ -22,6 +22,7 @@ import net.minecraft.world.phys.AABB;
  * weekly2: after a restart the week, the counts and a single boss on the pedestal survive.
  * weekly3: after the state file says the week ended long ago, the raid rotates exactly once.
  * weekly5: the weekly raid as a Raid Dens crystal: placed after the rotation, the old one gone, restored when removed, a natural den of a closed generation, and the duel that starts on its own in the arena.
+ * weekly6 (screenshots, needs a real client): 500 ticks after the first player is in, it uses the weekly crystal for them and hits the boss every 25 ticks; it never halts the server.
  * Writes raids-smoke-weekly-N.txt next to the server and halts it.
  */
 public final class RaidSmokeWeekly {
@@ -60,6 +61,7 @@ public final class RaidSmokeWeekly {
         case 3 -> phaseThree();
         case 4 -> phaseFour();
         case 5 -> phaseFive();
+        case 6 -> phaseSix();
         default -> check(false, "unknown phase");
       }
     } catch (Throwable failure) {
@@ -492,9 +494,10 @@ public final class RaidSmokeWeekly {
         var store = new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server);
         store.save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.none());
         var den = entrancePos().offset(0, 0, 8);
-        var any = com.necro.raid.dens.common.registry.CustomRaidRegistries.RAID_REGISTRY.getCache().stream().filter(b -> !WeeklyBossFactory.isWeekly(b)).findFirst();
-        check(any.isPresent(), "Raid Dens has a boss of its own to put in a natural den");
-        var boss = any.get();
+        /* A boss of "Raid Dens" itself: the weekly boss of the config under another id (the registry only keeps the bosses it has loaded). */
+        var boss = WeeklyBossFactory.build(WeeklyRuntime.config.raids().get(0));
+        boss.setId(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("zianutilities", "smoke-den"));
+        WeeklyBossFactory.ensureRegistered(boss);
         level.setBlock(den, com.necro.raid.dens.common.blocks.ModBlocks.RAID_CRYSTAL_BLOCK.value().defaultBlockState()
             .setValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE, true)
             .setValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.IS_NATURAL, true), 3);
@@ -531,6 +534,45 @@ public final class RaidSmokeWeekly {
       case 9 -> {
         check(RaidDuelRuntime.inDuel(ID1), "the duel keeps running (no second teleport or reset)");
         finish(true);
+      }
+      default -> { }
+    }
+  }
+
+  // ---------------------------------------------------------------- phase 6: screenshots with a real client
+
+  private static int shotsSince = -1, shotsHits;
+
+  private static void phaseSix() throws Exception {
+    switch (step) {
+      case 0 -> {
+        if (age < 100) return;
+        new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
+        check(WeeklyRuntime.ready() && WeeklyRuntime.crystalMode(), "weekly raid ready in crystal mode");
+        check(WeeklyRuntime.fix("semana-a") == null && WeeklyRuntime.active.mode() == WeeklyConfig.Mode.DUEL, "semana-a (DUEL) pinned");
+        step = 1;
+      }
+      case 1 -> {
+        var players = RaidsModule.server.getPlayerList().getPlayers();
+        if (players.isEmpty() || !crystalHolds("semana-a")) return;
+        if (shotsSince < 0) shotsSince = age;
+        if (age - shotsSince < 500) return;
+        p1 = players.get(0);
+        com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(p1.getUUID());
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(entrancePos()), net.minecraft.core.Direction.UP, entrancePos(), false);
+        entranceLevel().getBlockState(entrancePos()).useWithoutItem(entranceLevel(), p1, hit);
+        step = 2;
+      }
+      case 2 -> {
+        if (!until(RaidDuelRuntime.inDuel(p1.getUUID()), 1200, "the duel of the real player")) return;
+        step = 3;
+      }
+      case 3 -> {
+        if (age % 25 != 0 || shotsHits >= 16) return;
+        var session = WeeklyRuntime.sessionOf(p1.getUUID());
+        if (session == null || session.getActive() == null || session.getActive().getBossEntity() == null) return;
+        session.getActive().getBossEntity().hurt(p1.damageSources().playerAttack(p1), 7F);
+        shotsHits++;
       }
       default -> { }
     }
