@@ -73,6 +73,7 @@ final class DuelEffects {
     if (number == null) return;
     number.setPos(x, y, z);
     if (level.addFreshEntity(number)) NUMBERS.add(new Number(number, ticks + NUMBER_TICKS));
+    else RaidsModule.LOG.warn("Damage number not added to the world (another mod vetoed it); the hit still counts");
   }
 
   private static ListTag floats(float... values) {

@@ -581,6 +581,9 @@ public final class RaidSmokeWeekly {
         if (session == null || session.getActive() == null || session.getActive().getBossEntity() == null) return;
         session.getActive().getBossEntity().hurt(p1.damageSources().playerAttack(p1), 7F);
         shotsHits++;
+        var box = session.getActive().getBossEntity().getBoundingBox().inflate(8);
+        var numbers = session.getActive().getBossEntity().level().getEntitiesOfClass(net.minecraft.world.entity.Display.TextDisplay.class, box);
+        RaidsModule.LOG.info("[SHOTS] hit {}: {} text displays near the boss {}", shotsHits, numbers.size(), numbers.isEmpty() ? "" : numbers.get(0).position() + " boss at " + session.getActive().getBossEntity().position());
       }
       default -> { }
     }
