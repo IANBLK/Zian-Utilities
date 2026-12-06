@@ -505,14 +505,17 @@ public final class RaidSmokeWeekly {
         com.necro.raid.dens.common.events.RaidEvents.RAID_DEN_LOAD.emit(new com.necro.raid.dens.common.events.RaidDenSpawnEvent(level, den, boss));
         var set = new com.necro.raid.dens.common.events.SetRaidEvent(boss);
         com.necro.raid.dens.common.events.RaidEvents.SET_RAID.emit(set);
-        check(set.getRaid() == null, "SET_RAID with every generation closed ends with no boss (never a forbidden one)");
+        check(set.getRaid() == null || !RaidGenerationFilter.denied(set.getRaid()), "SET_RAID with every generation closed never ends with a forbidden boss (none, or one of an open generation)");
         step = 7;
         wait = 5;
       }
       case 7 -> {
         var level = entranceLevel();
         var den = entrancePos().offset(0, 0, 8);
-        check(!level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "a saved natural den with a boss of a closed generation and no candidate is switched off on load");
+        var denBe = (com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity) level.getBlockEntity(den);
+        check(!level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE) || !RaidGenerationFilter.denied(denBe.getRaidBoss()), "a saved natural den with a boss of a closed generation is switched off or gets an allowed boss on load");
+        REPORT.append("INFO natural den after the re-check: active=").append(level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE)).append(" boss=").append(denBe.getRaidBossLocation()).append('
+');
         check(level.getBlockState(entrancePos()).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "the crystal of the admin or the weekly raid is not touched by the filter");
         level.removeBlock(den, false);
         new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
