@@ -21,6 +21,7 @@ import net.minecraft.world.phys.AABB;
  * weekly1: the boss stands on the pedestal, a duel is played, limits, the waiting line with fake players, a forced rotation.
  * weekly2: after a restart the week, the counts and a single boss on the pedestal survive.
  * weekly3: after the state file says the week ended long ago, the raid rotates exactly once.
+ * weekly5: the weekly raid as a Raid Dens crystal: placed after the rotation, the old one gone, restored when removed, a natural den of a closed generation, and the duel that starts on its own in the arena.
  * Writes raids-smoke-weekly-N.txt next to the server and halts it.
  */
 public final class RaidSmokeWeekly {
@@ -58,6 +59,7 @@ public final class RaidSmokeWeekly {
         case 2 -> phaseTwo();
         case 3 -> phaseThree();
         case 4 -> phaseFour();
+        case 5 -> phaseFive();
         default -> check(false, "unknown phase");
       }
     } catch (Throwable failure) {
@@ -384,7 +386,7 @@ public final class RaidSmokeWeekly {
         challenge(p2);
         check(WeeklyRuntime.queue.position(ID2) == 1 && !WeeklyRuntime.battleHeld(ID2), "BATTLE: second player is queued");
         var raidBoss = WeeklyRuntime.session().boss();
-        check(WeeklyRuntime.cancelJoin(raidBoss, ID2) && !WeeklyRuntime.cancelJoin(raidBoss, ID1), "BATTLE: RAID_JOIN of the second player is cancelled, the turn holder may join");
+        check(WeeklyRuntime.cancelJoin(raidBoss, p2) && !WeeklyRuntime.cancelJoin(raidBoss, p1), "BATTLE: RAID_JOIN of the second player is cancelled, the turn holder may join");
         WeeklyRuntime.onBattleStart(raidBoss, ID1);
         WeeklyRuntime.onBattleEnd(raidBoss, ID2, true);
         check(rewards(ID2) == 0, "BATTLE: a win reported for a player without the turn counts nothing");
@@ -408,6 +410,126 @@ public final class RaidSmokeWeekly {
       case 5 -> {
         if (!until(!WeeklyRuntime.battleHeld(ID2), 600, "the idle BATTLE turn to close by idleTicks")) return;
         check(attempts(ID2) == 1 && WeeklyRuntime.queue.playing() == null, "BATTLE: a started turn with no battle in progress closes after 5 s and spends the attempt");
+        finish(true);
+      }
+      default -> { }
+    }
+  }
+
+  // ---------------------------------------------------------------- phase 5: the crystal
+
+  private static net.minecraft.server.level.ServerLevel entranceLevel() {
+    var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(WeeklyRuntime.config.entrance().dimension()));
+    return RaidsModule.server.getLevel(key);
+  }
+
+  private static net.minecraft.core.BlockPos entrancePos() {
+    var e = WeeklyRuntime.config.entrance();
+    return net.minecraft.core.BlockPos.containing(e.x(), e.y(), e.z());
+  }
+
+  private static com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity crystalAt() {
+    return entranceLevel().getBlockEntity(entrancePos()) instanceof com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity be ? be : null;
+  }
+
+  private static boolean crystalHolds(String raidId) {
+    var be = crystalAt();
+    return be != null && be.getRaidBossLocation() != null && be.getRaidBossLocation().getPath().startsWith("weekly/" + raidId + "-w");
+  }
+
+  private static int crystalsAround() {
+    int n = 0;
+    var c = entrancePos();
+    for (var pos : net.minecraft.core.BlockPos.betweenClosed(c.offset(-6, -3, -6), c.offset(6, 3, 6)))
+      if (entranceLevel().getBlockState(pos).getBlock() instanceof com.necro.raid.dens.common.blocks.block.RaidCrystalBlock) n++;
+    return n;
+  }
+
+  private static void phaseFive() throws Exception {
+    switch (step) {
+      case 0 -> {
+        if (age < 100) return;
+        var store = new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server);
+        store.save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
+        check(WeeklyRuntime.ready(), "weekly raid ready");
+        check(WeeklyRuntime.crystalMode(), "crystal mode is on (Raid Dens 0.14.4 members found)");
+        check(WeeklyRuntime.fix("semana-a") == null && WeeklyRuntime.active.mode() == WeeklyConfig.Mode.DUEL, "semana-a (DUEL) pinned");
+        step = 1;
+      }
+      case 1 -> {
+        if (!until(crystalHolds("semana-a"), 800, "the crystal of semana-a at the entrance")) return;
+        var be = crystalAt();
+        var state = be.getBlockState();
+        check(state.getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE) && !state.getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.CAN_RESET)
+            && state.getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.CYCLE_MODE) == com.necro.raid.dens.common.data.raid.RaidCycleMode.NONE, "crystal is ACTIVE, CAN_RESET=false, CYCLE_MODE=NONE");
+        check(be.wishesLeft() == 0, "no wishing pieces can swap the boss of the week");
+        check(bossesOnPedestal(false) == 0, "no pedestal boss stands at the entrance");
+        check(crystalsAround() == 1, "exactly one crystal at the entrance");
+        step = 2;
+      }
+      case 2 -> {
+        check(WeeklyRuntime.forceRotate() == null, "forced rotation");
+        step = 3;
+      }
+      case 3 -> {
+        String next = WeeklyRuntime.active.id();
+        if (!until(crystalHolds(next), 800, "the crystal of " + next + " after the rotation")) return;
+        check(!"semana-a".equals(next) && crystalsAround() == 1, "after the rotation the old crystal is gone and one new crystal stands there");
+        step = 4;
+      }
+      case 4 -> {
+        entranceLevel().setBlock(entrancePos(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        check(crystalAt() == null, "the crystal was removed by hand");
+        step = 5;
+      }
+      case 5 -> {
+        if (!until(crystalHolds(WeeklyRuntime.active.id()), 800, "the crystal to be restored")) return;
+        check(crystalsAround() == 1, "the removed crystal came back (one only)");
+        step = 6;
+      }
+      case 6 -> {
+        var level = entranceLevel();
+        var store = new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server);
+        store.save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.none());
+        var den = entrancePos().offset(0, 0, 8);
+        var any = com.necro.raid.dens.common.registry.CustomRaidRegistries.RAID_REGISTRY.getCache().stream().filter(b -> !WeeklyBossFactory.isWeekly(b)).findFirst();
+        check(any.isPresent(), "Raid Dens has a boss of its own to put in a natural den");
+        var boss = any.get();
+        level.setBlock(den, com.necro.raid.dens.common.blocks.ModBlocks.RAID_CRYSTAL_BLOCK.value().defaultBlockState()
+            .setValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE, true)
+            .setValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.IS_NATURAL, true), 3);
+        ((com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity) level.getBlockEntity(den)).setRaidBoss(boss.getId(), level.getGameTime());
+        com.necro.raid.dens.common.events.RaidEvents.RAID_DEN_LOAD.emit(new com.necro.raid.dens.common.events.RaidDenSpawnEvent(level, den, boss));
+        var set = new com.necro.raid.dens.common.events.SetRaidEvent(boss);
+        com.necro.raid.dens.common.events.RaidEvents.SET_RAID.emit(set);
+        check(set.getRaid() == null, "SET_RAID with every generation closed ends with no boss (never a forbidden one)");
+        step = 7;
+        wait = 5;
+      }
+      case 7 -> {
+        var level = entranceLevel();
+        var den = entrancePos().offset(0, 0, 8);
+        check(!level.getBlockState(den).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "a saved natural den with a boss of a closed generation and no candidate is switched off on load");
+        check(level.getBlockState(entrancePos()).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "the crystal of the admin or the weekly raid is not touched by the filter");
+        level.removeBlock(den, false);
+        new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
+        p1 = fake("SmokeP1", ID1);
+        com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(ID1);
+        p1.moveTo(entrancePos().getX() + 0.5, entrancePos().getY() + 1, entrancePos().getZ() + 2.5);
+        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(entrancePos()), net.minecraft.core.Direction.UP, entrancePos(), false);
+        var result = entranceLevel().getBlockState(entrancePos()).useWithoutItem(entranceLevel(), p1, hit);
+        REPORT.append("INFO use of the crystal: ").append(result).append('\n');
+        step = 8;
+      }
+      case 8 -> {
+        if (!until(RaidDuelRuntime.inDuel(ID1), 1200, "the duel to start by itself in the arena")) return;
+        check(com.necro.raid.dens.common.util.RaidUtils.isRaidDimension(p1.level()), "the player is in the Raid Dens arena, not at the entrance");
+        check(ID1.equals(WeeklyRuntime.queue.playing()), "the player holds the weekly turn");
+        step = 9;
+        wait = 40;
+      }
+      case 9 -> {
+        check(RaidDuelRuntime.inDuel(ID1), "the duel keeps running (no second teleport or reset)");
         finish(true);
       }
       default -> { }

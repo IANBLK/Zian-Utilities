@@ -80,9 +80,16 @@ final class RaidDensEvents {
       level.getServer().execute(() -> SafeSteps.guard(() -> recheckLoaded(level, pos), failure -> RaidsModule.LOG.error("Saved crystal re-check failed at {}", pos, failure)));
     });
     RaidEvents.RAID_JOIN.subscribe(Priority.HIGHEST, event -> {
-      if (!RaidGenerationFilter.denied(event.getRaid())) return;
+      if (RaidGenerationFilter.denied(event.getRaid())) {
+        event.cancel();
+        event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.")));
+        return;
+      }
+      if (WeeklyCrystal.missing == null || !WeeklyCrystal.missing.isEmpty()) return;
+      var refusal = RaidDuelRuntime.joinRefusal(event.getPlayer(), event.getRaid(), event.isHost());
+      if (refusal == null) return;
       event.cancel();
-      event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.")));
+      event.getPlayer().sendSystemMessage(Messages.format(refusal));
     });
     RaidEvents.REWARD_POKEMON.subscribe(Priority.HIGHEST, RaidPendingRewards::onReward);
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> {
