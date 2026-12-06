@@ -23,6 +23,8 @@ import net.minecraft.world.entity.EntityType;
  */
 final class DuelEffects {
   private static final int NUMBER_TICKS = 24;
+  /** Text displays are drawn large next to a raid boss; this keeps the number about the size of a name tag. */
+  private static final float NUMBER_SCALE = 0.1F;
   private static final List<Number> NUMBERS = new ArrayList<>();
   private static int ticks;
 
@@ -57,10 +59,22 @@ final class DuelEffects {
     pos.add(DoubleTag.valueOf(y));
     pos.add(DoubleTag.valueOf(z));
     tag.put("Pos", pos);
+    CompoundTag transformation = new CompoundTag();
+    transformation.put("translation", floats(0, 0, 0));
+    transformation.put("scale", floats(NUMBER_SCALE, NUMBER_SCALE, NUMBER_SCALE));
+    transformation.put("left_rotation", floats(0, 0, 0, 1));
+    transformation.put("right_rotation", floats(0, 0, 0, 1));
+    tag.put("transformation", transformation);
     Entity number = EntityType.create(tag, level).orElse(null);
     if (number == null) return;
     number.setPos(x, y, z);
     if (level.addFreshEntity(number)) NUMBERS.add(new Number(number, ticks + NUMBER_TICKS));
+  }
+
+  private static ListTag floats(float... values) {
+    ListTag list = new ListTag();
+    for (float v : values) list.add(net.minecraft.nbt.FloatTag.valueOf(v));
+    return list;
   }
 
   static void tick() {

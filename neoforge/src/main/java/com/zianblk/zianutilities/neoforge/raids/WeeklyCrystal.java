@@ -20,6 +20,8 @@ import net.minecraft.world.level.block.state.BlockState;
 final class WeeklyCrystal {
   /** Members this Raid Dens lacks (null = not checked yet); a non-empty list means pedestal mode. */
   static volatile List<String> missing;
+  /** True once a crystal has been placed in this run: after that, finding the spot empty means somebody removed it. */
+  private static boolean placedOnce;
 
   private WeeklyCrystal() {}
 
@@ -67,7 +69,9 @@ final class WeeklyCrystal {
     place(level, pos, boss);
     if (wasCrystal) RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly crystal at {} had no block entity: placed again with {}", pos, boss.getId());
     else if (!state.isAir()) RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly crystal at {}: {} stood there, replaced by the crystal of {}", pos, state.getBlock(), boss.getId());
-    else RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly crystal at {} was missing (broken or removed): placed again with {}", pos, boss.getId());
+    else if (placedOnce) RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly crystal at {} was missing (broken or removed): placed again with {}", pos, boss.getId());
+    else RaidsModule.LOG.info("[ZIAN-AUDIT] weekly crystal placed at {} with {}", pos, boss.getId());
+    placedOnce = true;
     return Status.RESTORED;
   }
 
