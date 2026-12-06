@@ -1079,7 +1079,12 @@ public final class RaidEditorScreen extends ResponsiveScreen {
           str(g, ellipsize(Tr.s("zianutilities.raids.editor.rewards_of", "Raid: %s", show(raidObj().get("id"))), 200), px + pw - 210, mainY() + 5, ZianTheme.TEXT_MUTED, new int[] {px + pw - 214, mainY(), px + pw, mainY() + BTN_H});
       } else if (tab == 4 && formIdx < 0) {
         JsonArray list = raidList();
-        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación"), pw - 12), px + 6, footY() - 12, ZianTheme.GOLD_TEXT, new int[] {px, footY() - 14, px + pw, footY() - 2});
+        int nx = px + (pw - 3 * BAR_GAP) / 4 + BAR_GAP + 4, nw = px + pw - nx;
+        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación"), nw - 8), nx + 4, footY() + (BTN_H - 8) / 2, ZianTheme.GOLD_TEXT, new int[] {nx, footY(), px + pw, footY() + BTN_H});
+        if (mx >= nx && my >= footY() && my < footY() + BTN_H) {
+          tipBox = new int[] {nx, footY(), nw, BTN_H};
+          tip = List.of(Component.literal(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación")));
+        }
         if (list.isEmpty())
           str(g, ellipsize(Tr.s("zianutilities.raids.editor.empty_raids", "No hay raids semanales: crea la primera con «+ Raid semanal»"), pw - 12), px + 6, listTop() + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, listTop(), px + pw, listTop() + ROW_H});
         for (int i = scroll; i < list.size() && i < scroll + visibleRows(); i++) {

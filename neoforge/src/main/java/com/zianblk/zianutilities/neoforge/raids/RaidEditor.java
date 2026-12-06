@@ -358,7 +358,14 @@ final class RaidEditor {
   }
 
   private static Notice deepRaids(ServerPlayer p, JsonObject doc, String disk) {
-    Set<String> known = knownRewards(disk), commands = commandsOf(known);
+    /* The disk file may be an older format: its rewards are compared as the screen sends them back (the normalized document), not as written by hand. */
+    String shown;
+    try {
+      shown = normal(false, disk);
+    } catch (RuntimeException unreadable) {
+      shown = disk;
+    }
+    Set<String> known = knownRewards(shown), commands = commandsOf(known);
     if (!doc.has("tiers") || !doc.get("tiers").isJsonObject()) return null;
     for (var e : doc.getAsJsonObject("tiers").entrySet()) {
       if (!e.getValue().isJsonObject()) continue;
