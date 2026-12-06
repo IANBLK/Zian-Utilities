@@ -9,7 +9,7 @@ Base: feat/raids-editor 0604ced (PR #101). Un commit por punto. Raid Dens 0.14.4
 - [x] 5. Cristal semanal en la entrada (`WeeklyCrystal`), reconocimiento por id `weekly/`.
 - [x] 6. Duelo automático un tick después de llegar a la arena.
 - [x] 7. `RaidDuelHookCheck` con las firmas del cristal.
-- [ ] 8. Banco Youer (smokes R1/weekly1-5), guion de cliente y capturas.
+- [x] 8. Banco Youer (smokes pase 1-4, R1 y weekly1-5), guion de cliente y capturas (jade-p16, duelo-*, editor c8-1).
 
 ## Decisiones
 
