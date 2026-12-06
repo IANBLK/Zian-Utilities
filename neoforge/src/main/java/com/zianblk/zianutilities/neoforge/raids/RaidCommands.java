@@ -27,6 +27,9 @@ final class RaidCommands {
 
   private static boolean admin(CommandSourceStack s) { return UtilitiesPermissions.allows(s, "admin.raid", true); }
 
+  /** The editor and the undo of the weekly file: OP only (a LuckPerms TRUE grants nothing here, a FALSE denies). */
+  static boolean op(CommandSourceStack s) { return UtilitiesPermissions.opOnly(s, "admin.raid"); }
+
   static String duration(long millis) {
     long s = Math.max(0, (millis + 999) / 1000);
     return String.format("%dh %02dm %02ds", s / 3600, s / 60 % 60, s % 60);
@@ -57,9 +60,22 @@ final class RaidCommands {
         .then(Commands.literal("revisar").requires(RaidCommands::admin).executes(c -> rewardsReview(c.getSource())))
         .then(Commands.literal("confirmar-entregado").requires(RaidCommands::admin).then(Commands.argument("id", StringArgumentType.word()).executes(c -> rewardsConfirm(c.getSource(), StringArgumentType.getString(c, "id"))))));
 
+    raid.then(Commands.literal("admin").requires(RaidCommands::op)
+        .then(Commands.literal("editor").requires(RaidCommands::op).executes(c -> editor(c.getSource()))));
+
     raid.then(WeeklyCommands.node());
 
     dispatcher.register(Commands.literal(ZianUtilitiesMod.COMMAND_ROOT).requires(s -> true).then(raid));
+  }
+
+  private static int editor(CommandSourceStack s) {
+    ServerPlayer p = s.getPlayer();
+    if (p == null) {
+      s.sendFailure(Tr.c("zianutilities.raids.editor.player_only", "El editor de raids solo se abre desde el juego."));
+      return 0;
+    }
+    RaidEditorNetwork.openFor(p);
+    return 1;
   }
 
   private static int status(CommandSourceStack s) {

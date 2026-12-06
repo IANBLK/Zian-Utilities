@@ -155,7 +155,7 @@ final class WeeklyRuntime {
     try {
       config = WeeklyConfig.load(configPath());
       problem = config.enabled() ? "" : "disabled in config";
-      if (config.enabled()) validateBosses(config);
+      if (config.enabled()) config = validateBosses(config);
     } catch (Exception | LinkageError failure) {
       config = null;
       problem = String.valueOf(failure.getMessage());
@@ -203,8 +203,24 @@ final class WeeklyRuntime {
     active = null;
   }
 
-  private static void validateBosses(WeeklyConfig cfg) {
-    for (WeeklyConfig.Raid raid : cfg.raids()) WeeklyBossFactory.build(raid);
+  /** Raids switched off because their boss names an item this server does not have (id to reason); the OPs are told when they join. */
+  static final java.util.Map<String, String> disabledRaids = new java.util.LinkedHashMap<>();
+
+  /** Builds every boss once. A raid with an unknown item is dropped from the returned config (and logged); any other problem still stops the weekly raid. */
+  private static WeeklyConfig validateBosses(WeeklyConfig cfg) {
+    disabledRaids.clear();
+    List<WeeklyConfig.Raid> usable = new java.util.ArrayList<>();
+    for (WeeklyConfig.Raid raid : cfg.raids()) {
+      try {
+        WeeklyBossFactory.build(raid);
+        usable.add(raid);
+      } catch (WeeklyBossFactory.BadItem bad) {
+        disabledRaids.put(raid.id(), String.valueOf(bad.getMessage()));
+        RaidsModule.LOG.error("[ZIAN-AUDIT] Weekly raid {} is switched off: {}", raid.id(), bad.getMessage());
+      }
+    }
+    if (usable.isEmpty() && !cfg.raids().isEmpty()) throw new IllegalArgumentException("ninguna raid semanal se puede cargar: " + String.join("; ", disabledRaids.values()));
+    return cfg.withRaids(usable);
   }
 
   // ---------------------------------------------------------------- the calendar
@@ -296,7 +312,7 @@ final class WeeklyRuntime {
   static String reload() {
     try {
       WeeklyConfig next = WeeklyConfig.parse(com.zianblk.zianutilities.core.storage.StorageFiles.readString(configPath()));
-      if (next.enabled()) validateBosses(next);
+      if (next.enabled()) next = validateBosses(next);
       var history = history();
       history.backup();
       boolean entranceMoved = config != null && !config.entrance().equals(next.entrance());
@@ -338,6 +354,11 @@ final class WeeklyRuntime {
     if (active == null || active.mode() != WeeklyConfig.Mode.BATTLE || battle == null || !battle.player.equals(player)) return;
     countReward(player);
     com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(player, true);
+    try {
+      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player, "weekly-" + active.id(), active.tier(), active.id(), active.extraRewards());
+    } catch (RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.error("Extra weekly raid prize failed for {}; nothing was given blindly", player, failure);
+    }
   }
 
   static void onRaidEnd(RaidBoss boss) {
@@ -373,6 +394,10 @@ final class WeeklyRuntime {
     UUID id = p.getUUID();
     if (RaidHelper.REWARD_QUEUE.containsKey(id))
       return refuse(p, Tr.c("zianutilities.raids.weekly.err.pending_reward", "Reclama primero tu recompensa pendiente."));
+    if (active.mode() == WeeklyConfig.Mode.DUEL) {
+      String need = RaidDuelRuntime.requirement(p, active.duel());
+      if (need != null) return refuse(p, Tr.dec(need));
+    }
     if (!bypassesLimits(p)) {
       if (!state.counts.attemptsLeft(id, active.attemptsPerWeek()))
         return refuse(p, Tr.c("zianutilities.raids.weekly.err.attempts", "Ya has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt())));
