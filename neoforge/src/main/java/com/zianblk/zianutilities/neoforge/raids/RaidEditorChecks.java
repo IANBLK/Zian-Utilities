@@ -49,6 +49,17 @@ public final class RaidEditorChecks {
 
   private RaidEditorChecks() {}
 
+  /** Keys that have a field label in the lang files (zianutilities.raids.editor.f.<key>); the others show as they are. */
+  static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
+      "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
+      "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter");
+
+  /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
+  static String field(String key) {
+    return FIELDS.contains(key) ? com.zianblk.zianutilities.neoforge.Tr.label("zianutilities.raids.editor.f." + key, key) : key;
+  }
+
   static String fmt(double v) {
     return v == Math.rint(v) && Math.abs(v) < 1e15 ? String.format(Locale.ROOT, "%,d", (long) v) : Double.toString(v);
   }
@@ -58,16 +69,16 @@ public final class RaidEditorChecks {
     if (o == null || !o.has(key)) return Double.NaN;
     JsonElement e = o.get(key);
     if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
-      out.add(new Issue(path, ERR_NUMBER, ES_NUMBER, List.of(key)));
+      out.add(new Issue(path, ERR_NUMBER, ES_NUMBER, List.of(field(key))));
       return Double.NaN;
     }
     double v = e.getAsDouble();
     if (integer && v != Math.rint(v)) {
-      out.add(new Issue(path, ERR_INT, ES_INT, List.of(key)));
+      out.add(new Issue(path, ERR_INT, ES_INT, List.of(field(key))));
       return Double.NaN;
     }
     if (!(v >= lo && v <= hi)) {
-      out.add(new Issue(path, ERR_RANGE, ES_RANGE, List.of(key, fmt(lo), fmt(hi))));
+      out.add(new Issue(path, ERR_RANGE, ES_RANGE, List.of(field(key), fmt(lo), fmt(hi))));
       return Double.NaN;
     }
     return v;
@@ -80,11 +91,11 @@ public final class RaidEditorChecks {
   private static void choice(JsonObject o, String key, String path, List<String> allowed, List<Issue> out) {
     if (o == null || !o.has(key)) return;
     String v = text(o, key);
-    if (v == null || !allowed.contains(v)) out.add(new Issue(path, ERR_CHOICE, ES_CHOICE, List.of(key, String.valueOf(v == null ? o.get(key) : v))));
+    if (v == null || !allowed.contains(v)) out.add(new Issue(path, ERR_CHOICE, ES_CHOICE, List.of(field(key), String.valueOf(v == null ? o.get(key) : v))));
   }
 
   private static void bool(JsonObject o, String key, String path, List<Issue> out) {
-    if (o != null && o.has(key) && !(o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean())) out.add(new Issue(path, ERR_BOOL, ES_BOOL, List.of(key)));
+    if (o != null && o.has(key) && !(o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean())) out.add(new Issue(path, ERR_BOOL, ES_BOOL, List.of(field(key))));
   }
 
   // ---------------------------------------------------------------- duel numbers (a tier, or the duel of a weekly raid)
@@ -152,7 +163,7 @@ public final class RaidEditorChecks {
     bool(doc, "enabled", "enabled", out);
     bool(doc, "respectGenerationFilter", "respectGenerationFilter", out);
     number(doc, "duelFromTier", "duelFromTier", 1, 7, true, out);
-    if (doc.has("rewardDelivery") && !List.of("safe", "raiddens").contains(text(doc, "rewardDelivery"))) out.add(new Issue("rewardDelivery", ERR_CHOICE, ES_CHOICE, List.of("rewardDelivery", String.valueOf(doc.get("rewardDelivery")))));
+    if (doc.has("rewardDelivery") && !List.of("safe", "raiddens").contains(text(doc, "rewardDelivery"))) out.add(new Issue("rewardDelivery", ERR_CHOICE, ES_CHOICE, List.of(field("rewardDelivery"), String.valueOf(doc.get("rewardDelivery")))));
     if (doc.has("tiers") && doc.get("tiers").isJsonObject())
       for (var e : doc.getAsJsonObject("tiers").entrySet()) {
         if (!e.getValue().isJsonObject()) continue;
@@ -178,7 +189,7 @@ public final class RaidEditorChecks {
         try {
           LocalTime.parse(time == null ? "" : time);
         } catch (java.time.DateTimeException bad) {
-          out.add(new Issue("rotation.time", ERR_CHOICE, ES_CHOICE, List.of("time", String.valueOf(time) + " (HH:MM)")));
+          out.add(new Issue("rotation.time", ERR_CHOICE, ES_CHOICE, List.of(field("time"), String.valueOf(time) + " (HH:MM)")));
         }
       }
       String zone = text(rot, "zone");
@@ -193,7 +204,7 @@ public final class RaidEditorChecks {
     JsonObject ent = doc.has("entrance") && doc.get("entrance").isJsonObject() ? doc.getAsJsonObject("entrance") : null;
     if (ent != null) {
       String dim = text(ent, "dimension");
-      if (ent.has("dimension") && (dim == null || !DIMENSION.matcher(dim).matches())) out.add(new Issue("entrance.dimension", ERR_CHOICE, ES_CHOICE, List.of("dimension", String.valueOf(dim))));
+      if (ent.has("dimension") && (dim == null || !DIMENSION.matcher(dim).matches())) out.add(new Issue("entrance.dimension", ERR_CHOICE, ES_CHOICE, List.of(field("dimension"), String.valueOf(dim))));
       number(ent, "x", "entrance.x", -3.0E7, 3.0E7, false, out);
       number(ent, "y", "entrance.y", -2048, 2048, false, out);
       number(ent, "z", "entrance.z", -3.0E7, 3.0E7, false, out);
@@ -221,22 +232,22 @@ public final class RaidEditorChecks {
     if (id == null || !ID.matcher(id).matches()) out.add(new Issue(path + ".id", ERR_ID, ES_ID, List.of(String.valueOf(id == null ? "" : id))));
     else if (!seen.add(id)) out.add(new Issue(path + ".id", ERR_ID_DUP, ES_ID_DUP, List.of(id)));
     String name = text(r, "displayName");
-    if (r.has("displayName") && (name == null || name.isBlank() || name.length() > 80)) out.add(new Issue(path + ".displayName", ERR_TEXT, ES_TEXT, List.of("displayName", 80)));
+    if (r.has("displayName") && (name == null || name.isBlank() || name.length() > 80)) out.add(new Issue(path + ".displayName", ERR_TEXT, ES_TEXT, List.of(field("displayName"), 80)));
     choice(r, "mode", path + ".mode", List.of("DUEL", "BATTLE"), out);
     JsonObject boss = r.has("boss") && r.get("boss").isJsonObject() ? r.getAsJsonObject("boss") : null;
     if (boss == null) {
-      out.add(new Issue(path + ".boss", ERR_TEXT, ES_TEXT, List.of("boss", 80)));
+      out.add(new Issue(path + ".boss", ERR_TEXT, ES_TEXT, List.of(field("boss"), 80)));
     } else {
-      if (!boss.has("raid_tier")) out.add(new Issue(path + ".boss.raid_tier", ERR_CHOICE, ES_CHOICE, List.of("raid_tier", "-")));
-      if (!boss.has("raid_type")) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of("raid_type", 40)));
+      if (!boss.has("raid_tier")) out.add(new Issue(path + ".boss.raid_tier", ERR_CHOICE, ES_CHOICE, List.of(field("raid_tier"), "-")));
+      if (!boss.has("raid_type")) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of(field("raid_type"), 40)));
       choice(boss, "raid_tier", path + ".boss.raid_tier", TIERS, out);
       number(boss, "required_damage", path + ".boss.required_damage", 0, 1, false, out);
       JsonObject mon = boss.has("pokemon") && boss.get("pokemon").isJsonObject() ? boss.getAsJsonObject("pokemon") : null;
       number(mon, "level", path + ".boss.pokemon.level", 1, 100, true, out);
       String species = text(mon, "species");
-      if (mon == null || !mon.has("species") || species == null || species.isBlank()) out.add(new Issue(path + ".boss.pokemon.species", ERR_TEXT, ES_TEXT, List.of("species", 80)));
+      if (mon == null || !mon.has("species") || species == null || species.isBlank()) out.add(new Issue(path + ".boss.pokemon.species", ERR_TEXT, ES_TEXT, List.of(field("species"), 80)));
       String type = text(boss, "raid_type");
-      if (boss.has("raid_type") && (type == null || type.isBlank())) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of("raid_type", 40)));
+      if (boss.has("raid_type") && (type == null || type.isBlank())) out.add(new Issue(path + ".boss.raid_type", ERR_TEXT, ES_TEXT, List.of(field("raid_type"), 40)));
       String loot = text(boss, "loot_table");
       if (boss.has("loot_table") && (loot == null || !LOOT.matcher(loot).matches())) out.add(new Issue(path + ".boss.loot_table", ERR_LOOT, ES_LOOT, List.of(String.valueOf(loot))));
     }
