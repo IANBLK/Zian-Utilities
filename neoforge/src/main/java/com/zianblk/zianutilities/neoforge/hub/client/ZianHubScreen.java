@@ -42,6 +42,9 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int rowThreeY() { return rowTwoY() + cardHeight() + GAP; }
 
+    /** The lone card of the incomplete last row is centered. */
+    private int rowThreeX() { return (width - cardWidth()) / 2; }
+
     private boolean isOp() {
         var player = Minecraft.getInstance().player;
         return player != null && player.hasPermissions(2);
@@ -81,7 +84,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         if (isOp()) editorButton = addRenderableWidget(new StyledButton(secondX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
         raidEditorButton = null;
-        if (isOp()) raidEditorButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
+        if (isOp()) raidEditorButton = addRenderableWidget(new StyledButton(rowThreeX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.raid_editor.open", "Abrir editor de raids"), ZianHubNetwork::requestRaidEditor));
         addRenderableWidget(new StyledButton(width-68,12,56,19,Component.translatableWithFallback("ui.zianutilities.4b0816bbd5e9", "Cerrar"),this::onClose));
     }
@@ -106,9 +109,9 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         drawCard(graphics, thirdX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawPaseContent(graphics);
         if (isOp()) {
-            drawCard(graphics, firstX(), rowThreeY(), cardWidth(), cardHeight(), 0xFFE07A5F);
-            card(graphics, firstX(), rowThreeY(), new ItemStack(Items.DIAMOND_SWORD), Component.translatableWithFallback("zianutilities.hub.raid_editor.title", "Editor de raids"),
-                Component.translatableWithFallback("zianutilities.hub.raid_editor.desc", "Duelos, tiers, premios extra y raid semanal. Solo OP."), true);
+            drawCard(graphics, rowThreeX(), rowThreeY(), cardWidth(), cardHeight(), 0xFFE07A5F);
+            card(graphics, rowThreeX(), rowThreeY(), new ItemStack(Items.DIAMOND_SWORD), Component.translatableWithFallback("zianutilities.hub.raid_editor.title", "Editor de raids"),
+                Component.translatableWithFallback("zianutilities.hub.raid_editor.desc", "Duelos, premios y semanal. Solo OP."), true);
         }
         card(graphics, thirdX(), rowTwoY(), new ItemStack(Items.CLOCK), Component.translatableWithFallback("zianutilities.hub.calendar.title", "Diario del entrenador"),
             Component.translatableWithFallback("zianutilities.hub.calendar.desc", "Entra cada día y reclama tu premio"), state.calendarEnabled());

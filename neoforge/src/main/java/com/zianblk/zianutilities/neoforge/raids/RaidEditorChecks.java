@@ -38,6 +38,7 @@ public final class RaidEditorChecks {
   public static final String ERR_WEIGHT = "zianutilities.raids.editor.err.weight", ES_WEIGHT = "Premio %s: el peso debe estar entre 1 y 1.000.000";
   public static final String ERR_LOOT = "zianutilities.raids.editor.err.loot_syntax", ES_LOOT = "«%s» no es un id de tabla de botín válido (ejemplo: cobblemonraiddens:raid/tier_5)";
   public static final String ERR_BOOL = "zianutilities.raids.editor.err.bool", ES_BOOL = "«%s» debe ser sí o no";
+  public static final String ERR_ZONE = "zianutilities.raids.editor.err.zone", ES_ZONE = "La zona horaria «%s» no existe; usa un nombre como Europe/Madrid o America/Mexico_City (vacío = la del servidor)";
   public static final String ERR_PARSE = "zianutilities.raids.editor.err.parse", ES_PARSE = "%s";
 
   public static final List<String> TIERS = List.of("TIER_ONE", "TIER_TWO", "TIER_THREE", "TIER_FOUR", "TIER_FIVE", "TIER_SIX", "TIER_SEVEN");
@@ -185,7 +186,7 @@ public final class RaidEditorChecks {
         try {
           ZoneId.of(zone);
         } catch (java.time.DateTimeException bad) {
-          out.add(new Issue("rotation.zone", ERR_CHOICE, ES_CHOICE, List.of("zone", zone)));
+          out.add(new Issue("rotation.zone", ERR_ZONE, ES_ZONE, List.of(zone)));
         }
       }
     }

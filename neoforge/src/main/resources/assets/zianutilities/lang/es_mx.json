@@ -1607,7 +1607,7 @@
   "zianutilities.raids.err.min_armor": "Necesitas al menos %s puntos de armadura para este duelo (tienes %s). No se ha gastado el intento.",
   "zianutilities.hub.raid_editor.open": "Abrir editor de raids",
   "zianutilities.hub.raid_editor.title": "Editor de raids",
-  "zianutilities.hub.raid_editor.desc": "Duelos, tiers, premios extra y raid semanal. Solo OP.",
+  "zianutilities.hub.raid_editor.desc": "Duelos, premios y semanal. Solo OP.",
   "zianutilities.raids.editor.tab_general": "General",
   "zianutilities.raids.editor.tab_tiers": "Tiers",
   "zianutilities.raids.editor.tab_extra": "Premios extra",
@@ -1626,5 +1626,14 @@
   "zianutilities.raids.editor.hint.radius": "radio",
   "zianutilities.raids.editor.err.loot_missing": "La tabla de botín «%s» no existe en este servidor (revisa el datapack de Raid Dens)",
   "zianutilities.raids.editor.saved": "Guardado y aplicado",
-  "zianutilities.raids.editor.saved_weekly": "Guardado. La raid en curso no cambia: los cambios valen desde la siguiente rotación"
+  "zianutilities.raids.editor.saved_weekly": "Guardado. La raid en curso no cambia: los cambios valen desde la siguiente rotación",
+  "zianutilities.raids.editor.err.dimension": "La dimensión «%s» no existe en este servidor",
+  "zianutilities.raids.editor.err.item": "El ítem «%s» del jefe no existe en este servidor",
+  "zianutilities.raids.editor.zone_hint": "Ej.: America/Mexico_City (vacío = la del servidor)",
+  "zianutilities.raids.editor.dim.overworld": "Mundo normal",
+  "zianutilities.raids.editor.dim.nether": "Nether",
+  "zianutilities.raids.editor.dim.end": "End",
+  "zianutilities.raids.alert.extra_failed": "El diario de premios extra de raids no arrancó: no se dan premios extra. Mira el log del servidor.",
+  "zianutilities.raids.weekly.alert.raid_off": "Raid semanal %s desactivada: %s",
+  "zianutilities.raids.editor.err.zone": "La zona horaria «%s» no existe; usa un nombre como Europe/Madrid o America/Mexico_City (vacío = la del servidor)"
 }

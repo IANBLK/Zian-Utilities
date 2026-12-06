@@ -258,11 +258,12 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.dayOfWeek", "Día de rotación"), h("dayOfWeek", "Día de la semana en que cambia la raid. Clic para pasar al siguiente día"), rot, "dayOfWeek", "rotation.dayOfWeek", DAYS,
         v -> Tr.s("zianutilities.raids.editor.day." + v.toLowerCase(Locale.ROOT), v), "MONDAY"));
     out.add(textRow(Tr.s("zianutilities.raids.editor.f.time", "Hora de rotación"), h("time", "Hora a la que cambia, en 24 h. Ej.: 04:00"), rot, "time", "rotation.time", 8));
-    out.add(textRow(Tr.s("zianutilities.raids.editor.f.zone", "Zona horaria"), h("zone", "Zona de la hora, ej.: Europe/Madrid. Vacío = la del servidor"), rot, "zone", "rotation.zone", 40));
+    out.add(textRow(Tr.s("zianutilities.raids.editor.f.zone", "Zona horaria"), h("zone", "Zona de la hora, ej.: Europe/Madrid. Vacío = la del servidor"), rot, "zone", "rotation.zone", 40,
+        Tr.s("zianutilities.raids.editor.zone_hint", "Ej.: America/Mexico_City (vacío = la del servidor)")));
     out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.pickOrder", "Orden de las raids"), h("pickOrder", "Secuencial: sigue el orden de la lista. Aleatorio: una al azar cada semana"), rot, "pickOrder", "rotation.pickOrder", List.of("SEQUENTIAL", "RANDOM"),
         v -> v.equals("SEQUENTIAL") ? Tr.s("zianutilities.raids.editor.v.sequential", "Secuencial") : Tr.s("zianutilities.raids.editor.v.random", "Aleatorio"), "SEQUENTIAL"));
     out.add(boolRow(Tr.s("zianutilities.raids.editor.f.announce", "Anunciar la nueva raid"), h("announce", "Avisa a todos los jugadores cuando cambia la raid"), rot, "announce", "rotation.announce"));
-    out.add(textRow(Tr.s("zianutilities.raids.editor.f.dimension", "Entrada: dimensión"), h("dimension", "Dimensión del pedestal, ej.: minecraft:overworld"), ent, "dimension", "entrance.dimension", 60));
+    out.add(dimensionRow(ent));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.x", "Entrada: X"), h("x", "Coordenada X de la entrada"), ent, "x", "entrance.x", false));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.y", "Entrada: Y"), h("y", "Altura de la entrada (-2.048 a 2.048)"), ent, "y", "entrance.y", false));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.z", "Entrada: Z"), h("z", "Coordenada Z de la entrada"), ent, "z", "entrance.z", false));
@@ -348,8 +349,40 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, show(o.get(key)), v -> put(o, key, v, integer)));
   }
 
-  private Row textRow(String label, String help, JsonObject o, String key, String path, int max) {
-    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, cw() - LABEL_W, max, show(o.get(key)), v -> o.addProperty(key, v)));
+  private Row textRow(String label, String help, JsonObject o, String key, String path, int max) { return textRow(label, help, o, key, path, max, null); }
+
+  private Row textRow(String label, String help, JsonObject o, String key, String path, int max, String hint) {
+    return new Row(label, help, path, y -> {
+      EditBox b = box(controlX(), y + (ROW_H - BTN_H) / 2, cw() - LABEL_W, max, show(o.get(key)), v -> o.addProperty(key, v));
+      if (hint != null) b.setHint(Component.literal(hint));
+    });
+  }
+
+  private static String dimName(String id) {
+    return switch (id) {
+      case "minecraft:overworld" -> Tr.s("zianutilities.raids.editor.dim.overworld", "Mundo normal");
+      case "minecraft:the_nether" -> Tr.s("zianutilities.raids.editor.dim.nether", "Nether");
+      case "minecraft:the_end" -> Tr.s("zianutilities.raids.editor.dim.end", "End");
+      default -> id;
+    };
+  }
+
+  /** The dimensions of the server (the client knows them) one after another with a click; the id is in the tooltip. */
+  private Row dimensionRow(JsonObject ent) {
+    String cur = show(ent.get("dimension"));
+    List<String> dims = new ArrayList<>();
+    var pl = Minecraft.getInstance().player;
+    if (pl != null) for (var k : pl.connection.levels()) dims.add(k.location().toString());
+    java.util.Collections.sort(dims);
+    if (dims.remove("minecraft:overworld")) dims.add(0, "minecraft:overworld");
+    if (!dims.contains(cur) && !cur.isEmpty()) dims.add(cur);
+    if (dims.isEmpty()) dims.add("minecraft:overworld");
+    String help = h("dimension", "Dimensión del pedestal. Clic para pasar a la siguiente; el servidor solo admite las que existen");
+    return new Row(Tr.s("zianutilities.raids.editor.f.dimension", "Entrada: dimensión"), help, "entrance.dimension", y ->
+      add(new Btn(controlX(), y + (ROW_H - BTN_H) / 2, 200, dimName(cur), false, () -> true, () -> {
+        ent.addProperty("dimension", dims.get((Math.max(0, dims.indexOf(cur)) + 1) % dims.size()));
+        changed();
+      }, List.of(Component.literal(help), Component.literal(cur).withStyle(net.minecraft.ChatFormatting.GRAY)))));
   }
 
   private Row boolRow(String label, String help, JsonObject o, String key, String path) {
