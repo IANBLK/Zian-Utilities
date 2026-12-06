@@ -47,3 +47,10 @@ type="optional"
 versionRange="[0.14.3,0.15)"
 ordering="AFTER"
 side="BOTH"
+
+[[dependencies.${mod_id}]]
+modId="jade"
+type="optional"
+versionRange="[15.10,)"
+ordering="AFTER"
+side="BOTH"

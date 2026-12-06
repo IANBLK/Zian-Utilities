@@ -4,10 +4,14 @@ import com.cobblemon.mod.common.api.Priority;
 import com.necro.raid.dens.common.data.raid.RaidBoss;
 import com.necro.raid.dens.common.events.RaidEvents;
 import com.necro.raid.dens.common.registry.CustomRaidRegistries;
+import com.necro.raid.dens.common.blocks.block.RaidCrystalBlock;
+import com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity;
 import com.zianblk.zianutilities.core.raids.RaidGenerationPick;
+import com.zianblk.zianutilities.core.raids.SafeSteps;
 import com.zianblk.zianutilities.neoforge.Messages;
 import com.zianblk.zianutilities.neoforge.Tr;
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.Random;
 
 /** The three Raid Dens events Utilities listens to: SET_RAID and RAID_JOIN for the generation filter, REWARD_POKEMON for delivery. */
@@ -28,18 +32,64 @@ final class RaidDensEvents {
     }
   }
 
+  /** Another boss of the same tier whose generation is open (the weekly bosses are never drawn for a natural den). */
+  private static Optional<RaidBoss> reroll(RaidBoss denied) {
+    var same = new ArrayList<RaidBoss>();
+    for (RaidBoss candidate : CustomRaidRegistries.RAID_REGISTRY.getCache())
+      if (candidate.getTier() == denied.getTier() && !WeeklyBossFactory.isWeekly(candidate)) same.add(candidate);
+    return RaidGenerationPick.reroll(same, b -> !RaidGenerationFilter.denied(b), RANDOM);
+  }
+
+  /**
+   * A natural den saved with a boss of a generation that is closed now: it gets another boss of its tier, or goes
+   * inactive until Raid Dens refreshes it. Crystals placed by an admin (/crd, not natural) and the weekly one stay as they are.
+   */
+  private static void recheckLoaded(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos pos) {
+    if (!(level.getBlockEntity(pos) instanceof RaidCrystalBlockEntity crystal)) return;
+    var state = crystal.getBlockState();
+    RaidBoss now = crystal.getRaidBoss();
+    if (!state.hasProperty(RaidCrystalBlock.IS_NATURAL) || !state.getValue(RaidCrystalBlock.IS_NATURAL) || !RaidGenerationFilter.denied(now)) return;
+    var pick = reroll(now);
+    if (pick.isEmpty()) {
+      level.setBlock(pos, state.setValue(RaidCrystalBlock.ACTIVE, false), 2);
+      RaidsModule.LOG.warn("[ZIAN-AUDIT] saved raid crystal at {} switched off: no boss of its tier is allowed by the generation filter", pos);
+      return;
+    }
+    RaidBoss boss = pick.get();
+    crystal.setRaidBoss(boss.getId(), level.getGameTime());
+    level.setBlock(pos, state.setValue(RaidCrystalBlock.RAID_TIER, boss.getTier()).setValue(RaidCrystalBlock.RAID_TYPE, boss.getType()).setValue(RaidCrystalBlock.IS_ADVENTURE, boss.isAdventure()), 2);
+    RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} got boss {} (the previous one belongs to a closed generation)", pos, boss.getId());
+  }
+
   static void install() {
     RaidEvents.SET_RAID.subscribe(Priority.NORMAL, event -> {
-      if (!RaidsModule.active() || !RaidGenerationFilter.denied(event.getRaid())) return;
-      var same = new ArrayList<RaidBoss>();
-      for (RaidBoss candidate : CustomRaidRegistries.RAID_REGISTRY.getCache())
-        if (candidate.getTier() == event.getRaid().getTier()) same.add(candidate);
-      RaidGenerationPick.reroll(same, b -> !RaidGenerationFilter.denied(b), RANDOM).ifPresent(event::setRaid);
+      RaidBoss drawn = event.getRaid();
+      if (!RaidGenerationFilter.denied(drawn)) return;
+      var pick = reroll(drawn);
+      if (pick.isPresent()) event.setRaid(pick.get());
+      else {
+        /* Raid Dens leaves the crystal without a boss when the event ends empty; the next refresh draws again. */
+        event.setRaid(null);
+        RaidsModule.LOG.warn("[ZIAN-AUDIT] raid crystal left without a boss: every boss of the tier of {} belongs to a closed generation", drawn.getId());
+      }
+    });
+    RaidEvents.RAID_DEN_LOAD.subscribe(Priority.NORMAL, event -> {
+      if (!RaidGenerationFilter.denied(event.getRaid()) || WeeklyBossFactory.isWeekly(event.getRaid())) return;
+      var level = event.getLevel();
+      var pos = event.getBlockPos();
+      level.getServer().execute(() -> SafeSteps.guard(() -> recheckLoaded(level, pos), failure -> RaidsModule.LOG.error("Saved crystal re-check failed at {}", pos, failure)));
     });
     RaidEvents.RAID_JOIN.subscribe(Priority.HIGHEST, event -> {
-      if (!RaidsModule.active() || !RaidGenerationFilter.denied(event.getRaid())) return;
+      if (RaidGenerationFilter.denied(event.getRaid())) {
+        event.cancel();
+        event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.")));
+        return;
+      }
+      if (WeeklyCrystal.missing == null || !WeeklyCrystal.missing.isEmpty()) return;
+      var refusal = RaidDuelRuntime.joinRefusal(event.getPlayer(), event.getRaid(), event.isHost());
+      if (refusal == null) return;
       event.cancel();
-      event.getPlayer().sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.")));
+      event.getPlayer().sendSystemMessage(Messages.format(refusal));
     });
     RaidEvents.REWARD_POKEMON.subscribe(Priority.HIGHEST, RaidPendingRewards::onReward);
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> {

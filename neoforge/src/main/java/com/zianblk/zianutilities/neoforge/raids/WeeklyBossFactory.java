@@ -70,8 +70,14 @@ final class WeeklyBossFactory {
     return id != null && com.cobblemon.mod.common.api.pokemon.Natures.getNature(id) != null;
   }
 
-  static boolean isWeekly(RaidBoss boss) {
-    ResourceLocation id = boss == null ? null : boss.getId();
+  static boolean isWeekly(RaidBoss boss) { return isWeeklyId(boss == null ? null : boss.getId()); }
+
+  static boolean isWeeklyId(ResourceLocation id) {
     return id != null && NAMESPACE.equals(id.getNamespace()) && id.getPath().startsWith(PATH_PREFIX);
+  }
+
+  /** The id of the weekly raid inside a boss id: weekly/semana-a-w12 gives semana-a. */
+  static String raidIdOf(ResourceLocation id) {
+    return id.getPath().substring(PATH_PREFIX.length()).replaceFirst("-w\\d+$", "");
   }
 }

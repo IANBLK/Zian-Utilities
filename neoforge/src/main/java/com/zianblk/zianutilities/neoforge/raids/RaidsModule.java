@@ -52,6 +52,13 @@ public final class RaidsModule {
     return server != null && config != null && config.enabled() && cooldowns != null && log != null && bosses != null && !log.locked();
   }
 
+  /** Raid Dens would run this boss as a duel (a weekly raid in DUEL mode, or a tier from duelFromTier with duels on): what Jade shows on the crystal. */
+  public static boolean duelBoss(com.necro.raid.dens.common.data.raid.RaidBoss boss) {
+    if (boss == null) return false;
+    if (WeeklyBossFactory.isWeekly(boss)) return WeeklyRuntime.duelMode(boss);
+    return active() && com.zianblk.zianutilities.core.raids.RaidTierPolicy.isDuel(com.zianblk.zianutilities.core.raids.RaidTierPolicy.tierOfOrdinal(boss.getTier().ordinal()), config.duelFromTier());
+  }
+
   /** Journals and stores are healthy: what the weekly raid needs, whatever the duel config says. */
   static boolean infraReady() {
     return server != null && cooldowns != null && log != null && bosses != null && !log.locked();
@@ -61,7 +68,9 @@ public final class RaidsModule {
     if (!raidDensLoaded()) return;
     modBus.addListener((FMLCommonSetupEvent e) -> {
       try {
-        RaidDuelHookCheck.verifyOrThrow(Class.forName(RAID_CHALLENGE));
+        Class<?> challenge = Class.forName(RAID_CHALLENGE);
+        RaidDuelHookCheck.verifyOrThrow(challenge);
+        WeeklyCrystal.check(challenge.getClassLoader());
       } catch (ClassNotFoundException missing) {
         throw new IllegalStateException("Zian Utilities (raids): Raid Dens esta cargado pero falta " + RAID_CHALLENGE, missing);
       }
@@ -79,6 +88,8 @@ public final class RaidsModule {
     NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
       if (server == null || !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)
           || !com.zianblk.zianutilities.neoforge.UtilitiesPermissions.allows(p, "admin.raid", true)) return;
+      if (WeeklyCrystal.missing != null && !WeeklyCrystal.missing.isEmpty()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.alert.crystal_off", "Esta versión de Raid Dens no encaja con el cristal semanal ni con el inicio automático del duelo: la raid semanal usa el pedestal. Mira el log del servidor.")));
       if (!infraReady()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
           "zianutilities.raids.alert.blocked", "Raids bloqueadas: %s. Mira el log del servidor.", String.valueOf(problem))));
       if (com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.failed()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(

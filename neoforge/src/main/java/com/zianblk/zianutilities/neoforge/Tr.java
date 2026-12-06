@@ -5,7 +5,7 @@ import net.minecraft.network.chat.MutableComponent;
 
 /** Texto traducible con el espanol de siempre como respaldo; el cliente lo resuelve con su idioma. */
 public final class Tr {
-    private static final char MARK = (char) 1, SEP = (char) 31;
+    private static final char MARK = (char) 1, SEP = (char) 31, LABEL = (char) 2, LABEL_SEP = (char) 3;
 
     private Tr() {}
 
@@ -20,10 +20,19 @@ public final class Tr {
         return c(key, es, args).getString();
     }
 
+    /** Argumento que es el nombre de un campo (su clave de idioma y su espanol): sale en el idioma del lector, no como clave interna. */
+    public static String label(String key, String es) {
+        return LABEL + key + LABEL_SEP + es;
+    }
+
+    private static Object plain(Object arg) {
+        return arg instanceof String text && !text.isEmpty() && text.charAt(0) == LABEL ? text.substring(text.indexOf(LABEL_SEP) + 1) : arg;
+    }
+
     /** Texto para viajar en un campo String de red: clave, respaldo en espanol y argumentos. */
     public static String enc(String key, String es, Object... args) {
         StringBuilder out = new StringBuilder().append(MARK).append(key).append(SEP)
-            .append(String.format(java.util.Locale.ROOT, es, args));
+            .append(String.format(java.util.Locale.ROOT, es, java.util.Arrays.stream(args).map(Tr::plain).toArray()));
         for (Object arg : args) out.append(SEP).append(arg);
         return out.toString();
     }
@@ -39,7 +48,12 @@ public final class Tr {
     public static MutableComponent dec(String text) {
         String[] parts = parse(text);
         if (parts == null) return Component.literal(text == null ? "" : text);
-        return c(parts[0], parts[1], (Object[]) java.util.Arrays.copyOfRange(parts, 2, parts.length));
+        Object[] args = new Object[parts.length - 2];
+        System.arraycopy(parts, 2, args, 0, args.length);
+        for (int i = 0; i < args.length; i++)
+            if (args[i] instanceof String a && !a.isEmpty() && a.charAt(0) == LABEL && a.indexOf(LABEL_SEP) > 0)
+                args[i] = Component.translatableWithFallback(a.substring(1, a.indexOf(LABEL_SEP)), a.substring(a.indexOf(LABEL_SEP) + 1));
+        return c(parts[0], parts[1], args);
     }
 
     public static String decS(String text) {
