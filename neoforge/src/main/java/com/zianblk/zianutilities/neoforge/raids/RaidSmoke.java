@@ -78,6 +78,13 @@ public final class RaidSmoke {
         case 11 -> {
           if (!bossReady()) { if (++waited > 300) check(false, "boss entity never spawned by session.start"); return; }
           REPORT.append("boss ready after ").append(waited).append(" ticks\n");
+          /* The tier asks for XP level 30: with 29 the challenge is refused and nothing is spent (no duel, no journal entry, no cooldown). */
+          player.experienceLevel = 29;
+          challenge();
+          check(!RaidDuelRuntime.inDuel(player.getUUID()), "minPlayerLevel 30 refuses the duel at level 29");
+          check(RaidsModule.log.unfinished().isEmpty(), "the refused duel wrote nothing in the journal");
+          check(RaidsModule.cooldowns.remainingMillis(player.getUUID(), 5, System.currentTimeMillis()) == 0, "the refused duel did not spend the attempt (no cooldown)");
+          player.experienceLevel = 30;
           challenge(); wait = 5; step = 20;
         }
         case 20 -> {
@@ -101,8 +108,10 @@ public final class RaidSmoke {
           check(RaidsModule.log.unfinished().isEmpty(), "journal ENDED written");
           check(RaidsModule.cooldowns.remainingMillis(player.getUUID(), 5, System.currentTimeMillis()) > 0, "cooldown stored for player and tier 5");
           RaidsModule.cooldowns.reset(player.getUUID(), 5);
-          step = 4;
+          check(count(Items.DIAMOND) == 2, "the won duel gave its extra prize (2 diamonds) to the online player");
+          step = 30;
         }
+        case 30 -> extraPrizes();
         case 4 -> { openRaid(); step = 41; waited = 0; }
         case 41 -> {
           if (!bossReady()) { if (++waited > 300) check(false, "boss entity never spawned (2)"); return; }
@@ -142,6 +151,35 @@ public final class RaidSmoke {
       RaidsModule.LOG.error("Raid smoke failed", failure);
       finish(false);
     }
+  }
+
+  private static int count(net.minecraft.world.item.Item item) {
+    int n = 0;
+    for (ItemStack stack : player.getInventory().items) if (stack.is(item)) n += stack.getCount();
+    return n;
+  }
+
+  /** The same win reported twice gives one prize; a full bag leaves the prize pending, and it is given once there is room. */
+  private static void extraPrizes() {
+    var table = RaidsModule.config.extraFor(5);
+    check(!table.isEmpty(), "the smoke config has extra prizes for tier 5");
+    int first = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player.getUUID(), "tier-5", 5, "smoke-den", table);
+    int second = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player.getUUID(), "tier-5", 5, "smoke-den", table);
+    check(first == 1 && second == 0, "a second event of the same win creates no second prize (" + first + "," + second + ")");
+    check(count(Items.DIAMOND) == 4, "the battle win gave exactly one more prize (diamonds=" + count(Items.DIAMOND) + ")");
+    player.getInventory().clearContent();
+    for (int i = 0; i < player.getInventory().items.size(); i++) player.getInventory().items.set(i, new ItemStack(Items.COBBLESTONE, 64));
+    int pending = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(player.getUUID(), "tier-5", 5, "smoke-full-bag", table);
+    check(pending == 1 && count(Items.DIAMOND) == 0, "with a full bag the prize is not given");
+    check(com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.unfinished(player.getUUID()) == 1, "the prize stays pending in the journal");
+    player.getInventory().items.set(0, ItemStack.EMPTY);
+    com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(player);
+    check(count(Items.DIAMOND) == 2, "making room delivers the pending prize (diamonds=" + count(Items.DIAMOND) + ")");
+    check(com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.unfinished(player.getUUID()) == 0, "nothing is left pending");
+    com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(player);
+    check(count(Items.DIAMOND) == 2, "delivering again gives nothing twice");
+    player.getInventory().clearContent();
+    step = 4;
   }
 
   /** placeNewPlayer needs a real network channel; the fixture only needs the player to be findable by UUID. */
