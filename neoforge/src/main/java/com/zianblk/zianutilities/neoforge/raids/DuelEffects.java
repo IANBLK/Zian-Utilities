@@ -23,8 +23,8 @@ import net.minecraft.world.entity.EntityType;
  */
 final class DuelEffects {
   private static final int NUMBER_TICKS = 24;
-  /** Text displays are drawn large next to a raid boss; this keeps the number about the size of a name tag. */
-  private static final float NUMBER_SCALE = 0.1F;
+  /** A glyph is 0.2 blocks tall at scale 1; raid bosses are big, so the number is made a little larger to be read from where the player stands. */
+  private static final float NUMBER_SCALE = 1.6F;
   private static final List<Number> NUMBERS = new ArrayList<>();
   private static int ticks;
 
@@ -42,7 +42,10 @@ final class DuelEffects {
     level.playSound(null, x, y, z, win ? SoundEvents.PLAYER_ATTACK_CRIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.0F, 1.0F);
     level.sendParticles(ParticleTypes.DAMAGE_INDICATOR, x, y, z, 4, 0.25, 0.25, 0.25, 0.1);
     level.sendParticles(ParticleTypes.CRIT, x, y, z, 8, 0.3, 0.3, 0.3, 0.2);
-    number(level, x, y + 0.7 + level.random.nextDouble() * 0.3, z, DuelVisuals.damageText(removedFraction, bossHealth));
+    /* In front of the boss, toward the player: at its centre the body of the boss would hide it. */
+    double dx = attacker.getX() - x, dz = attacker.getZ() - z, len = Math.max(1.0E-3, Math.sqrt(dx * dx + dz * dz));
+    double out = Math.min(boss.getBbWidth() * 0.5 + 0.4, len * 0.6);
+    number(level, x + dx / len * out + (level.random.nextDouble() - 0.5) * 0.6, boss.getY() + boss.getBbHeight() * 0.7 + level.random.nextDouble() * 0.4, z + dz / len * out, DuelVisuals.damageText(removedFraction, bossHealth));
   }
 
   /** A text_display entity: it always faces the player and is removed after a second. */
@@ -53,6 +56,7 @@ final class DuelEffects {
     tag.putString("billboard", "center");
     tag.putInt("background", 0);
     tag.putBoolean("shadow", true);
+    tag.putBoolean("see_through", true);
     tag.putFloat("view_range", 0.5F);
     ListTag pos = new ListTag();
     pos.add(DoubleTag.valueOf(x));
