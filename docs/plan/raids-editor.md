@@ -11,6 +11,6 @@ Base: main e826806. Un commit por parte.
 - [x] 7. Red + pantalla: General, Tiers, Premios extra, Semanal (lista y formulario)
 - [x] 8. Tarjeta del hub (solo OP)
 - [x] 9. Textos es_es / es_mx / en_us
-- [ ] 10. `gradlew build --rerun-tasks`, banco Youer (smokes R1/R2 y pase), guion de cliente y capturas
+- [x] 10. `gradlew build --rerun-tasks`, banco Youer (smokes R1/R2 y pase), guion de cliente y capturas
 
 Decisiones: los premios extra son una lista con pesos de la que se sortea UNO por victoria (como el sorteo extra del pase; por eso no admite «premio aleatorio» anidado). Una victoria = daño requerido alcanzado (duelo) o victoria (batalla de Raid Dens).
