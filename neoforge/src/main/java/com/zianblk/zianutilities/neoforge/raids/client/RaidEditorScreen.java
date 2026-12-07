@@ -291,7 +291,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private int controlX() { return left() + LABEL_W; }
 
   private static String coord(JsonElement e) {
-    return e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber() ? "?" : num(Math.round(e.getAsDouble()));
+    return e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber() ? "?" : num((long) e.getAsDouble());
   }
 
   /** The entrance in one row: «Entrada: Mundo normal · 123, -60, -45» and the button that takes the OP's own place; the exact numbers are in the tooltip. */
