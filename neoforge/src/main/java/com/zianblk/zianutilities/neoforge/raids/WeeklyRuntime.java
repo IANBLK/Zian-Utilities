@@ -702,8 +702,7 @@ final class WeeklyRuntime {
     BlockPos pos = BlockPos.containing(e.x(), e.y(), e.z());
     try {
       level.getChunkAt(pos);
-      ensureCrystal(level, pos);
-      return crystalOk ? "OK" : "WAITING";
+      return ensureCrystal(level, pos) == WeeklyCrystal.Status.WAITING ? "WAITING" : "OK";
     } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
       RaidsModule.LOG.error("Weekly crystal could not be placed after the editor saved", failure);
       return "ERROR";
@@ -712,13 +711,13 @@ final class WeeklyRuntime {
 
   static String entranceText() {
     var e = config.entrance();
-    return String.format(Locale.ROOT, "%s %.1f %.1f %.1f", e.dimension(), e.x(), e.y(), e.z());
+    return String.format(Locale.ROOT, "%.1f %.1f %.1f", e.x(), e.y(), e.z());
   }
 
   /** Crystal mode: the pedestal boss is gone, an old crystal elsewhere (the entrance moved) is removed, and the crystal of the week stands at the entrance. */
-  private static void ensureCrystal(ServerLevel level, BlockPos pos) throws ReflectiveOperationException {
+  private static WeeklyCrystal.Status ensureCrystal(ServerLevel level, BlockPos pos) throws ReflectiveOperationException {
     if (live != null && !busy()) retire();
-    if (!level.isLoaded(pos)) { crystalOk = false; return; }
+    if (!level.isLoaded(pos)) { crystalOk = false; return WeeklyCrystal.Status.UNLOADED; }
     if (live == null) sweepOrphans(level, pos);
     if (crystalPos != null && crystalDim != null && (!crystalPos.equals(pos) || crystalDim != level.dimension())) removeOldCrystal();
     RaidBoss boss = bossFor(active, state.week.weekNumber());
@@ -726,6 +725,7 @@ final class WeeklyRuntime {
     var status = WeeklyCrystal.ensure(level, pos, boss);
     crystalOk = status == WeeklyCrystal.Status.OK;
     if (status != WeeklyCrystal.Status.UNLOADED && status != WeeklyCrystal.Status.WAITING) { crystalPos = pos.immutable(); crystalDim = level.dimension(); }
+    return status;
   }
 
   private static void removeOldCrystal() {
