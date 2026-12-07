@@ -11,6 +11,7 @@ import com.zianblk.zianutilities.neoforge.client.ZianTheme;
 import com.zianblk.zianutilities.neoforge.pase.RewardStacks;
 import com.zianblk.zianutilities.neoforge.raids.RaidEditorChecks;
 import com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork;
+import com.zianblk.zianutilities.neoforge.raids.RaidUnits;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -49,7 +50,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private RaidEditorNetwork.State state;
   private JsonObject raids, weekly;
   private int tab, tier = 5, scroll, formIdx = -1, lastFile = -1;
-  private boolean inRewards;
+  private boolean inRewards, advanced, closeArmed, dragging;
   private Picker picker = Picker.NONE;
   private boolean noticeLive = true;
   private String localNotice, badPath = "", query = "", command = "", noticeFull = "";
@@ -202,9 +203,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.timeLimitSeconds", "Tiempo límite (s)"), h("timeLimitSeconds", "Segundos que dura el duelo (10 a 3.600). Ej.: 240"), t, "timeLimitSeconds", p + "timeLimitSeconds", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossHealth", "Vida del jefe"), h("bossHealth", "Vida del jefe en el duelo. Ej.: 400"), t, "bossHealth", p + "bossHealth", false));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossDamage", "Daño del jefe"), h("bossDamage", "Daño de cada golpe del jefe, en puntos de vida (0,5 a 1.000). Ej.: 6"), t, "bossDamage", p + "bossDamage", false));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (ticks)"), h("attackIntervalTicks", "Ticks entre un ataque y el siguiente (20 ticks = 1 s). Ej.: 50"), t, "attackIntervalTicks", p + "attackIntervalTicks", true));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.telegraphTicks", "Aviso del ataque (ticks)"), h("telegraphTicks", "Ticks que se ve la zona marcada antes de golpear. Ej.: 20"), t, "telegraphTicks", p + "telegraphTicks", true));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.maxDamagePerHitFraction", "Tope de golpe del jugador"), h("maxDamagePerHitFraction", "Fracción máxima de la vida del jefe que quita un solo golpe (0 a 1). Ej.: 0,15"), t, "maxDamagePerHitFraction", p + "maxDamagePerHitFraction", false));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (s)"), h("attackIntervalTicks", "Segundos entre un ataque del jefe y el siguiente, con un decimal (0,5 a 60). Ej.: 2,5"), t, "attackIntervalTicks", p + "attackIntervalTicks", true, RaidUnits.SECONDS));
+    if (advanced) {
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.telegraphTicks", "Aviso del ataque (s)"), h("telegraphTicks", "Segundos que se ve la zona marcada antes de golpear (0,25 a 10). Ej.: 1"), t, "telegraphTicks", p + "telegraphTicks", true, RaidUnits.SECONDS));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.maxDamagePerHitFraction", "Tope de golpe del jugador (%)"), h("maxDamagePerHitFraction", "Porcentaje máximo de la vida del jefe que quita un solo golpe (0,1 a 100). Ej.: 15"), t, "maxDamagePerHitFraction", p + "maxDamagePerHitFraction", false, RaidUnits.PERCENT));
+    }
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.cooldownMinutes", "Espera entre intentos (min)"), h("cooldownMinutes", "Minutos que debe esperar un jugador para repetir este tier; 0 = sin espera. Ej.: 60"), t, "cooldownMinutes", p + "cooldownMinutes", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minPlayerLevel", "Nivel de XP mínimo"), h("minPlayerLevel", "Nivel de experiencia vanilla que pide el duelo; 0 = sin requisito. Se comprueba al empezar y no gasta el intento. Ej.: 30"), t, "minPlayerLevel", p + "minPlayerLevel", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minArmor", "Armadura mínima"), h("minArmor", "Puntos de armadura que pide el duelo (una armadura de diamante completa son 20); 0 = sin requisito. Ej.: 12"), t, "minArmor", p + "minArmor", true));
@@ -349,8 +352,34 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     return b;
   }
 
-  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) {
-    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, show(o.get(key)), v -> put(o, key, v, integer)));
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) { return numRow(label, help, o, key, path, integer, RaidUnits.PLAIN); }
+
+  /** A number field in the unit the OP reads (seconds, percent); the JSON keeps ticks and fractions. */
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) {
+    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.get(key), unit), v -> put(o, key, v, integer, unit)));
+  }
+
+  private static String shown(JsonElement e, RaidUnits unit) {
+    if (unit == RaidUnits.PLAIN || e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) return show(e);
+    return unit.show(e.getAsDouble());
+  }
+
+  /** Like {@link #put(JsonObject, String, String, boolean)} for a value typed in seconds or percent: it is stored as ticks or as a fraction. */
+  private static void put(JsonObject o, String key, String text, boolean integer, RaidUnits unit) {
+    if (unit == RaidUnits.PLAIN) {
+      put(o, key, text, integer);
+      return;
+    }
+    String t = text.trim().replace(',', '.');
+    try {
+      double d = Double.parseDouble(t);
+      if (Double.isNaN(d) || Double.isInfinite(d)) throw new NumberFormatException();
+      double stored = unit.store(d);
+      if (stored == Math.rint(stored) && Math.abs(stored) < 1e15) o.addProperty(key, (long) stored);
+      else o.addProperty(key, stored);
+    } catch (NumberFormatException notANumber) {
+      put(o, key, text, integer);
+    }
   }
 
   private Row textRow(String label, String help, JsonObject o, String key, String path, int max) { return textRow(label, help, o, key, path, max, null); }

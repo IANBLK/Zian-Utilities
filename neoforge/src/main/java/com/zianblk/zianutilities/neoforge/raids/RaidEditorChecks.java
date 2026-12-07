@@ -65,7 +65,10 @@ public final class RaidEditorChecks {
   }
 
   /** The number at {@code key} (or NaN when absent or wrong, after reporting). {@code integer} refuses decimals; absent keys are fine (they read as the default). */
-  static double number(JsonObject o, String key, String path, double lo, double hi, boolean integer, List<Issue> out) {
+  static double number(JsonObject o, String key, String path, double lo, double hi, boolean integer, List<Issue> out) { return number(o, key, path, lo, hi, integer, RaidUnits.PLAIN, out); }
+
+  /** Same, with the limits written in the unit the OP sees (seconds, percent) while the JSON keeps ticks and fractions. */
+  static double number(JsonObject o, String key, String path, double lo, double hi, boolean integer, RaidUnits unit, List<Issue> out) {
     if (o == null || !o.has(key)) return Double.NaN;
     JsonElement e = o.get(key);
     if (!e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) {
@@ -78,7 +81,7 @@ public final class RaidEditorChecks {
       return Double.NaN;
     }
     if (!(v >= lo && v <= hi)) {
-      out.add(new Issue(path, ERR_RANGE, ES_RANGE, List.of(field(key), fmt(lo), fmt(hi))));
+      out.add(new Issue(path, ERR_RANGE, ES_RANGE, List.of(field(key), unit == RaidUnits.PLAIN ? fmt(lo) : unit.show(lo), unit == RaidUnits.PLAIN ? fmt(hi) : unit.show(hi))));
       return Double.NaN;
     }
     return v;
@@ -105,9 +108,9 @@ public final class RaidEditorChecks {
     number(o, "timeLimitSeconds", path + ".timeLimitSeconds", 10, 3600, true, out);
     number(o, "bossHealth", path + ".bossHealth", 1, 1_000_000, false, out);
     number(o, "bossDamage", path + ".bossDamage", 0.5, 1000, false, out);
-    number(o, "attackIntervalTicks", path + ".attackIntervalTicks", 10, 1200, true, out);
-    number(o, "telegraphTicks", path + ".telegraphTicks", 5, 200, true, out);
-    number(o, "maxDamagePerHitFraction", path + ".maxDamagePerHitFraction", 0.001, 1, false, out);
+    number(o, "attackIntervalTicks", path + ".attackIntervalTicks", 10, 1200, true, RaidUnits.SECONDS, out);
+    number(o, "telegraphTicks", path + ".telegraphTicks", 5, 200, true, RaidUnits.SECONDS, out);
+    number(o, "maxDamagePerHitFraction", path + ".maxDamagePerHitFraction", 0.001, 1, false, RaidUnits.PERCENT, out);
     if (cooldown) number(o, "cooldownMinutes", path + ".cooldownMinutes", 0, 525_600, true, out);
     number(o, "minPlayerLevel", path + ".minPlayerLevel", 0, 1000, true, out);
     number(o, "minArmor", path + ".minArmor", 0, 40, true, out);
