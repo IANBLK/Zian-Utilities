@@ -52,13 +52,30 @@ final class RaidDensEvents {
     var pick = reroll(now);
     if (pick.isEmpty()) {
       level.setBlock(pos, state.setValue(RaidCrystalBlock.ACTIVE, false), 2);
-      RaidsModule.LOG.warn("[ZIAN-AUDIT] saved raid crystal at {} switched off: no boss of its tier is allowed by the generation filter", pos);
+      noBoss(pos.toString());
       return;
     }
     RaidBoss boss = pick.get();
     crystal.setRaidBoss(boss.getId(), level.getGameTime());
     level.setBlock(pos, state.setValue(RaidCrystalBlock.RAID_TIER, boss.getTier()).setValue(RaidCrystalBlock.RAID_TYPE, boss.getType()).setValue(RaidCrystalBlock.IS_ADVENTURE, boss.isAdventure()), 2);
     RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} got boss {} (the previous one belongs to a closed generation)", pos, boss.getId());
+  }
+
+  private static int noBossCount;
+  private static final java.util.Set<String> noBossExamples = new java.util.LinkedHashSet<>();
+  private static long noBossSince;
+
+  /** One summary line per minute at most (how many crystals and a few examples), never one line per crystal. */
+  private static synchronized void noBoss(String example) {
+    noBossCount++;
+    if (noBossExamples.size() < 3) noBossExamples.add(example);
+    long now = System.currentTimeMillis();
+    if (noBossSince == 0) noBossSince = now;
+    if (now - noBossSince < 60_000) return;
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] {} raid crystals were left without a boss in the last minute: every boss of their tier belongs to a closed generation (e.g. {})", noBossCount, noBossExamples);
+    noBossCount = 0;
+    noBossExamples.clear();
+    noBossSince = now;
   }
 
   static void install() {
@@ -70,7 +87,7 @@ final class RaidDensEvents {
       else {
         /* Raid Dens leaves the crystal without a boss when the event ends empty; the next refresh draws again. */
         event.setRaid(null);
-        RaidsModule.LOG.warn("[ZIAN-AUDIT] raid crystal left without a boss: every boss of the tier of {} belongs to a closed generation", drawn.getId());
+        noBoss(drawn.getId().toString());
       }
     });
     RaidEvents.RAID_DEN_LOAD.subscribe(Priority.NORMAL, event -> {
