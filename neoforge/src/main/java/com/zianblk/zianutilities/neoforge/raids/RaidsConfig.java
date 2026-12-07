@@ -39,6 +39,9 @@ public record RaidsConfig(
   /** The generation filter depends only on respectGenerationFilter (never on the duel switch); a config that did not load keeps it on. */
   static boolean filterApplies(RaidsConfig config, boolean serverUp) { return serverUp && (config == null || config.respectGenerationFilter()); }
 
+  /** True when no generation is open at all: Generation Control was never set up and the raids are not filtered. */
+  static boolean noGenerationOpen(com.zianblk.zianutilities.core.generation.GenerationState state) { return state.getEnabled().isEmpty(); }
+
   public DuelParams paramsFor(int tier) {
     return tiers.getOrDefault(tier, DuelParams.defaults(tier));
   }

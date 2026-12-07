@@ -90,6 +90,8 @@ public final class RaidsModule {
           || !com.zianblk.zianutilities.neoforge.UtilitiesPermissions.allows(p, "admin.raid", true)) return;
       if (WeeklyCrystal.missing != null && !WeeklyCrystal.missing.isEmpty()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
           "zianutilities.raids.alert.crystal_off", "Esta versión de Raid Dens no encaja con el cristal semanal ni con el inicio automático del duelo: la raid semanal usa el pedestal. Mira el log del servidor.")));
+      if (RaidGenerationFilter.unconfigured()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.alert.filter_unconfigured", "Filtro de generación sin configurar: las raids no se filtran.")));
       if (!infraReady()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
           "zianutilities.raids.alert.blocked", "Raids bloqueadas: %s. Mira el log del servidor.", String.valueOf(problem))));
       if (com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.failed()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(

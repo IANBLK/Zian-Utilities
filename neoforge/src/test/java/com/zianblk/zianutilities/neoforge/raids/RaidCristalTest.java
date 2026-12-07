@@ -41,6 +41,12 @@ class RaidCristalTest {
         assertFalse(RaidsConfig.filterApplies(off, false), "no server, nothing to ask");
     }
 
+    @Test void aServerWithNoGenerationOpenDoesNotFilterRaids() {
+        var none = com.zianblk.zianutilities.core.generation.GenerationState.Companion.none();
+        assertTrue(RaidsConfig.noGenerationOpen(none));
+        assertFalse(RaidsConfig.noGenerationOpen(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all()));
+    }
+
     @Test void editorErrorNamesTheFieldNotTheKey() {
         var doc = JsonParser.parseString("{\"enabled\":true,\"raids\":[{\"id\":\"a\",\"displayName\":\"A\",\"mode\":\"DUEL\",\"boss\":{\"pokemon\":{\"species\":\"\"},\"raid_tier\":\"TIER_FIVE\",\"raid_type\":\"FIRE\"}}]}").getAsJsonObject();
         var issue = RaidEditorChecks.weekly(doc).stream().filter(i -> i.path().endsWith("species")).findFirst().orElseThrow();
