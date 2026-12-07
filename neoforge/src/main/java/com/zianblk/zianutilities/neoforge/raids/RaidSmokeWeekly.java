@@ -550,6 +550,8 @@ public final class RaidSmokeWeekly {
   // ---------------------------------------------------------------- phase 6: screenshots with a real client
 
   private static int shotsSince = -1, shotsHits;
+  private static float minHealth = 1000F;
+  private static boolean receipt;
 
   private static void phaseSix() throws Exception {
     switch (step) {
@@ -576,6 +578,13 @@ public final class RaidSmokeWeekly {
         step = 3;
       }
       case 3 -> {
+        minHealth = Math.min(minHealth, p1.getHealth());
+        if (shotsHits >= 16 && !receipt && (age % 25 == 0) && shotsHits * 25 + 200 < age - shotsSince) {
+          receipt = true;
+          boolean dropped = minHealth < p1.getMaxHealth();
+          try { Files.writeString(Path.of("raids-smoke-weekly-6.txt"), (dropped ? "PASS" : "FAIL") + "\nplayer health min=" + minHealth + " of " + p1.getMaxHealth() + " (the boss must hurt a player who does not dodge)\n"); } catch (Exception ignored) { }
+          RaidsModule.LOG.info("[SHOTS] player health min={} max={} dropped={}", minHealth, p1.getMaxHealth(), dropped);
+        }
         if (age % 25 != 0 || shotsHits >= 16) return;
         var session = WeeklyRuntime.sessionOf(p1.getUUID());
         if (session == null || session.getActive() == null || session.getActive().getBossEntity() == null) return;

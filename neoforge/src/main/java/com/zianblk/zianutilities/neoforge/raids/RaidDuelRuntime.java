@@ -568,8 +568,21 @@ public final class RaidDuelRuntime {
     level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + 0.5, c.z, 6, s.radius() / 3, 0.2, s.radius() / 3, 0);
     level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0F, 1.2F);
     double dx = p.getX() - c.x, dz = p.getZ() - c.z;
-    if (dx * dx + dz * dz <= s.radius() * s.radius() && Math.abs(p.getY() - c.y) < 3.0)
-      p.hurt(level.damageSources().mobAttack(d.boss), (float) s.damage());
+    boolean reached = dx * dx + dz * dz <= s.radius() * s.radius() && Math.abs(p.getY() - c.y) < 3.0;
+    float before = p.getHealth();
+    boolean hurt = false;
+    float damage = (float) s.damage();
+    if (reached) {
+      var source = level.damageSources().mobAttack(d.boss);
+      if (d.arena) {
+        /* Raid Dens (player_invulnerability) refuses every damage to a player in its dimension unless the source bypasses invulnerability.
+           The duel's own hits go through such a source, with the armor already applied, so nothing else of Raid Dens becomes able to hurt the player. */
+        damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
+        source = level.damageSources().fellOutOfWorld();
+      }
+      hurt = p.hurt(source, damage);
+    }
+    RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}", s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
   }
 
   private static void hit(Duel d, ServerPlayer p, float rawDamage) {
