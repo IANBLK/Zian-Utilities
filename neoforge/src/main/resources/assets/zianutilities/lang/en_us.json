@@ -683,6 +683,7 @@
   "zianutilities.raids.weekly.err.not_queued": "You are not in the weekly raid queue.",
   "zianutilities.raids.weekly.err.recovering": "The boss is recovering; try again in a few seconds.",
   "zianutilities.raids.weekly.err.not_turn": "It is not your turn in the weekly raid.",
+  "death.attack.zianutilities.raid_boss": "%1$s was defeated by the raid boss",
   "zianutilities.raids.alert.crystal_off": "This Raid Dens version does not match the weekly crystal or the automatic duel start: the weekly raid uses its pedestal. Check the server log.",
   "zianutilities.raids.jade.duel": "⚔ PvP raid (duel)",
   "zianutilities.raids.jade.duel_sub": "Melee combat against the Pokémon",

@@ -683,6 +683,7 @@
   "zianutilities.raids.weekly.err.not_queued": "No estás en la cola de la raid semanal.",
   "zianutilities.raids.weekly.err.recovering": "El jefe se está recuperando; vuelve a intentarlo en unos segundos.",
   "zianutilities.raids.weekly.err.not_turn": "No es tu turno en la raid semanal.",
+  "death.attack.zianutilities.raid_boss": "%1$s fue derrotado por el jefe de la raid",
   "zianutilities.raids.alert.crystal_off": "Esta versión de Raid Dens no encaja con el cristal semanal ni con el inicio automático del duelo: la raid semanal usa el pedestal. Mira el log del servidor.",
   "zianutilities.raids.jade.duel": "⚔ Raid PvP (duelo)",
   "zianutilities.raids.jade.duel_sub": "Combate cuerpo a cuerpo contra el Pokémon",

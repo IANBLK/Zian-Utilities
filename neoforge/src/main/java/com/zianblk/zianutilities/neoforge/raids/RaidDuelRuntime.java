@@ -244,7 +244,7 @@ public final class RaidDuelRuntime {
 
   // ---------------------------------------------------------------- start
 
-  /** Called from the mixin at the head of RaidChallengePacket.handleServer. True means the packet is handled here. */
+  /** Called from the mixin at the head of RaidChallengePacket.handle. True means the packet is handled here. */
   public static boolean intercept(RaidChallengePacket packet, ServerPlayer player) {
     try {
       if (!(player.level().getEntity(packet.targetedEntityId()) instanceof PokemonEntity boss)) return pass("target is not a Pokemon entity");
@@ -560,6 +560,8 @@ public final class RaidDuelRuntime {
     }
   }
 
+  static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> RAID_BOSS_DAMAGE = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE, net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("zianutilities", "raid_boss"));
+
   private static void strike(Duel d, ServerPlayer p, DuelEngine.Strike s) {
     Vec3 c = d.strikeCenter;
     d.strikeCenter = null;
@@ -572,14 +574,14 @@ public final class RaidDuelRuntime {
     float before = p.getHealth();
     boolean hurt = false;
     float damage = (float) s.damage();
-    if (reached) {
-      var source = level.damageSources().mobAttack(d.boss);
-      if (d.arena) {
-        /* Raid Dens (player_invulnerability) refuses every damage to a player in its dimension unless the source bypasses invulnerability.
-           The duel's own hits go through such a source, with the armor already applied, so nothing else of Raid Dens becomes able to hurt the player. */
-        damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
-        source = level.damageSources().fellOutOfWorld();
-      }
+    /* Creative and spectator players take nothing, as with any mob. */
+    if (reached && !p.isCreative() && !p.isSpectator()) {
+      /* Raid Dens (player_invulnerability) refuses every damage to a player in its dimension unless the source bypasses invulnerability.
+         The duel's own damage has its own type (zianutilities:raid_boss, tagged bypasses_invulnerability and bypasses_armor), with the armor applied here,
+         so nothing else of Raid Dens becomes able to hurt the player. */
+      var type = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(RAID_BOSS_DAMAGE);
+      var source = new net.minecraft.world.damagesource.DamageSource(type, d.boss, d.boss);
+      damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
       hurt = p.hurt(source, damage);
     }
     RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}", s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
