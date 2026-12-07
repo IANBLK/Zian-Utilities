@@ -688,6 +688,33 @@ final class WeeklyRuntime {
     if (ticks >= spawnNotBefore) spawn(level);
   }
 
+  /**
+   * After the editor saved the weekly file: puts the crystal at the (new) entrance now, loading the chunk, and says what stands in the way.
+   * Codes: OK (placed or already there), WAITING (players inside the old one), NOT_READY, FILTER, PEDESTAL, NO_DIMENSION, ERROR.
+   */
+  static String placeNow() {
+    if (!ready()) return "NOT_READY";
+    if (filterBlocked) return "FILTER";
+    if (!crystalMode()) return "PEDESTAL";
+    ServerLevel level = level();
+    if (level == null) return "NO_DIMENSION";
+    var e = config.entrance();
+    BlockPos pos = BlockPos.containing(e.x(), e.y(), e.z());
+    try {
+      level.getChunkAt(pos);
+      ensureCrystal(level, pos);
+      return crystalOk ? "OK" : "WAITING";
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.error("Weekly crystal could not be placed after the editor saved", failure);
+      return "ERROR";
+    }
+  }
+
+  static String entranceText() {
+    var e = config.entrance();
+    return String.format(Locale.ROOT, "%s %.1f %.1f %.1f", e.dimension(), e.x(), e.y(), e.z());
+  }
+
   /** Crystal mode: the pedestal boss is gone, an old crystal elsewhere (the entrance moved) is removed, and the crystal of the week stands at the entrance. */
   private static void ensureCrystal(ServerLevel level, BlockPos pos) throws ReflectiveOperationException {
     if (live != null && !busy()) retire();
