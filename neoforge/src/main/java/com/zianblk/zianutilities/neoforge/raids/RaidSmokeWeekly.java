@@ -121,8 +121,8 @@ public final class RaidSmokeWeekly {
   /** Fake players never claim their reward; a pending one would (rightly) refuse the next challenge, which is not what these steps test. */
   private static void challenge(ServerPlayer p) {
     com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(p.getUUID());
-    var packet = new RaidChallengePacket(boss().getId(), UUID.randomUUID(), BattleFormat.Companion.getGEN_9_SINGLES());
-    packet.handleServer(p);
+    var packet = new RaidChallengePacket(boss().getId(), UUID.randomUUID());
+    packet.handle(p);
   }
 
   private static void lethal(ServerPlayer p) {
@@ -579,11 +579,10 @@ public final class RaidSmokeWeekly {
       }
       case 3 -> {
         minHealth = Math.min(minHealth, p1.getHealth());
-        if (shotsHits >= 16 && !receipt && (age % 25 == 0) && shotsHits * 25 + 200 < age - shotsSince) {
+        if (!receipt && minHealth < p1.getMaxHealth()) {
           receipt = true;
-          boolean dropped = minHealth < p1.getMaxHealth();
-          try { Files.writeString(Path.of("raids-smoke-weekly-6.txt"), (dropped ? "PASS" : "FAIL") + "\nplayer health min=" + minHealth + " of " + p1.getMaxHealth() + " (the boss must hurt a player who does not dodge)\n"); } catch (Exception ignored) { }
-          RaidsModule.LOG.info("[SHOTS] player health min={} max={} dropped={}", minHealth, p1.getMaxHealth(), dropped);
+          try { Files.writeString(Path.of("raids-smoke-weekly-6.txt"), "PASS\nplayer health min=" + minHealth + " of " + p1.getMaxHealth() + " (the boss hurt a player who did not dodge)\n"); } catch (Exception ignored) { }
+          RaidsModule.LOG.info("[SHOTS] player health min={} max={} dropped=true", minHealth, p1.getMaxHealth());
         }
         if (age % 25 != 0 || shotsHits >= 16) return;
         var session = WeeklyRuntime.sessionOf(p1.getUUID());

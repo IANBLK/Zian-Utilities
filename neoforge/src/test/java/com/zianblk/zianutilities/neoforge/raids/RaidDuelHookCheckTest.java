@@ -11,11 +11,11 @@ import org.junit.jupiter.api.Test;
 
 class RaidDuelHookCheckTest {
     static class Hooked implements RaidDuelHooked {
-        public void handleServer(ServerPlayer player) {}
+        public void handle(ServerPlayer player) {}
     }
 
     static class Moved implements RaidDuelHooked {
-        public void handleServer(ServerPlayer player, int extra) {}
+        public void handle(ServerPlayer player, int extra) {}
     }
 
     @Test void reportsNothingWhenMarkerAndMethodArePresent() {
@@ -24,11 +24,11 @@ class RaidDuelHookCheckTest {
     }
 
     @Test void reportsMarkerAndMethodWhenAbsent() {
-        assertEquals(List.of("mixin", "handleServer(ServerPlayer)"), RaidDuelHookCheck.missing(Object.class));
+        assertEquals(List.of("mixin", "handle(ServerPlayer)"), RaidDuelHookCheck.missing(Object.class));
     }
 
     @Test void aChangedSignatureIsReportedEvenWithTheMarker() {
-        assertEquals(List.of("handleServer(ServerPlayer)"), RaidDuelHookCheck.missing(Moved.class));
+        assertEquals(List.of("handle(ServerPlayer)"), RaidDuelHookCheck.missing(Moved.class));
     }
 
     @Test void throwsInsteadOfWarning() {

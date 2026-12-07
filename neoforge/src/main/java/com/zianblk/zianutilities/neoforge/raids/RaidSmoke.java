@@ -234,9 +234,9 @@ public final class RaidSmoke {
   }
 
   private static void challenge() {
-    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID(), BattleFormat.Companion.getGEN_9_SINGLES());
+    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID());
     check(((Object) packet) instanceof RaidDuelHooked, "RaidChallengePacket carries the hook marker");
-    packet.handleServer(player);
+    packet.handle(player);
   }
 
   private static void pendingReward() throws Exception {
