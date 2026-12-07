@@ -518,19 +518,9 @@ public final class RaidSmokeWeekly {
         check(level.getBlockState(entrancePos()).getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.ACTIVE), "the crystal of the admin or the weekly raid is not touched by the filter");
         level.removeBlock(den, false);
         new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server).save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
-        p1 = fake("SmokeP1", ID1);
-        com.necro.raid.dens.common.raids.helpers.RaidHelper.REWARD_QUEUE.remove(ID1);
-        p1.moveTo(entrancePos().getX() + 0.5, entrancePos().getY() + 1, entrancePos().getZ() + 2.5);
-        var hit = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(entrancePos()), net.minecraft.core.Direction.UP, entrancePos(), false);
-        try {
-          var result = entranceLevel().getBlockState(entrancePos()).useWithoutItem(entranceLevel(), p1, hit);
-          REPORT.append("INFO use of the crystal: ").append(result).append('\n');
-          step = 8;
-        } catch (NullPointerException noChannel) {
-          /* Raid Dens sends packets through the netty channel of the player, which a fake player does not have: the real flow is the weekly6 client run. */
-          REPORT.append("INFO the arena entry needs a real connection (").append(noChannel.getMessage()).append("); checked with weekly6 and a real client\n");
-          finish(true);
-        }
+        /* Entering the arena needs the netty channel of a real player (Raid Dens sends packets through it): that part is the weekly6 run with a real client. */
+        REPORT.append("INFO the arena entry is checked with weekly6 and a real client\n");
+        finish(true);
       }
       case 8 -> {
         if (!until(RaidDuelRuntime.inDuel(ID1), 1200, "the duel to start by itself in the arena")) return;
