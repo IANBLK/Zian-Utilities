@@ -78,6 +78,8 @@ final class DuelFx {
     var level = boss.level();
     var moved = boss.getBoundingBox().move(to.subtract(from));
     if (!level.noCollision(boss, moved)) return null;
+    /* A wall between the boss and the zone: the body fits at the end but the way there is blocked. */
+    if (level.clip(new net.minecraft.world.level.ClipContext(from.add(0, 0.5, 0), to.add(0, 0.5, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, boss)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) return null;
     if (level.getBlockState(BlockPos.containing(to.x, to.y - 0.5, to.z)).isAir()) return null;
     if (!level.getEntitiesOfClass(Player.class, moved.inflate(0.4)).isEmpty()) return null;
     return to;
