@@ -54,6 +54,14 @@ class AttackFxTest {
         assertFalse(AttackFx.crossedHalf(0.9, 0.6));
     }
 
+    @Test void aLongWarningKeepsTheZoneVisibleAndTheBurstReserved() {
+        assertEquals(24, AttackFx.ringPoints(20));
+        assertEquals(14, AttackFx.ringPoints(40));
+        assertEquals(6, AttackFx.ringPoints(200));
+        assertTrue(AttackFx.ringPoints(5) <= 24 && AttackFx.ringPoints(5) >= 6);
+        for (int t = 5; t <= 200; t += 5) assertTrue(AttackFx.ringPoints(t) * (t / 4 + 1) + AttackFx.BURST <= AttackFx.PARTICLES_PER_ATTACK || AttackFx.ringPoints(t) == 6, "t=" + t);
+    }
+
     @Test void theParticleBudgetAndRangeAreBounded() {
         assertTrue(AttackFx.PARTICLES_PER_ATTACK <= 200);
         assertEquals(48.0, AttackFx.RANGE);

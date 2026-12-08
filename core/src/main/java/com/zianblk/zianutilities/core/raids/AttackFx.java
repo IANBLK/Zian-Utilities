@@ -17,6 +17,8 @@ public final class AttackFx {
 
   /** The most particles one attack (ring, burst) may send; each is sent only to players closer than {@link #RANGE} blocks. */
   public static final int PARTICLES_PER_ATTACK = 180;
+  /** Kept for the burst at the strike, so a long warning never uses it up. */
+  public static final int BURST = 24;
   public static final double RANGE = 48;
   public static final String DEFAULT_PARTICLE = "minecraft:crit";
 
@@ -27,6 +29,11 @@ public final class AttackFx {
       Map.entry("flying", "minecraft:cloud"), Map.entry("psychic", "minecraft:end_rod"), Map.entry("normal", "minecraft:poof"));
 
   private AttackFx() {}
+
+  /** Points of each ring of a warning of this many ticks (one ring every 4 ticks): the budget minus the burst shared among the rings, between 6 (the zone always shows up to the strike) and 24. */
+  public static int ringPoints(int telegraphTicks) {
+    return Math.max(6, Math.min(24, (PARTICLES_PER_ATTACK - BURST) / (Math.max(0, telegraphTicks) / 4 + 1)));
+  }
 
   /** Odd attacks are melee (the boss lunges at the marked zone), even ones are area attacks (it stays and fires). */
   public static Kind kindOf(int attackNo) { return attackNo % 2 == 1 ? Kind.MELEE : Kind.AREA; }

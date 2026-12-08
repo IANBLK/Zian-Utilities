@@ -88,7 +88,7 @@ public final class RaidDuelRuntime {
     Vec3 strikeCenter;
     /** Attack effects: the boss particle (resolved once), what is left of the particle budget of this attack, the half-health cry and the lunge back. */
     net.minecraft.core.particles.ParticleOptions fxParticle;
-    int particlesLeft;
+    int ringPoints = 12;
     boolean cried50;
     Vec3 lungeBack;
     int lungeBackAt;
@@ -560,7 +560,7 @@ public final class RaidDuelRuntime {
     returnFromLunge(d);
     face(d, p);
     d.attackKind = AttackFx.kindOf(t.attackNo());
-    d.particlesLeft = AttackFx.PARTICLES_PER_ATTACK;
+    d.ringPoints = AttackFx.ringPoints(t.delayTicks());
     if (d.params.attackAnimations()) DuelFx.animate(d.boss, AttackFx.animations(d.attackKind));
     d.strikeCenter = target;
     d.telegraphLeft = t.delayTicks();
@@ -585,9 +585,7 @@ public final class RaidDuelRuntime {
   private static void ring(Duel d) {
     if (d.strikeCenter == null || !(d.boss.level() instanceof ServerLevel level)) return;
     if (d.params.attackAnimations()) {
-      int count = Math.min(24, Math.max(12, (int) (d.telegraphRadius * 6)));
-      if (d.particlesLeft < count) return;
-      d.particlesLeft -= count;
+      int count = d.ringPoints;
       if (d.fxParticle == null) d.fxParticle = DuelFx.particleOf(d.boss);
       var watchers = DuelFx.watchers(level, d.strikeCenter);
       if (watchers.isEmpty()) return;
@@ -629,14 +627,15 @@ public final class RaidDuelRuntime {
       damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
       hurt = p.hurt(source, damage);
     }
-    RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}", s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
+    var line = "[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}";
+    if (reached) RaidsModule.LOG.info(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
+    else RaidsModule.LOG.debug(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
   }
 
   /** The burst of the boss type at the zone (inside the budget of the attack) and, for a melee attack, the short lunge toward it. */
   private static void strikeFx(Duel d, ServerPlayer p, ServerLevel level, Vec3 c, double radius) {
-    int count = Math.min(24, d.particlesLeft);
-    if (count > 0) {
-      d.particlesLeft -= count;
+    int count = AttackFx.BURST;
+    {
       if (d.fxParticle == null) d.fxParticle = DuelFx.particleOf(d.boss);
       var watchers = DuelFx.watchers(level, c);
       if (!watchers.isEmpty()) DuelFx.particle(level, watchers, d.fxParticle, c.x, c.y + 0.4, c.z, count, radius / 2);
