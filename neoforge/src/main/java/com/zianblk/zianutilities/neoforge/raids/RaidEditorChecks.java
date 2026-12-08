@@ -53,7 +53,7 @@ public final class RaidEditorChecks {
   static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
       "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
       "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
-      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter");
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations");
 
   /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
   static String field(String key) {
@@ -172,6 +172,7 @@ public final class RaidEditorChecks {
         if (!e.getValue().isJsonObject()) continue;
         JsonObject t = e.getValue().getAsJsonObject();
         duel(t, "tier." + e.getKey(), e.getKey(), true, out);
+        bool(t, "attackAnimations", "tier." + e.getKey() + ".attackAnimations", out);
         extra(t, "tier." + e.getKey() + ".extra", out);
       }
     return out;

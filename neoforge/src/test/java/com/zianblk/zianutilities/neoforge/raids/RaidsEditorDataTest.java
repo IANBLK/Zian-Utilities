@@ -22,7 +22,7 @@ class RaidsEditorDataTest {
         assertEquals(0, v1.paramsFor(6).minPlayerLevel());
         assertTrue(v1.extraFor(6).isEmpty());
         var text = v1.toJson();
-        assertTrue(text.contains("\"formatVersion\": 2"));
+        assertTrue(text.contains("\"formatVersion\": 3"));
         var again = RaidsConfig.parse(text);
         assertEquals(v1, again);
     }
@@ -42,6 +42,17 @@ class RaidsEditorDataTest {
         assertEquals(cfg, RaidsConfig.parse(cfg.toJson()));
     }
 
+    @Test void attackAnimationsAreOnForOlderFilesAndRoundTripWhenSwitchedOff() {
+        var v2 = RaidsConfig.parse("{\"formatVersion\":2,\"tiers\":{\"5\":{\"bossDamage\":7}}}");
+        assertTrue(v2.paramsFor(5).attackAnimations());
+        var off = RaidsConfig.parse("{\"formatVersion\":3,\"tiers\":{\"5\":{\"attackAnimations\":false}}}");
+        assertFalse(off.paramsFor(5).attackAnimations());
+        assertTrue(off.paramsFor(6).attackAnimations());
+        assertEquals(off, RaidsConfig.parse(off.toJson()));
+        assertTrue(RaidEditorChecks.raids(obj("{\"tiers\":{\"5\":{\"attackAnimations\":\"si\"}}}")).stream().anyMatch(i -> i.path().equals("tier.5.attackAnimations")));
+        assertThrows(IllegalArgumentException.class, () -> RaidsConfig.parse("{\"formatVersion\":4}"));
+    }
+
     @Test void theDefaultFileRoundTrips() {
         var defaults = RaidsConfig.defaults();
         assertEquals(defaults, RaidsConfig.parse(defaults.toJson()));
@@ -49,7 +60,7 @@ class RaidsEditorDataTest {
 
     @Test void futureVersionsAndBadExtraRewardsFailClosed() {
         for (String bad : new String[] {
-            "{\"formatVersion\":3}", "{\"formatVersion\":0}",
+            "{\"formatVersion\":4}", "{\"formatVersion\":0}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"minArmor\":41}}}", "{\"formatVersion\":2,\"tiers\":{\"5\":{\"minPlayerLevel\":-1}}}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"extraRewards\":[{\"weight\":0,\"reward\":{\"type\":\"command\",\"command\":\"x\"}}]}}}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"extraRewards\":[{\"weight\":1,\"reward\":{\"type\":\"random\",\"table\":[]}}]}}}",

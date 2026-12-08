@@ -214,6 +214,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (s)"), h("attackIntervalTicks", "Segundos entre un ataque del jefe y el siguiente, con un decimal (0,5 a 60). Ej.: 2,5"), t, "attackIntervalTicks", p + "attackIntervalTicks", true, RaidUnits.SECONDS));
     if (advanced) {
       out.add(numRow(Tr.s("zianutilities.raids.editor.f.telegraphTicks", "Aviso del ataque (s)"), h("telegraphTicks", "Segundos que se ve la zona marcada antes de golpear (0,25 a 10). Ej.: 1"), t, "telegraphTicks", p + "telegraphTicks", true, RaidUnits.SECONDS));
+      out.add(boolRow(Tr.s("zianutilities.raids.editor.f.attackAnimations", "Animaciones de ataque"), h("attackAnimations", "Con Sí, el jefe anima sus ataques (golpe, grito, embestida y partículas de su tipo). Con No, solo se ve la zona marcada"), t, "attackAnimations", p + "attackAnimations", true));
       out.add(numRow(Tr.s("zianutilities.raids.editor.f.maxDamagePerHitFraction", "Tope de golpe del jugador (%)"), h("maxDamagePerHitFraction", "Porcentaje máximo de la vida del jefe que quita un solo golpe (0,1 a 100). Ej.: 15"), t, "maxDamagePerHitFraction", p + "maxDamagePerHitFraction", false, RaidUnits.PERCENT));
     }
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.cooldownMinutes", "Espera entre intentos (min)"), h("cooldownMinutes", "Minutos que debe esperar un jugador para repetir este tier; 0 = sin espera. Ej.: 60"), t, "cooldownMinutes", p + "cooldownMinutes", true));
@@ -440,8 +441,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       }, List.of(Component.literal(help), Component.literal(cur).withStyle(net.minecraft.ChatFormatting.GRAY)))));
   }
 
-  private Row boolRow(String label, String help, JsonObject o, String key, String path) {
-    boolean on = o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean() && o.get(key).getAsBoolean();
+  private Row boolRow(String label, String help, JsonObject o, String key, String path) { return boolRow(label, help, o, key, path, false); }
+
+  /** {@code dflt}: what a missing key reads as (the option is on when the file never mentioned it). */
+  private Row boolRow(String label, String help, JsonObject o, String key, String path, boolean dflt) {
+    boolean on = o.has(key) ? o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean() && o.get(key).getAsBoolean() : dflt;
     return new Row(label, help, path, y -> add(new Btn(controlX(), y + (ROW_H - BTN_H) / 2, 110, on ? Tr.s("zianutilities.raids.editor.yes", "Sí") : Tr.s("zianutilities.raids.editor.no", "No"), on, () -> true, () -> {
       o.addProperty(key, !on);
       changed();
@@ -498,7 +502,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       advanced = !advanced;
       scroll = 0;
       rebuildWidgets();
-    }, List.of(Component.literal(Tr.s("zianutilities.raids.editor.advanced_tip", "Muestra los ajustes técnicos (aviso del ataque, tope de golpe, zona horaria, orden de las raids, coordenadas de la entrada, animaciones). No se guarda: al abrir el editor vuelve a No")))));
+    }, List.of(Component.literal(Tr.s("zianutilities.raids.editor.advanced_tip", "Muestra los ajustes técnicos (aviso del ataque, tope de golpe, zona horaria, orden de las raids, coordenadas de la entrada, entrega de premios y animaciones). No se guarda: al abrir el editor vuelve a No")))));
     if (problemOpen(weeklyGroup())) return;
     if (selector() && picker == Picker.NONE) tierSelector();
     if (picker != Picker.NONE) pickerWidgets();
@@ -1243,10 +1247,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         List<Row> settings = rows();
         int first = settings.size(), count = itemCount();
         int nx = px + (pw - 3 * BAR_GAP) / 4 + BAR_GAP + 4, nw = px + pw - nx;
-        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación"), nw - 8), nx + 4, footY() + (BTN_H - 8) / 2, ZianTheme.GOLD_TEXT, new int[] {nx, footY(), px + pw, footY() + BTN_H});
+        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa vale desde la siguiente rotación"), nw - 8), nx + 4, footY() + (BTN_H - 8) / 2, ZianTheme.GOLD_TEXT, new int[] {nx, footY(), px + pw, footY() + BTN_H});
         if (mx >= nx && my >= footY() && my < footY() + BTN_H) {
           tipBox = new int[] {nx, footY(), nw, BTN_H};
-          tip = List.of(Component.literal(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación")));
+          tip = List.of(Component.literal(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa vale desde la siguiente rotación")));
         }
         for (int i = scroll; i < count && i < scroll + visibleRows(); i++) {
           int ry = listTop() + (i - scroll) * ROW_STEP;

@@ -6,8 +6,13 @@ import java.util.List;
 /** Scripted boss numbers for one tier. Everything is validated here so the engine never sees bad values. */
 public record DuelParams(
     int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks,
-    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor
+    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor, boolean attackAnimations
 ) {
+    /** With the attack animations on, as every config written before the option reads. */
+    public DuelParams(int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks, double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor) {
+        this(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, cooldownMinutes, phases, minPlayerLevel, minArmor, true);
+    }
+
     /** Without requirements (0 = none): how every config written before the editor reads. */
     public DuelParams(int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks, double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases) {
         this(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, cooldownMinutes, phases, 0, 0);
@@ -30,7 +35,7 @@ public record DuelParams(
 
     /** The weekly raid has its own attempt limits, so the per-tier cooldown does not apply to it. */
     public DuelParams withoutCooldown() {
-        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases, minPlayerLevel, minArmor);
+        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases, minPlayerLevel, minArmor, attackAnimations);
     }
 
     public static List<DuelPhase> defaultPhases() {
