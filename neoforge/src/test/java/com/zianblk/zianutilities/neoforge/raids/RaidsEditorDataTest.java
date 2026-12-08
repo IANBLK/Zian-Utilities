@@ -22,7 +22,7 @@ class RaidsEditorDataTest {
         assertEquals(0, v1.paramsFor(6).minPlayerLevel());
         assertTrue(v1.extraFor(6).isEmpty());
         var text = v1.toJson();
-        assertTrue(text.contains("\"formatVersion\": 3"));
+        assertTrue(text.contains("\"formatVersion\": 4"));
         var again = RaidsConfig.parse(text);
         assertEquals(v1, again);
     }
@@ -50,7 +50,18 @@ class RaidsEditorDataTest {
         assertTrue(off.paramsFor(6).attackAnimations());
         assertEquals(off, RaidsConfig.parse(off.toJson()));
         assertTrue(RaidEditorChecks.raids(obj("{\"tiers\":{\"5\":{\"attackAnimations\":\"si\"}}}")).stream().anyMatch(i -> i.path().equals("tier.5.attackAnimations")));
-        assertThrows(IllegalArgumentException.class, () -> RaidsConfig.parse("{\"formatVersion\":4}"));
+        assertThrows(IllegalArgumentException.class, () -> RaidsConfig.parse("{\"formatVersion\":5}"));
+    }
+
+    @Test void bossArmorIsZeroForOlderFilesAndRoundTripsAndIsChecked() {
+        assertEquals(0, RaidsConfig.parse("{\"formatVersion\":3,\"tiers\":{\"5\":{}}}").paramsFor(5).bossArmor());
+        var cfg = RaidsConfig.parse("{\"formatVersion\":4,\"tiers\":{\"5\":{\"bossArmor\":20}}}");
+        assertEquals(20, cfg.paramsFor(5).bossArmor());
+        assertEquals(cfg, RaidsConfig.parse(cfg.toJson()));
+        for (String bad : new String[] {"31", "-1"}) {
+            assertTrue(RaidEditorChecks.raids(obj("{\"tiers\":{\"5\":{\"bossArmor\":" + bad + "}}}")).stream().anyMatch(i -> i.path().equals("tier.5.bossArmor")));
+            assertThrows(IllegalArgumentException.class, () -> RaidsConfig.parse("{\"formatVersion\":4,\"tiers\":{\"5\":{\"bossArmor\":" + bad + "}}}"));
+        }
     }
 
     @Test void theDefaultFileRoundTrips() {
@@ -60,7 +71,7 @@ class RaidsEditorDataTest {
 
     @Test void futureVersionsAndBadExtraRewardsFailClosed() {
         for (String bad : new String[] {
-            "{\"formatVersion\":4}", "{\"formatVersion\":0}",
+            "{\"formatVersion\":5}", "{\"formatVersion\":0}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"minArmor\":41}}}", "{\"formatVersion\":2,\"tiers\":{\"5\":{\"minPlayerLevel\":-1}}}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"extraRewards\":[{\"weight\":0,\"reward\":{\"type\":\"command\",\"command\":\"x\"}}]}}}",
             "{\"formatVersion\":2,\"tiers\":{\"5\":{\"extraRewards\":[{\"weight\":1,\"reward\":{\"type\":\"random\",\"table\":[]}}]}}}",

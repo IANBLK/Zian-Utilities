@@ -6,8 +6,13 @@ import java.util.List;
 /** Scripted boss numbers for one tier. Everything is validated here so the engine never sees bad values. */
 public record DuelParams(
     int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks,
-    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor, boolean attackAnimations
+    double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor, boolean attackAnimations, int bossArmor
 ) {
+    /** Without boss armor, as every config written before the option reads. */
+    public DuelParams(int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks, double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor, boolean attackAnimations) {
+        this(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, cooldownMinutes, phases, minPlayerLevel, minArmor, attackAnimations, 0);
+    }
+
     /** With the attack animations on, as every config written before the option reads. */
     public DuelParams(int timeLimitSeconds, double bossHealth, double bossDamage, int attackIntervalTicks, int telegraphTicks, double maxDamagePerHitFraction, int cooldownMinutes, List<DuelPhase> phases, int minPlayerLevel, int minArmor) {
         this(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, cooldownMinutes, phases, minPlayerLevel, minArmor, true);
@@ -20,6 +25,7 @@ public record DuelParams(
 
     public DuelParams {
         if (minPlayerLevel < 0 || minPlayerLevel > 1000) throw new IllegalArgumentException("minPlayerLevel must be 0..1000");
+        if (bossArmor < 0 || bossArmor > 30) throw new IllegalArgumentException("bossArmor must be 0..30");
         if (minArmor < 0 || minArmor > 40) throw new IllegalArgumentException("minArmor must be 0..40");
         if (timeLimitSeconds < 10 || timeLimitSeconds > 3600) throw new IllegalArgumentException("timeLimitSeconds must be 10..3600");
         if (!(bossHealth >= 1 && bossHealth <= 1_000_000)) throw new IllegalArgumentException("bossHealth must be 1..1000000");
@@ -35,7 +41,7 @@ public record DuelParams(
 
     /** The weekly raid has its own attempt limits, so the per-tier cooldown does not apply to it. */
     public DuelParams withoutCooldown() {
-        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases, minPlayerLevel, minArmor, attackAnimations);
+        return new DuelParams(timeLimitSeconds, bossHealth, bossDamage, attackIntervalTicks, telegraphTicks, maxDamagePerHitFraction, 0, phases, minPlayerLevel, minArmor, attackAnimations, bossArmor);
     }
 
     public static List<DuelPhase> defaultPhases() {

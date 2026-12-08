@@ -45,4 +45,13 @@ class DuelRulesTest {
         assertEquals(2, DuelRules.firstOutOfOrder(List.of(1.0, 0.5, 0.7)));
         assertEquals(2, DuelRules.firstOutOfOrder(List.of(1.0, 0.5, 0.5)));
     }
+
+    @Test void bossArmorFollowsTheVanillaFormula() {
+        assertEquals(4.0, DuelEngine.afterArmor(4, 0), 1e-9);
+        assertEquals(1.12, DuelEngine.afterArmor(4, 20), 1e-9);
+        assertEquals(100 * (1 - 4 / 25.0), DuelEngine.afterArmor(100, 20), 1e-9);
+        assertEquals(2.0, DuelEngine.afterArmor(10, 30), 1e-9);
+        assertThrows(IllegalArgumentException.class, () -> new DuelParams(240, 200, 6, 50, 20, 0.15, 60, DuelParams.defaultPhases(), 0, 0, true, 31));
+        assertThrows(IllegalArgumentException.class, () -> new DuelParams(240, 200, 6, 50, 20, 0.15, 60, DuelParams.defaultPhases(), 0, 0, true, -1));
+    }
 }

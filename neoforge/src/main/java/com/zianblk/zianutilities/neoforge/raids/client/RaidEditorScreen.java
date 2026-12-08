@@ -233,6 +233,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     String p = "tier." + tier + ".";
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.timeLimitSeconds", "Tiempo límite (s)"), h("timeLimitSeconds", "Segundos que dura el duelo (10 a 3.600). Ej.: 240"), t, "timeLimitSeconds", p + "timeLimitSeconds", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossHealth", "Vida del jefe"), h("bossHealth", "Vida del jefe en el duelo. Ej.: 400"), t, "bossHealth", p + "bossHealth", false));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossArmor", "Armadura del jefe"), h("bossArmor", "Como la armadura de un jugador: 0 = sin armadura, 20 = como diamante completo (quita hasta el 80 % de cada golpe). Los golpes fuertes atraviesan más la armadura."), t, "bossArmor", p + "bossArmor", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossDamage", "Daño del jefe"), h("bossDamage", "Daño de cada golpe del jefe, en puntos de vida (0,5 a 1.000). Ej.: 6"), t, "bossDamage", p + "bossDamage", false));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (s)"), h("attackIntervalTicks", "Segundos entre un ataque del jefe y el siguiente, con un decimal (0,5 a 60). Ej.: 2,5"), t, "attackIntervalTicks", p + "attackIntervalTicks", true, RaidUnits.SECONDS));
     if (advanced) {

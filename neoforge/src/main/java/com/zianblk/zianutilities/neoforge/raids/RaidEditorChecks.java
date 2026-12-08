@@ -53,7 +53,7 @@ public final class RaidEditorChecks {
   static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
       "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
       "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
-      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "hpBelow", "damageMult", "intervalMult", "radius");
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "bossArmor", "hpBelow", "damageMult", "intervalMult", "radius");
 
   /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
   static String field(String key) {
@@ -114,6 +114,7 @@ public final class RaidEditorChecks {
     if (cooldown) number(o, "cooldownMinutes", path + ".cooldownMinutes", 0, 525_600, true, out);
     number(o, "minPlayerLevel", path + ".minPlayerLevel", 0, 1000, true, out);
     number(o, "minArmor", path + ".minArmor", 0, 40, true, out);
+    number(o, "bossArmor", path + ".bossArmor", 0, 30, true, out);
     if (o == null || !o.has("phases")) return;
     if (!o.get("phases").isJsonArray()) {
       out.add(new Issue(path + ".phases", ERR_PARSE, ES_PARSE, List.of("phases debe ser una lista")));

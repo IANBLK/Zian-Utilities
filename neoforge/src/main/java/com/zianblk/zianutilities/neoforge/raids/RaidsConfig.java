@@ -26,10 +26,10 @@ public record RaidsConfig(
     boolean enabled, int duelFromTier, boolean respectGenerationFilter, boolean safeRewardDelivery,
     Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards
 ) {
-  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; 3 adds attackAnimations (default true). An older file reads as it is (all new keys optional) and is written as 3 the next time the editor saves. */
-  public static final int FORMAT_VERSION = 3;
+  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; 3 adds attackAnimations (default true); 4 adds bossArmor (default 0). An older file reads as it is (all new keys optional) and is written as 4 the next time the editor saves. */
+  public static final int FORMAT_VERSION = 4;
   private static final Set<String> TOP = Set.of("formatVersion", "enabled", "duelFromTier", "respectGenerationFilter", "rewardDelivery", "tiers");
-  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards", "attackAnimations");
+  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards", "attackAnimations", "bossArmor");
   private static final Set<String> PHASE = Set.of("hpBelow", "damageMult", "intervalMult", "radius");
 
   public static RaidsConfig defaults() {
@@ -134,7 +134,7 @@ public record RaidsConfig(
         o.has("telegraphTicks") ? o.get("telegraphTicks").getAsInt() : d.telegraphTicks(),
         num(o, "maxDamagePerHitFraction", d.maxDamagePerHitFraction()),
         o.has("cooldownMinutes") ? o.get("cooldownMinutes").getAsInt() : d.cooldownMinutes(), phases,
-        o.has("minPlayerLevel") ? o.get("minPlayerLevel").getAsInt() : d.minPlayerLevel(), o.has("minArmor") ? o.get("minArmor").getAsInt() : d.minArmor(), bool(o, "attackAnimations", d.attackAnimations()));
+        o.has("minPlayerLevel") ? o.get("minPlayerLevel").getAsInt() : d.minPlayerLevel(), o.has("minArmor") ? o.get("minArmor").getAsInt() : d.minArmor(), bool(o, "attackAnimations", d.attackAnimations()), o.has("bossArmor") ? o.get("bossArmor").getAsInt() : d.bossArmor());
   }
 
   private static double num(JsonObject o, String key, double fallback) {
@@ -199,6 +199,7 @@ public record RaidsConfig(
       t.addProperty("minPlayerLevel", d.minPlayerLevel());
       t.addProperty("minArmor", d.minArmor());
       t.addProperty("attackAnimations", d.attackAnimations());
+      t.addProperty("bossArmor", d.bossArmor());
       var phases = new JsonArray();
       for (DuelPhase p : d.phases()) {
         var o = new JsonObject();
