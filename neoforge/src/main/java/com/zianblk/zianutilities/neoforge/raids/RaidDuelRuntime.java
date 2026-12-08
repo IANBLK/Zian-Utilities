@@ -12,6 +12,7 @@ import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.raids.helpers.RaidJoinHelper;
 import com.necro.raid.dens.common.util.IRaidAccessor;
 import com.necro.raid.dens.common.util.RaidUtils;
+import com.zianblk.zianutilities.core.raids.AttackFx;
 import com.zianblk.zianutilities.core.raids.DuelEngine;
 import com.zianblk.zianutilities.core.raids.DuelParams;
 import com.zianblk.zianutilities.core.raids.DuelResult;
@@ -85,6 +86,13 @@ public final class RaidDuelRuntime {
     /** The duel is in a Raid Dens arena: Raid Dens brings the player back, so the withdraw does not teleport them itself. */
     final boolean arena;
     Vec3 strikeCenter;
+    /** Attack effects: the boss particle (resolved once), what is left of the particle budget of this attack, the half-health cry and the lunge back. */
+    net.minecraft.core.particles.ParticleOptions fxParticle;
+    int particlesLeft;
+    boolean cried50;
+    Vec3 lungeBack;
+    int lungeBackAt;
+    AttackFx.Kind attackKind = AttackFx.Kind.AREA;
     int telegraphLeft;
     double telegraphRadius;
     double recorded;
@@ -360,6 +368,7 @@ public final class RaidDuelRuntime {
       undo.removedBar = true;
       boss.setInvulnerable(false);
       d.engine.start();
+      if (params.attackAnimations()) DuelFx.animate(boss, AttackFx.cry());
       d.bar.addPlayer(p);
       BY_PLAYER.put(p.getUUID(), d);
       BY_RAID.put(raidId, d);
@@ -529,8 +538,13 @@ public final class RaidDuelRuntime {
     }
     if (d.telegraphLeft > 0) {
       d.telegraphLeft--;
-      if (ticks % 3 == 0) ring(d);
+      /* With the attack animations the ring is redrawn every 4 ticks inside the particle budget of the attack and the boss keeps facing the player. */
+      if (d.params.attackAnimations()) {
+        if (d.telegraphLeft % 4 == 0) ring(d);
+        if (d.telegraphLeft % 5 == 0) face(d, p);
+      } else if (ticks % 3 == 0) ring(d);
     }
+    if (d.lungeBack != null && ticks >= d.lungeBackAt) returnFromLunge(d);
     if (ticks % 10 == 0) updateBar(d);
     /* Raid Dens puts its own bar back on the player now and then; the duel has its own, so it goes again. */
     if (d.arena && ticks % 20 == 0) d.instance.removeFromBossEvent(p);
@@ -543,7 +557,11 @@ public final class RaidDuelRuntime {
     Vec3 away = d.boss.position().subtract(target);
     Vec3 dir = away.horizontalDistanceSqr() < 1.0E-4 ? new Vec3(1, 0, 0) : new Vec3(away.x, 0, away.z).normalize();
     if (away.horizontalDistance() > 7) d.boss.moveTo(target.x + dir.x * 4, target.y, target.z + dir.z * 4);
-    d.boss.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, p.getEyePosition());
+    returnFromLunge(d);
+    face(d, p);
+    d.attackKind = AttackFx.kindOf(t.attackNo());
+    d.particlesLeft = AttackFx.PARTICLES_PER_ATTACK;
+    if (d.params.attackAnimations()) DuelFx.animate(d.boss, AttackFx.animations(d.attackKind));
     d.strikeCenter = target;
     d.telegraphLeft = t.delayTicks();
     d.telegraphRadius = t.radius();
@@ -551,8 +569,34 @@ public final class RaidDuelRuntime {
     ring(d);
   }
 
+  private static void face(Duel d, ServerPlayer p) {
+    d.boss.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, p.getEyePosition());
+    d.boss.setYHeadRot(d.boss.getYRot());
+    d.boss.setYBodyRot(d.boss.getYRot());
+  }
+
+  /** The melee lunge ends a few ticks after the strike: the boss goes back to where it was. */
+  private static void returnFromLunge(Duel d) {
+    Vec3 back = d.lungeBack;
+    d.lungeBack = null;
+    if (back != null && d.boss.isAlive() && !d.boss.isRemoved()) d.boss.moveTo(back.x, back.y, back.z, d.boss.getYRot(), d.boss.getXRot());
+  }
+
   private static void ring(Duel d) {
     if (d.strikeCenter == null || !(d.boss.level() instanceof ServerLevel level)) return;
+    if (d.params.attackAnimations()) {
+      int count = Math.min(24, Math.max(12, (int) (d.telegraphRadius * 6)));
+      if (d.particlesLeft < count) return;
+      d.particlesLeft -= count;
+      if (d.fxParticle == null) d.fxParticle = DuelFx.particleOf(d.boss);
+      var watchers = DuelFx.watchers(level, d.strikeCenter);
+      if (watchers.isEmpty()) return;
+      for (int i = 0; i < count; i++) {
+        double a = Math.PI * 2 * i / count;
+        DuelFx.particle(level, watchers, d.fxParticle, d.strikeCenter.x + Math.cos(a) * d.telegraphRadius, d.strikeCenter.y + 0.1, d.strikeCenter.z + Math.sin(a) * d.telegraphRadius, 1, 0);
+      }
+      return;
+    }
     int points = Math.max(12, (int) (d.telegraphRadius * 8));
     for (int i = 0; i < points; i++) {
       double a = Math.PI * 2 * i / points;
@@ -568,6 +612,7 @@ public final class RaidDuelRuntime {
     d.telegraphLeft = 0;
     if (c == null || !(p.level() instanceof ServerLevel level)) return;
     level.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y + 0.5, c.z, 6, s.radius() / 3, 0.2, s.radius() / 3, 0);
+    if (d.params.attackAnimations()) SafeSteps.guard(() -> strikeFx(d, p, level, c, s.radius()), failure -> RaidsModule.LOG.warn("Duel strike effects failed", failure));
     level.playSound(null, c.x, c.y, c.z, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 1.0F, 1.2F);
     double dx = p.getX() - c.x, dz = p.getZ() - c.z;
     boolean reached = dx * dx + dz * dz <= s.radius() * s.radius() && Math.abs(p.getY() - c.y) < 3.0;
@@ -587,9 +632,31 @@ public final class RaidDuelRuntime {
     RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}", s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
   }
 
+  /** The burst of the boss type at the zone (inside the budget of the attack) and, for a melee attack, the short lunge toward it. */
+  private static void strikeFx(Duel d, ServerPlayer p, ServerLevel level, Vec3 c, double radius) {
+    int count = Math.min(24, d.particlesLeft);
+    if (count > 0) {
+      d.particlesLeft -= count;
+      if (d.fxParticle == null) d.fxParticle = DuelFx.particleOf(d.boss);
+      var watchers = DuelFx.watchers(level, c);
+      if (!watchers.isEmpty()) DuelFx.particle(level, watchers, d.fxParticle, c.x, c.y + 0.4, c.z, count, radius / 2);
+    }
+    if (d.attackKind != AttackFx.Kind.MELEE || d.lungeBack != null) return;
+    Vec3 to = DuelFx.lungeEnd(d.boss, d.bossHome, c, p, 2.5, 6.0);
+    if (to == null) return;
+    d.lungeBack = d.boss.position();
+    d.lungeBackAt = ticks + 8;
+    d.boss.moveTo(to.x, to.y, to.z, d.boss.getYRot(), d.boss.getXRot());
+  }
+
   private static void hit(Duel d, ServerPlayer p, float rawDamage) {
+    double before = d.engine.bossHpFraction();
     double applied = d.engine.hit(rawDamage);
     if (applied <= 0) return;
+    if (d.params.attackAnimations() && !d.cried50 && AttackFx.crossedHalf(before, d.engine.bossHpFraction())) {
+      d.cried50 = true;
+      DuelFx.animate(d.boss, AttackFx.cry());
+    }
     double target = d.engine.state() == DuelEngine.State.ENDED && d.engine.result() == DuelResult.WON ? 1.0 : d.engine.dealtRatio();
     double add = Math.max(0, target - d.recorded);
     d.recorded = target;
