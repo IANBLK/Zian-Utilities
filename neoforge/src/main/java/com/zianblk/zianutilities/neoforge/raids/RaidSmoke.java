@@ -143,7 +143,7 @@ public final class RaidSmoke {
           pendingReward();
         }
         case 8 -> proveReward();
-        case 9 -> fullPcAndDuplicate();
+        case 9 -> { totemSaves(); fullPcAndDuplicate(); }
         default -> { }
       }
     } catch (Throwable failure) {
@@ -151,6 +151,15 @@ public final class RaidSmoke {
       RaidsModule.LOG.error("Raid smoke failed", failure);
       finish(false);
     }
+  }
+
+  /** The lethal hit of a duel attack spends a totem and leaves the player alive (the strike asks vanilla's totem check with a plain mob attack). */
+  private static void totemSaves() {
+    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+    player.setHealth(1.0F);
+    boolean saved = RaidDuelRuntime.totemSaves(player, player.level().damageSources().mobAttack(boss), 10F);
+    check(saved && player.isAlive() && player.getHealth() > 0 && player.getMainHandItem().isEmpty(), "a lethal duel hit spends the totem and the player lives");
+    player.setHealth(player.getMaxHealth());
   }
 
   private static int count(net.minecraft.world.item.Item item) {

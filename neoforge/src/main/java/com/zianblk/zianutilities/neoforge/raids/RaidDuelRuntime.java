@@ -625,11 +625,32 @@ public final class RaidDuelRuntime {
       var type = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(RAID_BOSS_DAMAGE);
       var source = new net.minecraft.world.damagesource.DamageSource(type, d.boss, d.boss);
       damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
-      hurt = p.hurt(source, damage);
+      /* A lethal hit is stopped by a totem if the player carries one (the tag bypasses_invulnerability makes vanilla skip it, so it is asked for here with a plain mob attack). */
+      if (!totemSaves(p, level.damageSources().mobAttack(d.boss), damage)) hurt = p.hurt(source, damage);
+      else RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} stopped by a totem of undying player={}", s.attackNo(), p.getUUID());
     }
     var line = "[ZIAN-AUDIT] duel attack {} center={} radius={} distance={} reached={} damage={} applied={} health {} -> {}";
     if (reached) RaidsModule.LOG.info(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
     else RaidsModule.LOG.debug(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
+  }
+
+  private static java.lang.reflect.Method totemMethod;
+  private static boolean totemMissing;
+
+  /** True when the hit would kill (damage >= health + absorption) and the player's totem of undying took it (vanilla's own totem check, which consumes the totem and keeps the player alive). */
+  static boolean totemSaves(ServerPlayer p, DamageSource source, float damage) {
+    if (totemMissing || damage < p.getHealth() + p.getAbsorptionAmount()) return false;
+    try {
+      if (totemMethod == null) {
+        totemMethod = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("checkTotemDeathProtection", DamageSource.class);
+        totemMethod.setAccessible(true);
+      }
+      return (boolean) totemMethod.invoke(p, source);
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+      totemMissing = true;
+      RaidsModule.LOG.warn("The totem check of the duel is not available ({}); a lethal hit withdraws the player as before (logged once)", unavailable.toString());
+      return false;
+    }
   }
 
   /** The burst of the boss type at the zone (inside the budget of the attack) and, for a melee attack, the short lunge toward it. */
