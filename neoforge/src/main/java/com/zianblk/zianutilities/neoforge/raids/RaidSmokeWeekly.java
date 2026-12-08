@@ -571,7 +571,7 @@ public final class RaidSmokeWeekly {
         minHealth = Math.min(minHealth, p1.getHealth());
         if (!receipt && minHealth < p1.getMaxHealth()) {
           receipt = true;
-          try { Files.writeString(Path.of("raids-smoke-weekly-6.txt"), "PASS\nplayer health min=" + minHealth + " of " + p1.getMaxHealth() + " (the boss hurt a player who did not dodge)\n"); } catch (Exception ignored) { }
+          try { Files.writeString(Path.of("raids-smoke-weekly-6.txt"), "PASS\nplayer health min=" + minHealth + " of " + p1.getMaxHealth() + " (the boss hurt a player who did not dodge)\n"); } catch (Exception failure) { RaidsModule.LOG.error("The weekly smoke receipt could not be written", failure); }
           RaidsModule.LOG.info("[SHOTS] player health min={} max={} dropped=true", minHealth, p1.getMaxHealth());
         }
         if (age % 25 != 0 || shotsHits >= 16) return;
@@ -591,7 +591,9 @@ public final class RaidSmokeWeekly {
     step = -1;
     try {
       Files.writeString(Path.of("raids-smoke-weekly-" + phase + ".txt"), (ok ? "PASS\n" : "FAIL\n") + REPORT);
-    } catch (Exception ignored) { }
+    } catch (Exception failure) {
+      RaidsModule.LOG.error("The weekly smoke receipt could not be written", failure);
+    }
     RaidsModule.LOG.info("WEEKLY RAID SMOKE {} phase {}\n{}", ok ? "PASS" : "FAIL", phase, REPORT);
     RaidsModule.server.halt(false);
   }
