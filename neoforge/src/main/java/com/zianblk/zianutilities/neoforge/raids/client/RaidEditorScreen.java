@@ -67,8 +67,31 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private String pkSpecies = "", pkLevel = "30", pkIvMin = "0", pkIvMax = "31", pkPerfect = "0";
 
   /** {@code labelW}: width of the label zone when the row needs more than the usual one (0 = the usual). */
-  private record Row(String label, String help, String path, IntConsumer build, int labelW) {
-    Row(String label, String help, String path, IntConsumer build) { this(label, help, path, build, 0); }
+  private record Row(String label, String help, String path, IntConsumer build, int labelW, String[] heads, String[] tips) {
+    Row(String label, String help, String path, IntConsumer build) { this(label, help, path, build, 0, null, null); }
+
+    Row(String label, String help, String path, IntConsumer build, int labelW) { this(label, help, path, build, labelW, null, null); }
+  }
+
+  /** The four columns of a phase row: left edge relative to the row, width and step. */
+  private static final int PH_X = 70, PH_W = 96, PH_STEP = 100;
+  private static final String[] PH_KEYS = {"hpBelow", "damageMult", "intervalMult", "radius"};
+  private static final String[] PH_ES = {"Vida ≤ %%", "Daño ×", "Espera ×", "Radio (bloques)"};
+
+  private String[] phaseHeads() {
+    String[] out = new String[4];
+    for (int k = 0; k < 4; k++) out[k] = Tr.s("zianutilities.raids.editor.f." + PH_KEYS[k], PH_ES[k]);
+    return out;
+  }
+
+  private String[] phaseTips() {
+    String[] out = new String[4];
+    String[] es = {"Porcentaje de vida del jefe a partir del cual empieza esta fase (100 = vida completa). La primera fase es 100 y cada una baja respecto a la anterior. Ej.: 66",
+        "Multiplica el daño del jefe en esta fase. Ej.: 1,15 = un 15 % más de daño",
+        "Multiplica el tiempo entre ataques: más de 1 = más lento, menos de 1 = más rápido. Ej.: 0,8 = ataca un 20 % más rápido",
+        "Radio de la zona marcada, en bloques (1 a 16). Ej.: 4"};
+    for (int k = 0; k < 4; k++) out[k] = h(PH_KEYS[k], es[k]);
+    return out;
   }
 
   private RaidEditorScreen(RaidEditorNetwork.State state) {
@@ -194,7 +217,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       case 0 -> {
         out.add(boolRow(Tr.s("zianutilities.raids.editor.f.enabled", "Duelos activados"), h("enabled", "Interruptor de los duelos de raid. Apagado, Raid Dens funciona como siempre"), raids, "enabled", "enabled"));
         out.add(numRow(Tr.s("zianutilities.raids.editor.f.duelFromTier", "Duelo desde el tier"), h("duelFromTier", "Desde qué tier (1 a 7) la raid es un duelo; los inferiores usan la batalla normal. Ej.: 5"), raids, "duelFromTier", "duelFromTier", true));
-        out.add(boolRow(Tr.s("zianutilities.raids.editor.f.respectGenerationFilter", "Respetar filtro de generación"), h("respectGenerationFilter", "Los jefes y premios de una generación cerrada no salen ni se entregan"), raids, "respectGenerationFilter", "respectGenerationFilter"));
+        out.add(boolRow(Tr.s("zianutilities.raids.editor.f.respectGenerationFilter", "Respetar filtro de generación"), h("respectGenerationFilter", "Los jefes y premios de una generación cerrada no salen ni se entregan. Si todas las generaciones están cerradas, las raids no se filtran"), raids, "respectGenerationFilter", "respectGenerationFilter"));
         if (advanced) out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.rewardDelivery", "Entrega de premios"), h("rewardDelivery", "Segura: el Pokémon de premio pasa por un diario y se comprueba en el PC. Raid Dens: la entrega original, sin diario"),
             raids, "rewardDelivery", "rewardDelivery", List.of("safe", "raiddens"), v -> v.equals("safe") ? Tr.s("zianutilities.raids.editor.v.safe", "Segura (con diario)") : Tr.s("zianutilities.raids.editor.v.raiddens", "Raid Dens"), "safe"));
       }
@@ -241,25 +264,24 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         phases.add(n);
         changed();
       }, List.of(Component.literal(h("add_phase", "Añade una fase al final; su hpBelow baja respecto a la anterior")))))));
+    if (!phases.isEmpty()) out.add(new Row("", h("phase", "Cada fase cambia el combate cuando el jefe baja de cierta vida. Pasa el ratón por cada casilla para ver qué hace"), p + "phases", y -> { }, PH_X - 4, phaseHeads(), phaseTips()));
     for (int i = 0; i < phases.size(); i++) {
       int idx = i;
       JsonObject ph = phases.get(i).getAsJsonObject();
       String pp = p + "phases." + i;
-      out.add(new Row(Tr.s("zianutilities.raids.editor.phase_n", "Fase %s", i + 1), h("phase", "hpBelow: fracción de vida a la que empieza (ej. 0,66). damageMult: multiplica el daño (ej. 1,15). intervalMult: multiplica el tiempo entre ataques (menos = más rápido). radius: radio de la zona en bloques (1 a 16)"), pp, y -> {
-        int x = left() + 70, by = y + (ROW_H - BTN_H) / 2;
-        String[] keys = {"hpBelow", "damageMult", "intervalMult", "radius"};
-        String[] hints = {"hpBelow", "dañoX", "ritmoX", "radio"};
+      out.add(new Row(Tr.s("zianutilities.raids.editor.phase_n", "Fase %s", i + 1), h("phase", "Cada fase cambia el combate cuando el jefe baja de cierta vida. Pasa el ratón por cada casilla para ver qué hace"), pp, y -> {
+        int x = left() + PH_X, by = y + (ROW_H - BTN_H) / 2;
         for (int k = 0; k < 4; k++) {
-          String key = keys[k];
-          EditBox b = box(x + k * (NUM_W + GAP), by, NUM_W, 8, show(ph.get(key)), v -> put(ph, key, v, false));
-          b.setHint(Component.literal(Tr.s("zianutilities.raids.editor.hint." + key, hints[k])));
+          String key = PH_KEYS[k];
+          RaidUnits unit = k == 0 ? RaidUnits.PERCENT : RaidUnits.PLAIN;
+          box(x + k * PH_STEP, by, PH_W, 8, shown(ph.get(key), unit), v -> put(ph, key, v, false, unit));
         }
         int rx = left() + cw() - MARGIN;
         add(new Btn(rx - 18, by, 18, "✕", false, () -> phases.size() > 1, () -> {
           phases.remove(idx);
           changed();
         }, List.of(Component.literal(h("remove", "Quitar de la lista")))));
-      }));
+      }, PH_X - 4, null, phaseTips()));
     }
   }
 
@@ -1304,7 +1326,20 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     int lw = r.labelW() > 0 ? r.labelW() : LABEL_W;
     g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
     g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
-    str(g, ellipsize(r.label(), lw - 12), px + 6, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px, ry, px + lw - 4, ry + ROW_H});
+    if (!r.label().isEmpty()) str(g, ellipsize(r.label(), lw - 12), px + 6, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px, ry, px + lw - 4, ry + ROW_H});
+    if (r.heads() != null) for (int k = 0; k < 4; k++) {
+      int cx = px + PH_X + k * PH_STEP;
+      String head = ellipsize(r.heads()[k], PH_W - 8);
+      str(g, head, cx + (PH_W - font.width(head)) / 2, ry + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {cx, ry, cx + PH_W, ry + ROW_H});
+    }
+    if (r.tips() != null && my >= ry && my < ry + ROW_H && mx >= px + PH_X && mx < px + PH_X + 3 * PH_STEP + PH_W) {
+      int k = Math.min(3, (mx - px - PH_X) / PH_STEP);
+      if (mx - px - PH_X - k * PH_STEP < PH_W) {
+        tipBox = new int[] {px + PH_X + k * PH_STEP, ry, PH_W, ROW_H};
+        tip = List.of(Component.literal(r.tips()[k]));
+        return;
+      }
+    }
     if (mx >= px && mx < px + lw - 4 && my >= ry && my < ry + ROW_H) {
       tipBox = new int[] {px, ry, pw, ROW_H};
       tip = java.util.Arrays.stream(r.help().split("\n")).map(Component::literal).map(c -> (Component) c).toList();

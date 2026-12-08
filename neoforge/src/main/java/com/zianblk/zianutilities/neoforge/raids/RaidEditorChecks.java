@@ -28,7 +28,7 @@ public final class RaidEditorChecks {
   public static final String ERR_NUMBER = "zianutilities.raids.editor.err.number", ES_NUMBER = "«%s» debe ser un número";
   public static final String ERR_INT = "zianutilities.raids.editor.err.integer", ES_INT = "«%s» debe ser un número entero";
   public static final String ERR_RANGE = "zianutilities.raids.editor.err.range", ES_RANGE = "«%s» debe estar entre %s y %s";
-  public static final String ERR_PHASE_ORDER = "zianutilities.raids.editor.err.phase_order", ES_PHASE_ORDER = "Fase %s: la primera fase empieza en 1 y cada una baja respecto a la anterior (hpBelow en orden descendente)";
+  public static final String ERR_PHASE_ORDER = "zianutilities.raids.editor.err.phase_order", ES_PHASE_ORDER = "Fase %s: la primera fase empieza con la vida al máximo (100) y cada una baja respecto a la anterior";
   public static final String ERR_PHASES = "zianutilities.raids.editor.err.phases", ES_PHASES = "Tier %s: debe tener entre 1 y 8 fases";
   public static final String ERR_CHOICE = "zianutilities.raids.editor.err.choice", ES_CHOICE = "«%s» no admite «%s»";
   public static final String ERR_TEXT = "zianutilities.raids.editor.err.text", ES_TEXT = "«%s» no puede quedar vacío ni pasar de %s caracteres";
@@ -53,7 +53,7 @@ public final class RaidEditorChecks {
   static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
       "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
       "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
-      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations");
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "hpBelow", "damageMult", "intervalMult", "radius");
 
   /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
   static String field(String key) {
@@ -131,7 +131,7 @@ public final class RaidEditorChecks {
       }
       JsonObject p = phases.get(i).getAsJsonObject();
       String at = path + ".phases." + i;
-      double hp = number(p, "hpBelow", at + ".hpBelow", 0.01, 1, false, out);
+      double hp = number(p, "hpBelow", at + ".hpBelow", 0.01, 1, false, RaidUnits.PERCENT, out);
       number(p, "damageMult", at + ".damageMult", 0.01, 10, false, out);
       number(p, "intervalMult", at + ".intervalMult", 0.2, 5, false, out);
       number(p, "radius", at + ".radius", 1, 16, false, out);
