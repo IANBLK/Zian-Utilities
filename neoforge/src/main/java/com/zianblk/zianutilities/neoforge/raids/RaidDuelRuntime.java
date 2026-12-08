@@ -626,6 +626,8 @@ public final class RaidDuelRuntime {
       var source = new net.minecraft.world.damagesource.DamageSource(type, d.boss, d.boss);
       damage = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, damage, source, (float) p.getArmorValue(), (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS));
       /* A lethal hit is stopped by a totem if the player carries one (the tag bypasses_invulnerability makes vanilla skip it, so it is asked for here with a plain mob attack). */
+      /* The armor wears as with any mob hit (bypasses_armor skips vanilla's wear): same amount and NeoForge armor-hurt event as LivingEntity.doHurtEquipment. */
+      net.neoforged.neoforge.common.CommonHooks.onArmorHurt(source, ARMOR_SLOTS, Math.max(1.0F, (float) s.damage() / 4.0F), p);
       if (!totemSaves(p, level.damageSources().mobAttack(d.boss), damage)) hurt = p.hurt(source, damage);
       else RaidsModule.LOG.info("[ZIAN-AUDIT] duel attack {} stopped by a totem of undying player={}", s.attackNo(), p.getUUID());
     }
@@ -633,6 +635,8 @@ public final class RaidDuelRuntime {
     if (reached) RaidsModule.LOG.info(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
     else RaidsModule.LOG.debug(line, s.attackNo(), c, s.radius(), Math.sqrt(dx * dx + dz * dz), reached, damage, hurt, before, p.getHealth());
   }
+
+  private static final net.minecraft.world.entity.EquipmentSlot[] ARMOR_SLOTS = {net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.HEAD};
 
   private static java.lang.reflect.Method totemMethod;
   private static boolean totemMissing;
@@ -673,6 +677,12 @@ public final class RaidDuelRuntime {
     double before = d.engine.bossHpFraction();
     double applied = d.engine.hit(rawDamage);
     if (applied <= 0) return;
+    /* The real hit is cancelled, so vanilla skips the weapon wear and the red hurt flash: both are done here as in Player.attack. */
+    SafeSteps.guard(() -> {
+      net.minecraft.world.item.ItemStack weapon = p.getMainHandItem();
+      if (!weapon.isEmpty() && weapon.hurtEnemy(d.boss, p)) weapon.postHurtEnemy(d.boss, p);
+      if (p.level() instanceof ServerLevel level) level.broadcastDamageEvent(d.boss, level.damageSources().playerAttack(p));
+    }, failure -> RaidsModule.LOG.warn("Duel hit feedback failed", failure));
     if (d.params.attackAnimations() && !d.cried50 && AttackFx.crossedHalf(before, d.engine.bossHpFraction())) {
       d.cried50 = true;
       DuelFx.animate(d.boss, AttackFx.cry());

@@ -90,6 +90,11 @@ public final class RaidSmoke {
         case 20 -> {
           check(RaidDuelRuntime.inDuel(player.getUUID()), "mixin applied: the duel took over the challenge packet");
           check(RaidsModule.log.unfinished().size() == 1, "duel STARTED in the journal");
+          /* A counted hit on the boss wears the weapon as a normal hit would (the real hit is cancelled). */
+          player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+          boss.hurt(player.damageSources().playerAttack(player), 1F);
+          check(player.getMainHandItem().getDamageValue() > 0, "a hit on the boss wears the sword");
+          player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
           step = 2;
         }
         case 2 -> {
