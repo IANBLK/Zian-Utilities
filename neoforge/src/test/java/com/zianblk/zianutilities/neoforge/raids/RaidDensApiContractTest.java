@@ -50,6 +50,7 @@ class RaidDensApiContractTest {
         method("data.raid.RaidBoss", "getRequiredDamage");
         method("data.raid.RaidBoss", "getTier");
         method("data.raid.RaidBoss", "getBossProperties");
+        method("data.raid.RaidBoss", "getRewardPokemon", ServerPlayer.class);
         method("util.IRaidAccessor", "crd_isRaidBoss");
         method("util.IRaidAccessor", "crd_getRaidId");
         method("util.IRaidAccessor", "crd_getRaidState");

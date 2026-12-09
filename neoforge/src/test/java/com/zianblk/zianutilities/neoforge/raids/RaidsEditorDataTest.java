@@ -104,7 +104,7 @@ class RaidsEditorDataTest {
     }
 
     @Test void weeklyRejectsAFutureVersionAndBadExtras() {
-        assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse("{\"formatVersion\":3,\"raids\":[]}"));
+        assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse("{\"formatVersion\":4,\"raids\":[]}"));
         assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse("{\"formatVersion\":2,\"raids\":[" + String.format(RAID, ",\"extraRewards\":[{\"weight\":1,\"reward\":{\"type\":\"nope\"}}]") + "]}"));
     }
 

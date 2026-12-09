@@ -85,7 +85,7 @@ class WeeklyConfigTest {
     @Test void failsClosedOnAnythingItDoesNotUnderstand() {
         String ok = raid("a", "");
         for (String bad : new String[] {
-            "not json", "[]", "{}", "{\"formatVersion\":3,\"raids\":[]}", "{\"formatVersion\":1,\"surprise\":1}",
+            "not json", "[]", "{}", "{\"formatVersion\":4,\"raids\":[]}", "{\"formatVersion\":1,\"surprise\":1}",
             file("\"enabled\":\"yes\",", ok), file("\"enabled\":true,", ""),
             file("\"rotation\":{\"dayOfWeek\":\"FUNDAY\"},", ok), file("\"rotation\":{\"time\":\"25:99\"},", ok),
             file("\"rotation\":{\"zone\":\"Mars/Olympus\"},", ok), file("\"rotation\":{\"pickOrder\":\"CHAOS\"},", ok),
@@ -99,6 +99,8 @@ class WeeklyConfigTest {
             file("", raid("a", ",\"mode2\":1")), file("", raid("a", "").replace("\"DUEL\"", "\"RACE\"")),
             file("", raid("a", "").replace("\"level\":90", "\"level\":900")),
             file("", raid("a", "").replace("\"raid_type\":\"FIRE\"", "\"raid_type\":\"FIRE\",\"required_damage\":3")),
+            file("", raid("a", ",\"alphaBoss\":\"yes\"")), file("", raid("a", ",\"alphaRewardChance\":1.5")), file("", raid("a", ",\"shinyRewardChance\":-0.1")),
+            file("", raid("a", ",\"shinyBoss\":1")), file("", raid("a", ",\"shinyRewardChance\":\"5\"")),
         })
             assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse(bad), bad);
     }
@@ -117,5 +119,38 @@ class WeeklyConfigTest {
         var cfg = WeeklyConfig.parse(file("", raid("a", "")));
         var snapshot = JsonParser.parseString(cfg.raid("a").raw().toString()).getAsJsonObject();
         assertNotNull(WeeklyConfig.parseRaid(snapshot, 3, 1));
+    }
+
+    @Test void alphaAndShinyMarksDefaultToOffAndAreKeptInTheSnapshot() {
+        assertEquals(WeeklyConfig.Marks.NONE, WeeklyConfig.parse(file("", raid("a", ""))).raid("a").marks());
+        var cfg = WeeklyConfig.parse(file("", raid("a", ",\"alphaBoss\":true,\"alphaRewardChance\":0.05,\"shinyBoss\":true,\"shinyRewardChance\":1")));
+        assertEquals(new WeeklyConfig.Marks(true, 0.05, true, 1), cfg.raid("a").marks());
+        var again = WeeklyConfig.parseRaid(JsonParser.parseString(cfg.raid("a").raw().toString()).getAsJsonObject(), 3, 1);
+        assertEquals(cfg.raid("a").marks(), again.marks());
+    }
+
+    @Test void aVersionOneAndTwoFileReadsAsItIsAndANewerOneFailsClosed() {
+        assertEquals(3, WeeklyConfig.FORMAT_VERSION);
+        for (int v = 1; v <= 3; v++) assertEquals(WeeklyConfig.Marks.NONE, WeeklyConfig.parse(file("", raid("a", "")).replace("\"formatVersion\":1", "\"formatVersion\":" + v)).raid("a").marks());
+        assertThrows(IllegalArgumentException.class, () -> WeeklyConfig.parse(file("", raid("a", "")).replace("\"formatVersion\":1", "\"formatVersion\":4")));
+    }
+
+    @Test void theEditorChecksTheMarksAndPercentRoundTrips() {
+        var ok = JsonParser.parseString("{\"raids\":[{\"id\":\"a\",\"boss\":{\"raid_tier\":\"TIER_FIVE\",\"raid_type\":\"FIRE\",\"pokemon\":{\"species\":\"charizard\"}},\"alphaBoss\":true,\"alphaRewardChance\":0.05,\"shinyRewardChance\":1}]}").getAsJsonObject();
+        assertTrue(RaidEditorChecks.weekly(ok).isEmpty());
+        for (String bad : new String[] {"\"alphaRewardChance\":1.5", "\"shinyRewardChance\":-1", "\"alphaRewardChance\":\"x\"", "\"shinyBoss\":\"yes\""}) {
+            var doc = JsonParser.parseString("{\"raids\":[{\"id\":\"a\",\"boss\":{\"raid_tier\":\"TIER_FIVE\",\"raid_type\":\"FIRE\",\"pokemon\":{\"species\":\"charizard\"}}," + bad + "}]}").getAsJsonObject();
+            assertTrue(RaidEditorChecks.weekly(doc).stream().anyMatch(i -> i.path().startsWith("raid.0.")), bad);
+        }
+        assertEquals("5", RaidUnits.PERCENT.show(0.05));
+        assertEquals(0.05, RaidUnits.PERCENT.store(5), 1e-12);
+        assertEquals("100", RaidUnits.PERCENT.show(1));
+    }
+
+    @Test void theRewardRollDecidesBothWaysOnlyWhenTheChanceIsAboveZero() {
+        assertFalse(WeeklyRewardMarks.hit(0, 0.0));
+        assertTrue(WeeklyRewardMarks.hit(1, 0.999999));
+        assertTrue(WeeklyRewardMarks.hit(0.05, 0.049));
+        assertFalse(WeeklyRewardMarks.hit(0.05, 0.05));
     }
 }

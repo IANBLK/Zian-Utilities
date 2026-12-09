@@ -70,6 +70,7 @@ public final class RaidsModule {
       try {
         Class<?> challenge = Class.forName(RAID_CHALLENGE);
         RaidDuelHookCheck.verifyOrThrow(challenge);
+        RaidDuelHookCheck.verifyRewardOrThrow(Class.forName("com.necro.raid.dens.common.data.raid.RaidBoss"));
         WeeklyCrystal.check(challenge.getClassLoader());
       } catch (ClassNotFoundException missing) {
         throw new IllegalStateException("Zian Utilities (raids): Raid Dens esta cargado pero falta " + RAID_CHALLENGE, missing);

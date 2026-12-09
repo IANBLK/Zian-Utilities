@@ -40,4 +40,12 @@ class RaidDuelHookCheckTest {
         assertTrue(RaidsMixinPlugin.applies(true));
         assertFalse(RaidsMixinPlugin.applies(false));
     }
+
+    @Test void theRewardHookIsCheckedLikeTheDuelOne() {
+        assertEquals(List.of("mixin", "getRewardPokemon(ServerPlayer)"), RaidDuelHookCheck.rewardMissing(Object.class));
+        assertEquals(List.of("getRewardPokemon(ServerPlayer)"), RaidDuelHookCheck.rewardMissing(RewardMarkerOnly.class));
+        assertTrue(assertThrows(IllegalStateException.class, () -> RaidDuelHookCheck.verifyRewardOrThrow(Object.class)).getMessage().contains("no arranca"));
+    }
+
+    static class RewardMarkerOnly implements RaidRewardHooked {}
 }

@@ -5,7 +5,8 @@
   "plugin": "com.zianblk.zianutilities.neoforge.raids.RaidsMixinPlugin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "RaidChallengeMixin"
+    "RaidChallengeMixin",
+    "RaidBossRewardMixin"
   ],
   "injectors": {
     "defaultRequire": 1

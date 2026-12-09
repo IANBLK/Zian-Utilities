@@ -12,7 +12,12 @@ final class WeeklyBossFactory {
   static final String NAMESPACE = "zianutilities";
   static final String PATH_PREFIX = "weekly/";
 
+  /** The alpha/shiny settings of every weekly boss built so far, by boss id; RaidBossRewardMixin reads them when Raid Dens makes the reward. */
+  private static final java.util.Map<ResourceLocation, WeeklyConfig.Marks> MARKS = new java.util.concurrent.ConcurrentHashMap<>();
+
   private WeeklyBossFactory() {}
+
+  static WeeklyConfig.Marks marksOf(RaidBoss boss) { return boss == null || boss.getId() == null ? null : MARKS.get(boss.getId()); }
 
   /** The boss of a raid not tied to a week (validation, or a raid that is only in the list). */
   static RaidBoss build(WeeklyConfig.Raid raid) { return build(raid, 0); }
@@ -42,6 +47,10 @@ final class WeeklyBossFactory {
     String nature = properties.getNature();
     if (nature != null && !known(nature))
       throw new IllegalArgumentException("raid " + raid.id() + ": la naturaleza " + nature + " no existe");
+    /* Alpha/shiny of the boss go on the boss properties only (getBossProperties is a copy of the reward ones); false leaves what Raid Dens does. */
+    if (raid.marks().alphaBoss()) properties.setAlpha(true);
+    if (raid.marks().shinyBoss()) properties.setShiny(true);
+    MARKS.put(boss.getId(), raid.marks());
     String species = properties.getSpecies();
     ResourceLocation id = species.indexOf(':') >= 0 ? ResourceLocation.tryParse(species) : ResourceLocation.fromNamespaceAndPath("cobblemon", species);
     if (id == null || PokemonSpecies.INSTANCE.getByIdentifier(id) == null)

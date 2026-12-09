@@ -53,7 +53,7 @@ public final class RaidEditorChecks {
   static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
       "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
       "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
-      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "bossArmor", "hpBelow", "damageMult", "intervalMult", "radius");
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "bossArmor", "alphaBoss", "alphaRewardChance", "shinyBoss", "shinyRewardChance", "hpBelow", "damageMult", "intervalMult", "radius");
 
   /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
   static String field(String key) {
@@ -257,6 +257,10 @@ public final class RaidEditorChecks {
       if (boss.has("loot_table") && (loot == null || !LOOT.matcher(loot).matches())) out.add(new Issue(path + ".boss.loot_table", ERR_LOOT, ES_LOOT, List.of(String.valueOf(loot))));
     }
     if (r.has("duel") && r.get("duel").isJsonObject()) duel(r.getAsJsonObject("duel"), path + ".duel", String.valueOf(id), false, out);
+    bool(r, "alphaBoss", path + ".alphaBoss", out);
+    bool(r, "shinyBoss", path + ".shinyBoss", out);
+    number(r, "alphaRewardChance", path + ".alphaRewardChance", 0, 1, false, RaidUnits.PERCENT, out);
+    number(r, "shinyRewardChance", path + ".shinyRewardChance", 0, 1, false, RaidUnits.PERCENT, out);
     JsonObject lim = r.has("limits") && r.get("limits").isJsonObject() ? r.getAsJsonObject("limits") : null;
     number(lim, "attemptsPerWeek", path + ".limits.attemptsPerWeek", 0, 10_000, true, out);
     number(lim, "rewardsPerWeek", path + ".limits.rewardsPerWeek", 0, 10_000, true, out);

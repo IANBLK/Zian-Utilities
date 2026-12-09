@@ -26,6 +26,25 @@ public final class RaidDuelHookCheck {
     return out;
   }
 
+  /** Same check for the reward mixin: the marker on RaidBoss and getRewardPokemon(ServerPlayer) returning a Pokemon. */
+  public static List<String> rewardMissing(Class<?> target) {
+    var out = new ArrayList<String>();
+    if (!RaidRewardHooked.class.isAssignableFrom(target)) out.add("mixin");
+    boolean found = false;
+    for (Method m : target.getDeclaredMethods())
+      if (m.getName().equals("getRewardPokemon") && m.getParameterCount() == 1 && m.getParameterTypes()[0] == ServerPlayer.class && m.getReturnType().getSimpleName().equals("Pokemon")) found = true;
+    if (!found) out.add("getRewardPokemon(ServerPlayer)");
+    return out;
+  }
+
+  public static void verifyRewardOrThrow(Class<?> target) {
+    var missing = rewardMissing(target);
+    if (!missing.isEmpty())
+      throw new IllegalStateException(
+          "Zian Utilities (raids): el premio alfa/shiny no encaja con esta version de Cobblemon Raid Dens (probado con 0.14.5). Faltan: "
+              + missing + ". El servidor no arranca; actualiza Zian Utilities o quita Raid Dens.");
+  }
+
   private static final String P = "com.necro.raid.dens.common.";
   private static final String RL = "net.minecraft.resources.ResourceLocation";
   private static final String SP = "net.minecraft.server.level.ServerPlayer";
