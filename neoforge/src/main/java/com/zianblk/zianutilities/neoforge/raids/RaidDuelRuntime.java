@@ -851,4 +851,17 @@ public final class RaidDuelRuntime {
     Duel d = BY_PLAYER.get(player);
     return d == null ? -1 : d.engine.bossHpFraction();
   }
+
+  /** The id of the player's duel (null if none), and how many duels and boss bars players are in (the server smoke reads them). */
+  static UUID duelId(UUID player) {
+    Duel d = BY_PLAYER.get(player);
+    return d == null ? null : d.id;
+  }
+
+  static int duelCount() { return BY_PLAYER.size(); }
+
+  static int barPlayers(UUID player) {
+    Duel d = BY_PLAYER.get(player);
+    return d == null ? -1 : d.bar.getPlayers().size();
+  }
 }

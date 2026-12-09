@@ -6,7 +6,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "RaidChallengeMixin",
-    "RaidBossRewardMixin"
+    "RaidBossRewardMixin",
+    "RewardDistributionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

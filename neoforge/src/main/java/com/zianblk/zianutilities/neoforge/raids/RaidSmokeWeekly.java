@@ -83,6 +83,7 @@ public final class RaidSmokeWeekly {
     if (marks.alphaBoss() && boss() != null) check(boss().getPokemon().isAlpha(), "alphaBoss: the boss on the pedestal is alpha");
     if (marks.shinyBoss() && boss() != null) check(boss().getPokemon().getShiny(), "shinyBoss: the boss on the pedestal is shiny");
     check(rewardHooked(), "the reward mixin is on RaidBoss");
+    liveCheck(p);
     double[][] cases = {{1, 1}, {0, 0}, {1, 0}, {0, 1}};
     for (int i = 0; i < cases.length; i++) {
       double alpha = cases[i][0], shiny = cases[i][1];
@@ -103,6 +104,39 @@ public final class RaidSmokeWeekly {
       WeeklyRewardMarks.finish(p, clone);
       check(clone.getShiny(), name + ": after the reward event shiny is " + (shiny == 1 ? "forced on over Raid Dens" : "left as Raid Dens made it"));
       check(!clone.getPersistentData().contains(WeeklyRewardMarks.TAG), name + ": the marker is gone after the event");
+    }
+  }
+
+  /** The four marks and the prize come from the live config, not the frozen snapshot: an edit counts from the next fight. */
+  private static void liveCheck(ServerPlayer p) {
+    var real = WeeklyRuntime.config;
+    var raid = WeeklyRuntime.active;
+    try {
+      var frozenBoss = WeeklyBossFactory.build(raid, 9100);
+      var live = new WeeklyConfig.Marks(true, 1, true, 1, new com.zianblk.zianutilities.core.raids.RewardSpec(1, 9, 9, 3, 77));
+      var changed = new WeeklyConfig.Raid(raid.id(), raid.displayName(), raid.mode(), raid.boss(), raid.duel(), raid.attemptsPerWeek(), raid.rewardsPerWeek(), raid.raw(), raid.extraRewards(), live);
+      WeeklyRuntime.config = real.withRaids(java.util.List.of(changed));
+      var next = WeeklyBossFactory.build(raid, 9101);
+      check(Boolean.TRUE.equals(next.getBossProperties().isAlpha()) && Boolean.TRUE.equals(next.getBossProperties().getShiny()), "live config: the next boss is alpha and shiny although the snapshot says otherwise");
+      var reward = next.getRewardPokemon(p);
+      check(reward.isAlpha() && reward.getShiny(), "live config: the next prize uses the live alpha/shiny chances (alpha=" + reward.isAlpha() + " shiny=" + reward.getShiny() + ")");
+      check(reward.getLevel() == 77, "weekly prize level 77 applied (level=" + reward.getLevel() + ")");
+      int nine = 0, perfect = 0;
+      for (var stat : new com.cobblemon.mod.common.api.pokemon.stats.Stat[] {com.cobblemon.mod.common.api.pokemon.stats.Stats.HP, com.cobblemon.mod.common.api.pokemon.stats.Stats.ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.DEFENCE,
+          com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_DEFENCE, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPEED}) {
+        int v = reward.getIvs().getOrDefault(stat);
+        if (v == 31) perfect++; else if (v == 9) nine++;
+      }
+      check(perfect == 3 && nine == 3, "weekly prize IVs: 3 perfect and 3 at 9 (perfect=" + perfect + " nine=" + nine + ")");
+      check(RewardPolicy.split(next, java.util.List.of(p), java.util.List.of()) == null, "weekly prize chance 100 % changes nothing");
+      var none = new WeeklyConfig.Marks(false, 0, false, 0, new com.zianblk.zianutilities.core.raids.RewardSpec(0, 0, 31, 0, 0));
+      WeeklyRuntime.config = real.withRaids(java.util.List.of(new WeeklyConfig.Raid(raid.id(), raid.displayName(), raid.mode(), raid.boss(), raid.duel(), raid.attemptsPerWeek(), raid.rewardsPerWeek(), raid.raw(), raid.extraRewards(), none)));
+      var out = RewardPolicy.split(next, java.util.List.of(p), java.util.List.of());
+      check(out != null && out.get(0).isEmpty() && out.get(1).contains(p), "weekly prize chance 0 % sends the player to the loot list");
+      WeeklyBossFactory.applyMarks(next, raid.id(), raid.marks());
+      check(!Boolean.TRUE.equals(next.getBossProperties().isAlpha()) && !Boolean.TRUE.equals(next.getBossProperties().getShiny()), "live config off again: the boss goes back to plain");
+    } finally {
+      WeeklyRuntime.config = real;
     }
   }
 

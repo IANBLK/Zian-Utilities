@@ -3,6 +3,7 @@ package com.zianblk.zianutilities.neoforge.raids.mixin;
 import com.cobblemon.mod.common.pokemon.Pokemon;
 import com.necro.raid.dens.common.data.raid.RaidBoss;
 import com.zianblk.zianutilities.neoforge.raids.RaidRewardHooked;
+import com.zianblk.zianutilities.neoforge.raids.RewardPolicy;
 import com.zianblk.zianutilities.neoforge.raids.WeeklyRewardMarks;
 import net.minecraft.server.level.ServerPlayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -20,5 +21,6 @@ public abstract class RaidBossRewardMixin implements RaidRewardHooked {
   @Inject(method = "getRewardPokemon(Lnet/minecraft/server/level/ServerPlayer;)Lcom/cobblemon/mod/common/pokemon/Pokemon;", at = @At("RETURN"), remap = false, require = 1)
   private void zianRewardMarks(ServerPlayer player, CallbackInfoReturnable<Pokemon> cir) {
     WeeklyRewardMarks.roll((RaidBoss) (Object) this, player, cir.getReturnValue());
+    RewardPolicy.apply((RaidBoss) (Object) this, player, cir.getReturnValue());
   }
 }
