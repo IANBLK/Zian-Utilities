@@ -45,19 +45,22 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     /** The lone card of the incomplete last row is centered. */
     private int rowThreeX() { return (width - cardWidth()) / 2; }
 
-    /** The middle of row two holds the pase editor, else the raids editor; the raids editor needs row three only when both editors are shown. */
-    private boolean rowThree() { return state.canEditPase() && state.canEditRaids(); }
+    /** Player cards first (row two: pase and diario centered as a pair); the OP-only editors go last, in row three, centered. */
+    private boolean rowThree() { return state.canEditPase() || state.canEditRaids(); }
 
-    private int raidsX() { return rowThree() ? rowThreeX() : secondX(); }
+    private int pairShift() { return (CARD_W + GAP) / 2; }
 
-    private int raidsY() { return rowThree() ? rowThreeY() : rowTwoY(); }
+    private int paseX() { return firstX() + pairShift(); }
 
-    /** With no editor in the middle, the pase and the diario are centered as a pair instead of leaving a hole. */
-    private int shift() { return state.canEditPase() || state.canEditRaids() ? 0 : (CARD_W + GAP) / 2; }
+    private int calendarX() { return thirdX() - pairShift(); }
 
-    private int paseX() { return firstX() + shift(); }
+    private boolean bothEditors() { return state.canEditPase() && state.canEditRaids(); }
 
-    private int calendarX() { return thirdX() - shift(); }
+    private int paseEditorX() { return bothEditors() ? paseX() : rowThreeX(); }
+
+    private int raidsX() { return bothEditors() ? calendarX() : rowThreeX(); }
+
+    private int raidsY() { return rowThreeY(); }
 
 
     private int firstX() { return (width - 3 * CARD_W - 2 * GAP) / 2; }
@@ -91,7 +94,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
             Component.translatableWithFallback("zianutilities.hub.calendar.open", "Abrir diario"), ZianHubNetwork::requestCalendar));
         calendarButton.active = state.calendarEnabled();
         editorButton = null;
-        if (state.canEditPase()) editorButton = addRenderableWidget(new StyledButton(secondX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
+        if (state.canEditPase()) editorButton = addRenderableWidget(new StyledButton(paseEditorX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
         raidEditorButton = null;
         if (state.canEditRaids()) raidEditorButton = addRenderableWidget(new StyledButton(raidsX() + PAD, buttonY(raidsY()), w - 2 * PAD, BTN_H,
@@ -115,7 +118,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         drawCard(graphics, secondX(), secondY(), cardWidth(), cardHeight(), 0xFFB590E8);
         drawCard(graphics, thirdX(), firstY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
         drawCard(graphics, paseX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
-        if (state.canEditPase()) drawCard(graphics, secondX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
+        if (state.canEditPase()) drawCard(graphics, paseEditorX(), rowThreeY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawCard(graphics, calendarX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawPaseContent(graphics);
         if (state.canEditRaids()) {
@@ -139,7 +142,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private void drawPaseContent(GuiGraphics graphics) {
         card(graphics, paseX(), rowTwoY(), new ItemStack(Items.NETHER_STAR), Component.translatableWithFallback("zianutilities.hub.pase.title", "Pase de batalla"),
             Component.translatableWithFallback("zianutilities.hub.pase.desc", "Misiones, niveles y premios de la temporada."), state.paseEnabled());
-        if (state.canEditPase()) card(graphics, secondX(), rowTwoY(), new ItemStack(Items.WRITABLE_BOOK), Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"),
+        if (state.canEditPase()) card(graphics, paseEditorX(), rowThreeY(), new ItemStack(Items.WRITABLE_BOOK), Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"),
             Component.translatableWithFallback("zianutilities.hub.pase_editor.desc", "Premios, misiones y ajustes. Solo OP."), true);
     }
 
