@@ -401,8 +401,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) { return numRow(label, help, o, key, path, integer, RaidUnits.PLAIN); }
 
   /** A number field in the unit the OP reads (seconds, percent); the JSON keeps ticks and fractions. */
-  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) {
-    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.get(key), unit), v -> put(o, key, v, integer, unit)));
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) { return numRow(label, help, o, key, path, integer, unit, null); }
+
+  /** fallback is what a raid without the key shows (the value the mod uses then), so the box is never empty. */
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit, JsonElement fallback) {
+    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.has(key) || fallback == null ? o.get(key) : fallback, unit), v -> put(o, key, v, integer, unit)));
   }
 
   private static String shown(JsonElement e, RaidUnits unit) {
@@ -704,10 +707,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         v -> Tr.s("zianutilities.raids.editor.tier_n", "Tier %s", RaidEditorChecks.TIERS.indexOf(v) + 1), "TIER_FIVE"));
     out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.raid_type", "Tipo de la raid"), h("raid_type", "Tipo elemental de la raid (el tipo tera del jefe)"), boss, "raid_type", p + "boss.raid_type", RaidEditorChecks.TYPES, v -> nice(v.toLowerCase(Locale.ROOT)), "NORMAL"));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.required_damage", "Daño requerido"), h("required_damage", "Proporción de la vida del jefe (0 a 1) que hay que quitar para ganar el premio aunque pierdas. Ej.: 0,2 = 20 %"), boss, "required_damage", p + "boss.required_damage", false));
-    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.alphaBoss", "Jefe alfa"), h("alphaBoss", "El jefe sale como alfa de Cobblemon. La dificultad sigue siendo la del tier (vida, armadura, daño, fases)."), r, "alphaBoss", p + "alphaBoss"));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.alphaRewardChance", "Premio alfa (%)"), h("alphaRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga alfa. 0 = nunca. Los IVs perfectos mínimos se ajustan aparte. Ej.: 5"), r, "alphaRewardChance", p + "alphaRewardChance", false, RaidUnits.PERCENT));
-    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.shinyBoss", "Jefe shiny"), h("shinyBoss", "El jefe sale como shiny. La dificultad no cambia."), r, "shinyBoss", p + "shinyBoss"));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.shinyRewardChance", "Premio shiny (%)"), h("shinyRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga shiny. 0 = lo que decida Raid Dens (su probabilidad shiny del tier). Con más de 0 decide esta probabilidad. Ej.: 1"), r, "shinyRewardChance", p + "shinyRewardChance", false, RaidUnits.PERCENT));
+    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.alphaBoss", "Jefe alfa"), h("alphaBoss", "El jefe sale como alfa de Cobblemon. La dificultad sigue siendo la del tier (vida, armadura, daño, fases). Vale desde la siguiente pelea."), r, "alphaBoss", p + "alphaBoss"));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.alphaRewardChance", "Premio alfa (%)"), h("alphaRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga alfa. 0 = nunca. Los IVs perfectos mínimos se ajustan aparte. Ej.: 5. Vale desde la siguiente pelea."), r, "alphaRewardChance", p + "alphaRewardChance", false, RaidUnits.PERCENT, new com.google.gson.JsonPrimitive(0)));
+    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.shinyBoss", "Jefe shiny"), h("shinyBoss", "El jefe sale como shiny. La dificultad no cambia. Vale desde la siguiente pelea."), r, "shinyBoss", p + "shinyBoss"));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.shinyRewardChance", "Premio shiny (%)"), h("shinyRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga shiny. 0 = lo que decida Raid Dens (su probabilidad shiny del tier). Con más de 0 decide esta probabilidad. Ej.: 1. Vale desde la siguiente pelea."), r, "shinyRewardChance", p + "shinyRewardChance", false, RaidUnits.PERCENT, new com.google.gson.JsonPrimitive(0)));
     out.add(textRow(Tr.s("zianutilities.raids.editor.f.loot_table", "Tabla de botín"), h("loot_table", "Id de la tabla de botín de Raid Dens que se da de premio; el servidor comprueba que existe. Ej.: cobblemonraiddens:raid/tier_5. Vacío = la del tier"), boss, "loot_table", p + "boss.loot_table", 100));
     return out;
   }

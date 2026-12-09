@@ -747,7 +747,9 @@ final class WeeklyRuntime {
   /** One RaidBoss per (raid, week, content), so the registry, the session and the rewards all see the same object. */
   private static RaidBoss bossFor(WeeklyConfig.Raid raid, long week) {
     if (BUILT.size() > 64) BUILT.clear();
-    return BUILT.computeIfAbsent(raid.id() + "#" + week + "#" + raid.raw(), k -> WeeklyBossFactory.build(raid, week));
+    var boss = BUILT.computeIfAbsent(raid.id() + "#" + week + "#" + raid.raw(), k -> WeeklyBossFactory.build(raid, week));
+    WeeklyBossFactory.applyMarks(boss, raid.id(), raid.marks());
+    return boss;
   }
 
   /** Boss ids of the rewards Raid Dens still holds for players. They are only stored by id and found again in the registry. */
