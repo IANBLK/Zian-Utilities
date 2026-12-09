@@ -168,13 +168,20 @@ public final class BreedingEditorScreen extends ResponsiveScreen {
     }, List.of(Component.literal(help)))), 0, () -> "");
   }
 
+  /** Thousands separated the way the game language writes them (dot in Spanish, comma otherwise). */
+  private static String num(long n) {
+    String s = String.format(Locale.ROOT, "%,d", n);
+    String lang = Minecraft.getInstance().options.languageCode;
+    return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es") ? s.replace(',', '.') : s;
+  }
+
   private static String minutesText(JsonElement e) { return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? BreedingEditorChecks.showHours(e.getAsLong()) : show(e); }
 
   private Row hoursRow(String field, String label, String help) {
     Supplier<String> suffix = () -> {
       JsonElement e = draft.get(field);
       String hours = Tr.s("zianutilities.breeding.editor.unit_hours", "horas");
-      return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? hours + Tr.s("zianutilities.breeding.editor.minutes_equal", " (= %s min)", String.format(Locale.ROOT, "%,d", e.getAsLong())) : hours;
+      return e != null && e.isJsonPrimitive() && e.getAsJsonPrimitive().isNumber() ? hours + Tr.s("zianutilities.breeding.editor.minutes_equal", " (= %s min)", num(e.getAsLong())) : hours;
     };
     return new Row(label, help, field, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 70, 12, minutesText(draft.get(field)), null, v -> {
       Long m = BreedingEditorChecks.hoursToMinutes(v);
