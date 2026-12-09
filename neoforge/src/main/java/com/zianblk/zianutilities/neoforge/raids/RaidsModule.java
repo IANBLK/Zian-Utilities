@@ -68,13 +68,23 @@ public final class RaidsModule {
     });
     NeoForge.EVENT_BUS.addListener((ServerStartedEvent e) -> start(e.getServer()));
     NeoForge.EVENT_BUS.addListener((ServerStoppingEvent e) -> stop());
-    NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (server != null) { RaidDuelRuntime.tick(); RaidPendingRewards.tick(); WeeklyRuntime.tick(); smokeTick(); } });
+    NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (server != null) { RaidDuelRuntime.tick(); RaidPendingRewards.tick(); WeeklyRuntime.tick(); com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.tick(); smokeTick(); } });
     NeoForge.EVENT_BUS.addListener(RaidsModule::registerCommands);
+    NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
+      if (server != null && e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(p);
+    });
+    NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> {
+      if (server != null) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogout(e.getEntity().getUUID());
+    });
     NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
       if (server == null || !(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p)
           || !com.zianblk.zianutilities.neoforge.UtilitiesPermissions.allows(p, "admin.raid", true)) return;
       if (!infraReady()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
           "zianutilities.raids.alert.blocked", "Raids bloqueadas: %s. Mira el log del servidor.", String.valueOf(problem))));
+      if (com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.failed()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.alert.extra_failed", "El diario de premios extra de raids no arrancó: no se dan premios extra. Mira el log del servidor.")));
+      WeeklyRuntime.disabledRaids.forEach((id, why) -> p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
+          "zianutilities.raids.weekly.alert.raid_off", "Raid semanal %s desactivada: %s", id, why))));
       if (WeeklyRuntime.paused()) p.sendSystemMessage(com.zianblk.zianutilities.neoforge.Messages.format(com.zianblk.zianutilities.neoforge.Tr.c(
           "zianutilities.raids.weekly.alert.blocked", "Raid semanal pausada: %s. Mira el log del servidor.", String.valueOf(WeeklyRuntime.problem))));
     });
@@ -146,6 +156,11 @@ public final class RaidsModule {
       LOG.error("Raids unavailable (module stays off, Raid Dens runs untouched): {}", failure.toString(), failure);
     }
     try {
+      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.start(s, dataDir().resolve("extra-prizes"));
+    } catch (Throwable failure) {
+      LOG.error("Extra raid prizes unavailable (no extra prize is given until the next start)", failure);
+    }
+    try {
       WeeklyRuntime.start();
     } catch (Throwable failure) {
       LOG.error("Weekly raid failed to start; it stays off", failure);
@@ -153,12 +168,26 @@ public final class RaidsModule {
   }
 
   static void stop() {
+    /* Each step has its own try: one failure must not leave the next ones (journals, duels, boss restore) undone. */
     try {
       WeeklyRuntime.stop();
+    } catch (Throwable failure) {
+      LOG.error("Weekly raid shutdown failed", failure);
+    }
+    try {
+      com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.stop();
+    } catch (Throwable failure) {
+      LOG.error("Extra raid prizes shutdown failed", failure);
+    }
+    try {
       RaidDuelRuntime.abortAll();
+    } catch (Throwable failure) {
+      LOG.error("Raid duels abort failed", failure);
+    }
+    try {
       if (log != null) log.close();
-    } catch (Exception failure) {
-      LOG.error("Raids shutdown failed", failure);
+    } catch (Throwable failure) {
+      LOG.error("Raid journal close failed", failure);
     }
     log = null;
     server = null;

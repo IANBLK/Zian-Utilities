@@ -87,6 +87,9 @@ public final class RaidDuelRuntime {
     double recorded;
     boolean withdrawing;
     boolean finished;
+    /** The extra prizes of this duel's tier or weekly raid, frozen when it starts (a config edit or a rotation mid-duel does not change them). */
+    java.util.List<com.zianblk.zianutilities.core.pase.LootTable.Entry> extras = java.util.List.of();
+    String extraSource = "";
 
     Duel(ServerPlayer p, int tier, DuelParams params, RaidSession session, RaidInstance instance, PokemonEntity boss, UUID raidId, boolean weekly) {
       this.weekly = weekly;
@@ -285,6 +288,15 @@ public final class RaidDuelRuntime {
     return false;
   }
 
+  /** What the player lacks to start this duel (minimum XP level, armor points), as an encoded text; null when they meet it. Checked before anything is spent. */
+  static String requirement(ServerPlayer p, DuelParams params) {
+    return switch (com.zianblk.zianutilities.core.raids.DuelRules.missing(params, p.experienceLevel, p.getArmorValue())) {
+      case NONE -> null;
+      case LEVEL -> Tr.enc("zianutilities.raids.err.min_level", "Necesitas al menos el nivel de experiencia %s para este duelo (tienes %s). No se ha gastado el intento.", params.minPlayerLevel(), p.experienceLevel);
+      case ARMOR -> Tr.enc("zianutilities.raids.err.min_armor", "Necesitas al menos %s puntos de armadura para este duelo (tienes %s). No se ha gastado el intento.", params.minArmor(), p.getArmorValue());
+    };
+  }
+
   private static String refusal(ServerPlayer p, RaidSession session, PokemonEntity boss, int tier) {
     if (!UtilitiesPermissions.allows(p, "raid.use", false))
       return Tr.enc("zianutilities.raids.err.no_permission", "No tienes permiso para los duelos de raid.");
@@ -298,6 +310,8 @@ public final class RaidDuelRuntime {
       return Tr.enc("zianutilities.raids.err.too_far", "Estás demasiado lejos del jefe.");
     if (RaidGenerationFilter.denied(session.boss()))
       return Tr.enc("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
+    String need = requirement(p, RaidsModule.config.paramsFor(tier));
+    if (need != null) return need;
     long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
     if (left > 0 && !bypassesCooldown(p))
       return Tr.enc("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
@@ -318,6 +332,13 @@ public final class RaidDuelRuntime {
     try {
       if (!session.isPlayerIn(p)) { session.addPlayer(p); undo.addedPlayer = true; }
       d = new Duel(p, tier, params, session, session.getActive(), boss, raidId, weekly);
+      if (weekly) {
+        var raid = WeeklyRuntime.active;
+        if (raid != null) { d.extras = raid.extraRewards(); d.extraSource = "weekly-" + raid.id(); }
+      } else if (RaidsModule.config != null) {
+        d.extras = RaidsModule.config.extraFor(tier);
+        d.extraSource = "tier-" + tier;
+      }
       RaidsModule.bosses.put(boss.getUUID(), new PendingBossRestores.Entry(d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot));
       undo.bossEntry = true;
       log.started(d.id, p.getUUID(), tier, weekly ? WeeklyRuntime.JOURNAL_PREFIX + raidId : raidId.toString(), String.valueOf(session.boss().getId()), now + params.timeLimitSeconds() * 1000L,
@@ -510,6 +531,7 @@ public final class RaidDuelRuntime {
         () -> d.instance.queueStopInstance(success),
         () -> { if (d.weekly) WeeklyRuntime.onDuelFinished(d.player, success, refund); },
         () -> { if (result == DuelResult.WON) com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(d.player, d.weekly); },
+        () -> { if (success && !d.extras.isEmpty()) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(d.player, d.extraSource, d.tier, "duel-" + d.id, d.extras); },
         () -> { if (p != null) notifyEnd(d, p, result, success); });
     failures.forEach(f -> RaidsModule.LOG.error("Duel close step failed duel={}", d.id, f));
     RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel ended duel={} player={} result={} ratio={} required={} success={} refund={} failures={}", d.id, d.player, result, ratio, required, success, refund, failures.size());

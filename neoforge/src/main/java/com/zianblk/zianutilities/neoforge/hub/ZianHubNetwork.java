@@ -79,6 +79,8 @@ public final class ZianHubNetwork {
             /* The server checks OP again inside open(). */
             case 5 -> com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork.openFor(player);
             case 6 -> com.zianblk.zianutilities.neoforge.pase.CalendarNetwork.open(player);
+            /* The server checks OP again inside open(). */
+            case 7 -> com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork.openFor(player);
             default -> { }
         }
     }
@@ -115,6 +117,8 @@ public final class ZianHubNetwork {
     public static void requestPase() { PacketDistributor.sendToServer(new Navigate((byte) 4)); }
 
     public static void requestCalendar() { PacketDistributor.sendToServer(new Navigate((byte) 6)); }
+
+    public static void requestRaidEditor() { PacketDistributor.sendToServer(new Navigate((byte) 7)); }
 
     public static void requestPaseEditor() { PacketDistributor.sendToServer(new Navigate((byte) 5)); }
 
