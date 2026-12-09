@@ -49,7 +49,7 @@ public final class PaseNetwork {
   public record State(boolean open, String session, int season, String seasonId, String previousId, int level, long xpInto, int xpPerLevel, int maxLevel,
       int extra, int maxExtra, long extraInto, int extraXp, boolean premium, boolean boost, long today, long capTotal, long daysLeft, long resetSeconds,
       long claimable, PaseScreenModel.Page page, List<Mission> missions, List<Mission> weekly, long weekResetSeconds, long weeklyXp, long weeklyCap, int myPage,
-      int firstClaimPage, long blocked, List<PaseScreenModel.Roulette> roulette) implements CustomPacketPayload {
+      int firstClaimPage, long blocked, List<PaseScreenModel.Roulette> roulette, boolean canEdit) implements CustomPacketPayload {
     public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_state"));
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
@@ -118,6 +118,7 @@ public final class PaseNetwork {
         b.writeVarInt(r.fillers().size());
         for (Reward f : r.fillers()) writeReward(b, f);
       }
+      b.writeBoolean(s.canEdit);
     }
 
     private static State read(RegistryFriendlyByteBuf b) {
@@ -161,7 +162,7 @@ public final class PaseNetwork {
       }
       return new State(open, session, season, seasonId, previousId, level, xpInto, xpPerLevel, maxLevel, extra, maxExtra, extraInto, extraXp, premium, boost,
           today, capTotal, daysLeft, resetSeconds, claimable, new PaseScreenModel.Page(index, pages, isExtra, available, List.copyOf(rows)), List.copyOf(missions),
-          List.copyOf(weekly), weekReset, weeklyXp, weeklyCap, myPage, firstClaim, blocked, List.copyOf(roulette));
+          List.copyOf(weekly), weekReset, weeklyXp, weeklyCap, myPage, firstClaim, blocked, List.copyOf(roulette), b.readBoolean());
     }
 
     private static Mission readMission(RegistryFriendlyByteBuf b, MissionType[] types) {
@@ -366,6 +367,6 @@ public final class PaseNetwork {
         current ? v.extraLevels() : 0, current ? rules.maxExtraLevels() : 0, current ? v.extraIntoLevel() : 0, rules.extraLevelXp(), pp.premium.contains(id), v.boost(),
         v.capTotal() - v.capLeft(), v.capTotal(), v.daysLeft(), PaseScreenModel.secondsToReset(rules, PaseModule.CLOCK.instant()), PaseScreenModel.claimable(pp), model, List.copyOf(missions),
         List.copyOf(weekly), PaseScreenModel.secondsToWeeklyReset(rules, now), wv == null ? 0 : wv.xp(), wv == null ? 0 : wv.cap(), PaseScreenModel.myPage(rules, level, current ? v.extraLevels() : 0, current),
-        PaseScreenModel.firstClaimablePage(pp, rules, id, current), PaseScreenModel.blocked(pp), roulette == null ? List.of() : List.of(roulette));
+        PaseScreenModel.firstClaimablePage(pp, rules, id, current), PaseScreenModel.blocked(pp), roulette == null ? List.of() : List.of(roulette), UtilitiesPermissions.opOnly(p, "admin.pase"));
   }
 }

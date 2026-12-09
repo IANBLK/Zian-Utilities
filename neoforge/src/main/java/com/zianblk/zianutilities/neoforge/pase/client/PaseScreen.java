@@ -80,11 +80,8 @@ public final class PaseScreen extends ResponsiveScreen {
 
   private boolean spinning() { return roulette != null && !rouletteSkipped && System.nanoTime() - rouletteStart < SPIN_NANOS; }
 
-  /** The server decides (admin.pase, OP only); the client only hides the button from players who cannot be OP. */
-  private static boolean canEdit() {
-    var player = Minecraft.getInstance().player;
-    return player != null && player.hasPermissions(2);
-  }
+  /** The server computes it (opOnly admin.pase, a LuckPerms FALSE wins) and sends it in the state. */
+  private boolean canEdit() { return state.canEdit(); }
 
   private int cw() { return VIEW_W - 2 * MARGIN; }
 
