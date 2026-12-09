@@ -39,7 +39,8 @@ public final class ZianHubNetwork {
             return;
         }
         PacketDistributor.sendToPlayer(player, new State(GlobalQuestRuntime.moduleEnabled(),
-            gachaAllowed(player), com.zianblk.zianutilities.neoforge.breeding.BreedingRuntime.enabled(), com.zianblk.zianutilities.neoforge.pase.PaseModule.active(), calendarAllowed(player)));
+            gachaAllowed(player), com.zianblk.zianutilities.neoforge.breeding.BreedingRuntime.enabled(), com.zianblk.zianutilities.neoforge.pase.PaseModule.active(), calendarAllowed(player),
+            com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.pase"), com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.raid")));
     }
 
     // Mismo nodo que /zianutilities gacha: una denegación de LuckPerms también cierra el atajo del hub.
@@ -85,7 +86,7 @@ public final class ZianHubNetwork {
         }
     }
 
-    public record State(boolean questsEnabled, boolean gachasEnabled, boolean breedingEnabled, boolean paseEnabled, boolean calendarEnabled) implements CustomPacketPayload {
+    public record State(boolean questsEnabled, boolean gachasEnabled, boolean breedingEnabled, boolean paseEnabled, boolean calendarEnabled, boolean canEditPase, boolean canEditRaids) implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(
             ZianUtilitiesMod.MOD_ID, "hub_state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(
@@ -95,8 +96,10 @@ public final class ZianHubNetwork {
                 buffer.writeBoolean(value.breedingEnabled);
                 buffer.writeBoolean(value.paseEnabled);
                 buffer.writeBoolean(value.calendarEnabled);
+                buffer.writeBoolean(value.canEditPase);
+                buffer.writeBoolean(value.canEditRaids);
             },
-            buffer -> new State(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean()));
+            buffer -> new State(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean()));
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }

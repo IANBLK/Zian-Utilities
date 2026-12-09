@@ -19,10 +19,11 @@ class PaseStatePacketTest {
     var mon = new Reward(Kind.POKEMON, "", 30, List.of(), Reward.SHINY | Reward.LEGENDARY_ONLY, 20, 31);
     var row = new PaseScreenModel.Row(100, new Cell(CellState.AVAILABLE, List.of(mon)), new Cell(CellState.NONE, List.of()));
     var page = new PaseScreenModel.Page(14, 29, false, true, List.of(row));
-    var state = new PaseNetwork.State(false, "s", 0, "temporada-1", "", 5, 0, 800, 200, 0, 0, 0, 1500, true, false, 0, 4000, 10, 100, 1, page, List.of(), List.of(), 0, 0, 0, 0, 0, 0, List.of());
+    var state = new PaseNetwork.State(false, "s", 0, "temporada-1", "", 5, 0, 800, 200, 0, 0, 0, 1500, true, false, 0, 4000, 10, 100, 1, page, List.of(), List.of(), 0, 0, 0, 0, 0, 0, List.of(), true);
     var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), RegistryAccess.EMPTY, ConnectionType.NEOFORGE);
     PaseNetwork.State.CODEC.encode(buf, state);
     var back = PaseNetwork.State.CODEC.decode(buf);
+    assertEquals(true, back.canEdit());
     assertEquals(mon, back.page().rows().get(0).free().rewards().get(0));
   }
 }
