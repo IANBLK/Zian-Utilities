@@ -82,11 +82,7 @@ final class BreedingEditor {
         tell(p, Tr.c("zianutilities.breeding.editor.client_missing", "Instala Zian Utilities también en el cliente para abrir el editor de crianza").withStyle(ChatFormatting.RED));
         return;
       }
-      SESSIONS.keySet().removeIf(id -> BreedingRuntime.server.getPlayerList().getPlayer(id) == null);
-      Session s = new Session();
-      s.seen = System.currentTimeMillis();
-      read(s);
-      SESSIONS.put(p.getUUID(), s);
+      Session s = begin(p);
       p.closeContainer();
       BreedingEditorNetwork.send(p, state(s, Notice.NONE));
       LOG.info("[ZIAN-AUDIT] action=breeding_editor_open admin={}", p.getUUID());
@@ -95,6 +91,21 @@ final class BreedingEditor {
       tell(p, Tr.c("zianutilities.breeding.editor.cannot_open", "No se puede abrir el editor de crianza: %s", String.valueOf(failure.getMessage())).withStyle(ChatFormatting.RED));
     }
   }
+
+  private static Session begin(ServerPlayer p) {
+    SESSIONS.keySet().removeIf(id -> BreedingRuntime.server.getPlayerList().getPlayer(id) == null);
+    Session s = new Session();
+    s.seen = System.currentTimeMillis();
+    read(s);
+    SESSIONS.put(p.getUUID(), s);
+    return s;
+  }
+
+  /** Smoke only: when set, replies go here instead of the network (a fake player has no channel). */
+  static java.util.function.Consumer<BreedingEditorNetwork.State> spy;
+
+  /** Smoke only: a session without the channel check; returns its token. */
+  static String beginForSmoke(ServerPlayer p) { return begin(p).token.toString(); }
 
   private static String unreadable(Exception bad) {
     return Tr.enc("zianutilities.breeding.editor.file_unreadable", "El archivo de crianza no se puede leer, así que no se edita desde aquí hasta que se arregle (%s)", String.valueOf(bad.getMessage()));
@@ -140,7 +151,9 @@ final class BreedingEditor {
         case BreedingEditorNetwork.UNDO -> undo(p, s);
         default -> throw new IllegalArgumentException("op " + a.op());
       };
-      BreedingEditorNetwork.send(p, state(s, n));
+      var reply = state(s, n);
+      if (spy != null) spy.accept(reply);
+      else BreedingEditorNetwork.send(p, reply);
     } catch (IOException | RuntimeException failure) {
       LOG.warn("Acción inválida del editor de crianza de {}: {}", p.getGameProfile().getName(), failure.toString());
       SESSIONS.remove(p.getUUID());

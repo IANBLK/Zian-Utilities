@@ -353,6 +353,13 @@ public final class BreedingRuntime {
         LOG.error("Local smoke fixture unavailable", e);
       }
     }
+    if ("true".equals(System.getenv("ZIANUTILITIES_BREEDING_EDITOR_SMOKE"))) {
+      try {
+        Class.forName("com.zianblk.zianutilities.neoforge.breeding.BreedingEditorSmoke").getDeclaredMethod("tick").invoke(null);
+      } catch (ReflectiveOperationException e) {
+        LOG.error("Local editor smoke fixture unavailable", e);
+      }
+    }
     if (++ticks % 20 != 0 || !enabled()) return;
     long now = store.now();
     try {
