@@ -281,7 +281,7 @@ public record WeeklyConfig(
                 "required_damage": 0.2,
                 "scale": 1.5
               },
-              "duel": { "timeLimitSeconds": 240, "bossHealth": 600, "bossDamage": 6.0, "attackIntervalTicks": 50, "telegraphTicks": 20, "maxDamagePerHitFraction": 0.15 }
+              "duel": { "timeLimitSeconds": 240, "bossHealth": 200, "bossDamage": 6.0, "attackIntervalTicks": 50, "telegraphTicks": 20, "maxDamagePerHitFraction": 0.15 }
             }
           ]
         }

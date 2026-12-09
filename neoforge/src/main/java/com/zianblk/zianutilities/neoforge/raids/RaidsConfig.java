@@ -26,15 +26,21 @@ public record RaidsConfig(
     boolean enabled, int duelFromTier, boolean respectGenerationFilter, boolean safeRewardDelivery,
     Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards
 ) {
-  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; a version 1 file reads as it is (all new keys optional) and is written as 2 the next time the editor saves. */
-  public static final int FORMAT_VERSION = 2;
+  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; 3 adds attackAnimations (default true); 4 adds bossArmor (default 0). An older file reads as it is (all new keys optional) and is written as 4 the next time the editor saves. */
+  public static final int FORMAT_VERSION = 4;
   private static final Set<String> TOP = Set.of("formatVersion", "enabled", "duelFromTier", "respectGenerationFilter", "rewardDelivery", "tiers");
-  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards");
+  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards", "attackAnimations", "bossArmor");
   private static final Set<String> PHASE = Set.of("hpBelow", "damageMult", "intervalMult", "radius");
 
   public static RaidsConfig defaults() {
     return parse(defaultJson());
   }
+
+  /** The generation filter depends only on respectGenerationFilter (never on the duel switch); a config that did not load keeps it on. */
+  static boolean filterApplies(RaidsConfig config, boolean serverUp) { return serverUp && (config == null || config.respectGenerationFilter()); }
+
+  /** True when no generation is open at all: Generation Control was never set up and the raids are not filtered. */
+  static boolean noGenerationOpen(com.zianblk.zianutilities.core.generation.GenerationState state) { return state.getEnabled().isEmpty(); }
 
   public DuelParams paramsFor(int tier) {
     return tiers.getOrDefault(tier, DuelParams.defaults(tier));
@@ -128,7 +134,7 @@ public record RaidsConfig(
         o.has("telegraphTicks") ? o.get("telegraphTicks").getAsInt() : d.telegraphTicks(),
         num(o, "maxDamagePerHitFraction", d.maxDamagePerHitFraction()),
         o.has("cooldownMinutes") ? o.get("cooldownMinutes").getAsInt() : d.cooldownMinutes(), phases,
-        o.has("minPlayerLevel") ? o.get("minPlayerLevel").getAsInt() : d.minPlayerLevel(), o.has("minArmor") ? o.get("minArmor").getAsInt() : d.minArmor());
+        o.has("minPlayerLevel") ? o.get("minPlayerLevel").getAsInt() : d.minPlayerLevel(), o.has("minArmor") ? o.get("minArmor").getAsInt() : d.minArmor(), bool(o, "attackAnimations", d.attackAnimations()), o.has("bossArmor") ? o.get("bossArmor").getAsInt() : d.bossArmor());
   }
 
   private static double num(JsonObject o, String key, double fallback) {
@@ -192,6 +198,8 @@ public record RaidsConfig(
       t.addProperty("cooldownMinutes", d.cooldownMinutes());
       t.addProperty("minPlayerLevel", d.minPlayerLevel());
       t.addProperty("minArmor", d.minArmor());
+      t.addProperty("attackAnimations", d.attackAnimations());
+      t.addProperty("bossArmor", d.bossArmor());
       var phases = new JsonArray();
       for (DuelPhase p : d.phases()) {
         var o = new JsonObject();

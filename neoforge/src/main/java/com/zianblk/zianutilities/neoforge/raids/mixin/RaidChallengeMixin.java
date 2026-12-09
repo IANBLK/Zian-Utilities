@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = RaidChallengePacket.class, remap = false)
 public abstract class RaidChallengeMixin implements RaidDuelHooked {
-  @Inject(method = "handleServer(Lnet/minecraft/server/level/ServerPlayer;)V", at = @At("HEAD"), cancellable = true, remap = false, require = 1)
+  @Inject(method = "handle(Lnet/minecraft/server/level/ServerPlayer;)V", at = @At("HEAD"), cancellable = true, remap = false, require = 1)
   private void zianDuel(ServerPlayer player, CallbackInfo ci) {
     if (RaidDuelRuntime.intercept((RaidChallengePacket) (Object) this, player)) ci.cancel();
   }

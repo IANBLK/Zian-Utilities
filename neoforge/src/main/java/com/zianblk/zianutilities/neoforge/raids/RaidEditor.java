@@ -277,8 +277,22 @@ final class RaidEditor {
     else s.raidsDisk = written;
     record(history, p, weekly ? "raids-semanal" : "raids", "editor: " + summary);
     RaidsModule.LOG.info("[ZIAN-AUDIT] action=raid_editor_save admin={} file={} summary={}", p.getUUID(), file.getFileName(), summary);
-    return Notice.ok(weekly ? "zianutilities.raids.editor.saved_weekly" : "zianutilities.raids.editor.saved",
-        weekly ? "Guardado. La raid en curso no cambia: los cambios valen desde la siguiente rotación" : "Guardado y aplicado");
+    if (weekly) return weeklySaved();
+    return Notice.ok("zianutilities.raids.editor.saved", "Guardado y aplicado");
+  }
+
+  /** The crystal is moved to the saved entrance right away; if it cannot be, the OP is told why and what to do. */
+  private static Notice weeklySaved() {
+    String where = WeeklyRuntime.config == null ? "" : WeeklyRuntime.entranceText();
+    return switch (WeeklyRuntime.placeNow()) {
+      case "OK" -> Notice.ok("zianutilities.raids.editor.saved_weekly_crystal", "Guardado. El cristal semanal está en %s (el anterior se ha quitado). La raid en curso no cambia hasta la siguiente rotación", where);
+      case "WAITING" -> Notice.ok("zianutilities.raids.editor.saved_weekly_waiting", "Guardado. Hay jugadores dentro del cristal anterior: se moverá a %s cuando salgan", where);
+      case "FILTER" -> Notice.ok("zianutilities.raids.editor.saved_weekly_filter", "Guardado, pero el cristal no se coloca: el filtro de generación no permite al jefe de la semana. Abre su generación (ZianUtilities generation enable gen1) o elige otra raid");
+      case "PEDESTAL" -> Notice.ok("zianutilities.raids.editor.saved_weekly_pedestal", "Guardado, pero esta versión de Raid Dens no encaja con el cristal: la raid usa el pedestal. Mira el log del servidor");
+      case "NO_DIMENSION" -> Notice.ok("zianutilities.raids.editor.saved_weekly_dimension", "Guardado, pero la dimensión de la entrada no existe: usa «Usar mi ubicación» o escribe una dimensión válida");
+      case "NOT_READY" -> Notice.ok("zianutilities.raids.editor.saved_weekly_off", "Guardado. El cristal semanal no se coloca porque la raid semanal está desactivada o pausada: actívala en Semanal o mira el log");
+      default -> Notice.ok("zianutilities.raids.editor.saved_weekly_error", "Guardado, pero el cristal no se pudo colocar. Mira el log del servidor");
+    };
   }
 
   private static void writeAtomic(Path file, String text) throws IOException {

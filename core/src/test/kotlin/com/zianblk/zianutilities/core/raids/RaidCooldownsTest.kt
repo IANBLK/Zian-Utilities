@@ -82,6 +82,14 @@ class RaidCooldownsTest {
         assertTrue(Files.exists(dir.resolve("rot.wal.2"))); assertFalse(Files.exists(dir.resolve("rot.wal.3")))
     }
 
+    @Test fun `pending boss entries keep the health and the old five field entries still load`() {
+        val file = dir.resolve("bosses2.properties"); val boss = UUID.randomUUID(); val old = UUID.randomUUID()
+        PendingBossRestores.load(file).put(boss, PendingBossRestores.Entry(false, 1.0, 2.0, 3.0, 4f, 37.5f))
+        assertEquals(37.5f, PendingBossRestores.load(file).get(boss)!!.healthBefore())
+        Files.writeString(file, "formatVersion=1\n$old=true|1.0|2.0|3.0|4.0\n")
+        assertEquals(PendingBossRestores.Entry(true, 1.0, 2.0, 3.0, 4f), PendingBossRestores.load(file).get(old))
+    }
+
     @Test fun `pending boss restores persist until removed and a bad file is never overwritten`() {
         val file = dir.resolve("bosses.properties"); val boss = UUID.randomUUID()
         PendingBossRestores.load(file).put(boss, PendingBossRestores.Entry(true, 1.5, 64.0, -3.25, 90f))

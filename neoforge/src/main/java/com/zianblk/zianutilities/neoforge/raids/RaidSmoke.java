@@ -13,6 +13,7 @@ import com.necro.raid.dens.common.raids.RaidSession;
 import com.necro.raid.dens.common.raids.RaidState;
 import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.registry.CustomRaidRegistries;
+import com.zianblk.zianutilities.core.raids.DuelEngine;
 import com.zianblk.zianutilities.neoforge.delivery.PokemonDelivery;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -90,6 +92,37 @@ public final class RaidSmoke {
         case 20 -> {
           check(RaidDuelRuntime.inDuel(player.getUUID()), "mixin applied: the duel took over the challenge packet");
           check(RaidsModule.log.unfinished().size() == 1, "duel STARTED in the journal");
+          /* A counted hit on the boss wears the weapon as a normal hit would (the real hit is cancelled). */
+          player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+          boss.hurt(player.damageSources().playerAttack(player), 1F);
+          check(player.getMainHandItem().getDamageValue() > 0, "a hit on the boss wears the sword");
+          player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+          /* The boss armor of the tier cuts a 10 point hit to exactly afterArmor(10, armor) / bossHealth of the boss health. */
+          var tierParams = RaidsModule.config.paramsFor(5);
+          check(tierParams.bossArmor() > 0, "the smoke config gives tier 5 a boss armor (" + tierParams.bossArmor() + ")");
+          double hpBefore = RaidDuelRuntime.bossHpFraction(player.getUUID());
+          boss.hurt(player.damageSources().playerAttack(player), 10F);
+          double taken = hpBefore - RaidDuelRuntime.bossHpFraction(player.getUUID());
+          double expected = DuelEngine.afterArmor(10, tierParams.bossArmor()) / tierParams.bossHealth();
+          REPORT.append("armor ").append(tierParams.bossArmor()).append(": 10 damage took ").append(taken).append(" of the boss health, expected ").append(expected).append(" (no armor: ").append(10 / tierParams.bossHealth()).append(")\n");
+          check(Math.abs(taken - expected) < 1e-6 && taken < 10 / tierParams.bossHealth(), "boss armor reduces a 10 point hit to exactly the armor formula");
+          player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+          player.setHealth(player.getMaxHealth());
+          waited = 0;
+          step = 21;
+        }
+        case 21 -> {
+          /* A real boss attack lands on the standing player: life goes down and the worn armor wears. */
+          if (player.getHealth() >= player.getMaxHealth()) {
+            if (++waited > 400) check(false, "no boss attack reached the player in 400 ticks (health " + player.getHealth() + ")");
+            return;
+          }
+          var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+          REPORT.append("boss attack after ").append(waited).append(" ticks: health ").append(player.getHealth()).append("/").append(player.getMaxHealth()).append(", chestplate damage ").append(chest.getDamageValue()).append('\n');
+          check(player.getHealth() < player.getMaxHealth() && player.isAlive() && RaidDuelRuntime.inDuel(player.getUUID()), "a real boss attack took health and the duel goes on");
+          check(chest.is(Items.IRON_CHESTPLATE) && chest.getDamageValue() > 0, "the boss attack wore the iron chestplate");
+          player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+          player.setHealth(player.getMaxHealth());
           step = 2;
         }
         case 2 -> {
@@ -143,7 +176,7 @@ public final class RaidSmoke {
           pendingReward();
         }
         case 8 -> proveReward();
-        case 9 -> fullPcAndDuplicate();
+        case 9 -> { totemSaves(); fullPcAndDuplicate(); }
         default -> { }
       }
     } catch (Throwable failure) {
@@ -151,6 +184,15 @@ public final class RaidSmoke {
       RaidsModule.LOG.error("Raid smoke failed", failure);
       finish(false);
     }
+  }
+
+  /** The lethal hit of a duel attack spends a totem and leaves the player alive (the strike asks vanilla's totem check with a plain mob attack). */
+  private static void totemSaves() {
+    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+    player.setHealth(1.0F);
+    boolean saved = RaidDuelRuntime.totemSaves(player, player.level().damageSources().mobAttack(boss), 10F);
+    check(saved && player.isAlive() && player.getHealth() > 0 && player.getMainHandItem().isEmpty(), "a lethal duel hit spends the totem and the player lives");
+    player.setHealth(player.getMaxHealth());
   }
 
   private static int count(net.minecraft.world.item.Item item) {
@@ -234,9 +276,9 @@ public final class RaidSmoke {
   }
 
   private static void challenge() {
-    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID(), BattleFormat.Companion.getGEN_9_SINGLES());
+    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID());
     check(((Object) packet) instanceof RaidDuelHooked, "RaidChallengePacket carries the hook marker");
-    packet.handleServer(player);
+    packet.handle(player);
   }
 
   private static void pendingReward() throws Exception {

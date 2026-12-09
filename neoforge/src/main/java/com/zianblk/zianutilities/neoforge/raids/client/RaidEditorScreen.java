@@ -11,6 +11,7 @@ import com.zianblk.zianutilities.neoforge.client.ZianTheme;
 import com.zianblk.zianutilities.neoforge.pase.RewardStacks;
 import com.zianblk.zianutilities.neoforge.raids.RaidEditorChecks;
 import com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork;
+import com.zianblk.zianutilities.neoforge.raids.RaidUnits;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -38,10 +39,10 @@ import net.minecraft.world.item.Items;
  * Layout: 520x352 canvas, 6 px side margin, every button 18 px high, same height of every row, the lists scroll.
  */
 public final class RaidEditorScreen extends ResponsiveScreen {
-  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, BAR_GAP = 6, LABEL_W = 206, NUM_W = 56;
+  private static final int VIEW_W = 520, VIEW_H = 352, MARGIN = 6, BTN_H = 18, GAP = 4, ROW_H = 22, ROW_STEP = 24, BAR_GAP = 6, NOTICE_H = 26, LABEL_W = 206, NUM_W = 56;
   private static final int RED = 0xFFFF6B6B, GREEN = 0xFF88D5AD;
   private static final boolean DEBUG_LAYOUT = Boolean.getBoolean("zian.gui.debugLayout");
-  private static final String[] TABS = {"general", "tiers", "extra", "weekly", "raids"};
+  private static final String[] TABS = {"general", "tiers", "extra", "weekly"};
   private static final List<String> DAYS = List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY");
 
   private enum Picker { NONE, ITEM, COIN, COMMAND, POKEMON }
@@ -49,9 +50,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private RaidEditorNetwork.State state;
   private JsonObject raids, weekly;
   private int tab, tier = 5, scroll, formIdx = -1, lastFile = -1;
-  private boolean inRewards;
+  private boolean inRewards, advanced, closeArmed, dragging;
   private Picker picker = Picker.NONE;
   private boolean noticeLive = true;
+  private boolean noticeCut;
   private String localNotice, badPath = "", query = "", command = "", noticeFull = "";
   private List<RaidEditorChecks.Issue> issuesR = List.of(), issuesW = List.of();
   private final List<AbstractButton> suggestions = new ArrayList<>();
@@ -64,7 +66,33 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private int pkLegend;
   private String pkSpecies = "", pkLevel = "30", pkIvMin = "0", pkIvMax = "31", pkPerfect = "0";
 
-  private record Row(String label, String help, String path, IntConsumer build) {}
+  /** {@code labelW}: width of the label zone when the row needs more than the usual one (0 = the usual). */
+  private record Row(String label, String help, String path, IntConsumer build, int labelW, String[] heads, String[] tips) {
+    Row(String label, String help, String path, IntConsumer build) { this(label, help, path, build, 0, null, null); }
+
+    Row(String label, String help, String path, IntConsumer build, int labelW) { this(label, help, path, build, labelW, null, null); }
+  }
+
+  /** The four columns of a phase row: left edge relative to the row, width and step. */
+  private static final int PH_X = 70, PH_W = 96, PH_STEP = 100;
+  private static final String[] PH_KEYS = {"hpBelow", "damageMult", "intervalMult", "radius"};
+  private static final String[] PH_ES = {"Vida ≤ %%", "Daño ×", "Espera ×", "Radio (bloques)"};
+
+  private String[] phaseHeads() {
+    String[] out = new String[4];
+    for (int k = 0; k < 4; k++) out[k] = Tr.s("zianutilities.raids.editor.f." + PH_KEYS[k], PH_ES[k]);
+    return out;
+  }
+
+  private String[] phaseTips() {
+    String[] out = new String[4];
+    String[] es = {"Porcentaje de vida del jefe a partir del cual empieza esta fase (100 = vida completa). La primera fase es 100 y cada una baja respecto a la anterior. Ej.: 66",
+        "Multiplica el daño del jefe en esta fase. Ej.: 1,15 = un 15 % más de daño",
+        "Multiplica el tiempo entre ataques: más de 1 = más lento, menos de 1 = más rápido. Ej.: 0,8 = ataca un 20 % más rápido",
+        "Radio de la zona marcada, en bloques (1 a 16). Ej.: 4"};
+    for (int k = 0; k < 4; k++) out[k] = h(PH_KEYS[k], es[k]);
+    return out;
+  }
 
   private RaidEditorScreen(RaidEditorNetwork.State state) {
     super(Component.translatableWithFallback("zianutilities.raids.editor.title", "Editor de raids"));
@@ -81,6 +109,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         old.state = state;
         old.denied = new HashSet<>(state.denied());
         old.localNotice = null;
+        old.closeArmed = false;
         old.noticeLive = true;
         old.badPath = state.ok() ? "" : state.noticePath();
         if (state.ok() || state.notice().contains("file_changed")) old.resetDraft(old.lastFile);
@@ -115,9 +144,12 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     issuesW = state.weekly().isEmpty() ? List.of() : RaidEditorChecks.weekly(weekly);
   }
 
-  private boolean weeklyGroup() { return tab >= 3; }
+  private boolean weeklyGroup() { return tab == 3; }
 
-  private boolean rewardsView() { return tab == 2 || (tab == 4 && inRewards); }
+  /** The weekly tab as it opens: the settings first and the list of raids under them. */
+  private boolean weeklyList() { return tab == 3 && formIdx < 0 && !inRewards; }
+
+  private boolean rewardsView() { return tab == 2 || (tab == 3 && inRewards); }
 
   private boolean dirty(boolean weeklyFile) { return !(weeklyFile ? weekly : raids).toString().equals(parse(weeklyFile ? state.weekly() : state.raids()).toString()); }
 
@@ -137,7 +169,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   private int noticeY() { return headY() + BTN_H + GAP; }
 
-  private int tabY() { return noticeY() + BTN_H + GAP; }
+  private int tabY() { return noticeY() + NOTICE_H + GAP; }
 
   private int mainY() { return tabY() + BTN_H + GAP; }
 
@@ -149,7 +181,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   private int listTop() { return selector() ? mainY() + BTN_H + GAP : mainY(); }
 
-  private boolean twoBars() { return picker == Picker.NONE && (rewardsView() || (tab == 4 && formIdx >= 0)); }
+  private boolean twoBars() { return picker == Picker.NONE && (rewardsView() || (tab == 3 && formIdx >= 0)); }
 
   private int listBottom() { return (twoBars() ? bar1Y() : footY()) - GAP - 2; }
 
@@ -185,8 +217,8 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       case 0 -> {
         out.add(boolRow(Tr.s("zianutilities.raids.editor.f.enabled", "Duelos activados"), h("enabled", "Interruptor de los duelos de raid. Apagado, Raid Dens funciona como siempre"), raids, "enabled", "enabled"));
         out.add(numRow(Tr.s("zianutilities.raids.editor.f.duelFromTier", "Duelo desde el tier"), h("duelFromTier", "Desde qué tier (1 a 7) la raid es un duelo; los inferiores usan la batalla normal. Ej.: 5"), raids, "duelFromTier", "duelFromTier", true));
-        out.add(boolRow(Tr.s("zianutilities.raids.editor.f.respectGenerationFilter", "Respetar filtro de generación"), h("respectGenerationFilter", "Los jefes y premios de una generación cerrada no salen ni se entregan"), raids, "respectGenerationFilter", "respectGenerationFilter"));
-        out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.rewardDelivery", "Entrega de premios"), h("rewardDelivery", "Segura: el Pokémon de premio pasa por un diario y se comprueba en el PC. Raid Dens: la entrega original, sin diario"),
+        out.add(boolRow(Tr.s("zianutilities.raids.editor.f.respectGenerationFilter", "Respetar filtro de generación"), h("respectGenerationFilter", "Los jefes y premios de una generación cerrada no salen ni se entregan. Si todas las generaciones están cerradas, las raids no se filtran"), raids, "respectGenerationFilter", "respectGenerationFilter"));
+        if (advanced) out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.rewardDelivery", "Entrega de premios"), h("rewardDelivery", "Segura: el Pokémon de premio pasa por un diario y se comprueba en el PC. Raid Dens: la entrega original, sin diario"),
             raids, "rewardDelivery", "rewardDelivery", List.of("safe", "raiddens"), v -> v.equals("safe") ? Tr.s("zianutilities.raids.editor.v.safe", "Segura (con diario)") : Tr.s("zianutilities.raids.editor.v.raiddens", "Raid Dens"), "safe"));
       }
       case 1 -> tierRows(out);
@@ -201,10 +233,14 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     String p = "tier." + tier + ".";
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.timeLimitSeconds", "Tiempo límite (s)"), h("timeLimitSeconds", "Segundos que dura el duelo (10 a 3.600). Ej.: 240"), t, "timeLimitSeconds", p + "timeLimitSeconds", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossHealth", "Vida del jefe"), h("bossHealth", "Vida del jefe en el duelo. Ej.: 400"), t, "bossHealth", p + "bossHealth", false));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossArmor", "Armadura del jefe"), h("bossArmor", "Como la armadura de un jugador: 0 = sin armadura, 20 = como diamante completo (quita hasta el 80 % de cada golpe). Los golpes fuertes atraviesan más la armadura."), t, "bossArmor", p + "bossArmor", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.bossDamage", "Daño del jefe"), h("bossDamage", "Daño de cada golpe del jefe, en puntos de vida (0,5 a 1.000). Ej.: 6"), t, "bossDamage", p + "bossDamage", false));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (ticks)"), h("attackIntervalTicks", "Ticks entre un ataque y el siguiente (20 ticks = 1 s). Ej.: 50"), t, "attackIntervalTicks", p + "attackIntervalTicks", true));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.telegraphTicks", "Aviso del ataque (ticks)"), h("telegraphTicks", "Ticks que se ve la zona marcada antes de golpear. Ej.: 20"), t, "telegraphTicks", p + "telegraphTicks", true));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.maxDamagePerHitFraction", "Tope de golpe del jugador"), h("maxDamagePerHitFraction", "Fracción máxima de la vida del jefe que quita un solo golpe (0 a 1). Ej.: 0,15"), t, "maxDamagePerHitFraction", p + "maxDamagePerHitFraction", false));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.attackIntervalTicks", "Entre ataques (s)"), h("attackIntervalTicks", "Segundos entre un ataque del jefe y el siguiente, con un decimal (0,5 a 60). Ej.: 2,5"), t, "attackIntervalTicks", p + "attackIntervalTicks", true, RaidUnits.SECONDS));
+    if (advanced) {
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.telegraphTicks", "Aviso del ataque (s)"), h("telegraphTicks", "Segundos que se ve la zona marcada antes de golpear (0,25 a 10). Ej.: 1"), t, "telegraphTicks", p + "telegraphTicks", true, RaidUnits.SECONDS));
+      out.add(boolRow(Tr.s("zianutilities.raids.editor.f.attackAnimations", "Animaciones de ataque"), h("attackAnimations", "Con Sí, el jefe anima sus ataques (golpe, grito, embestida y partículas de su tipo). Con No, solo se ve la zona marcada"), t, "attackAnimations", p + "attackAnimations", true));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.maxDamagePerHitFraction", "Tope de golpe del jugador (%)"), h("maxDamagePerHitFraction", "Porcentaje máximo de la vida del jefe que quita un solo golpe (0,1 a 100). Ej.: 15"), t, "maxDamagePerHitFraction", p + "maxDamagePerHitFraction", false, RaidUnits.PERCENT));
+    }
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.cooldownMinutes", "Espera entre intentos (min)"), h("cooldownMinutes", "Minutos que debe esperar un jugador para repetir este tier; 0 = sin espera. Ej.: 60"), t, "cooldownMinutes", p + "cooldownMinutes", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minPlayerLevel", "Nivel de XP mínimo"), h("minPlayerLevel", "Nivel de experiencia vanilla que pide el duelo; 0 = sin requisito. Se comprueba al empezar y no gasta el intento. Ej.: 30"), t, "minPlayerLevel", p + "minPlayerLevel", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minArmor", "Armadura mínima"), h("minArmor", "Puntos de armadura que pide el duelo (una armadura de diamante completa son 20); 0 = sin requisito. Ej.: 12"), t, "minArmor", p + "minArmor", true));
@@ -229,27 +265,24 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         phases.add(n);
         changed();
       }, List.of(Component.literal(h("add_phase", "Añade una fase al final; su hpBelow baja respecto a la anterior")))))));
+    if (!phases.isEmpty()) out.add(new Row("", h("phase", "Cada fase cambia el combate cuando el jefe baja de cierta vida. Pasa el ratón por cada casilla para ver qué hace"), p + "phases", y -> { }, PH_X - 4, phaseHeads(), phaseTips()));
     for (int i = 0; i < phases.size(); i++) {
       int idx = i;
       JsonObject ph = phases.get(i).getAsJsonObject();
       String pp = p + "phases." + i;
-      out.add(new Row(Tr.s("zianutilities.raids.editor.phase_n", "Fase %s", i + 1), h("phase", "hpBelow: fracción de vida a la que empieza (ej. 0,66). damageMult: multiplica el daño (ej. 1,15). intervalMult: multiplica el tiempo entre ataques (menos = más rápido). radius: radio de la zona en bloques (1 a 16)"), pp, y -> {
-        int x = left() + 70, by = y + (ROW_H - BTN_H) / 2;
-        String[] keys = {"hpBelow", "damageMult", "intervalMult", "radius"};
-        String[] hints = {"hpBelow", "dañoX", "ritmoX", "radio"};
+      out.add(new Row(Tr.s("zianutilities.raids.editor.phase_n", "Fase %s", i + 1), h("phase", "Cada fase cambia el combate cuando el jefe baja de cierta vida. Pasa el ratón por cada casilla para ver qué hace"), pp, y -> {
+        int x = left() + PH_X, by = y + (ROW_H - BTN_H) / 2;
         for (int k = 0; k < 4; k++) {
-          String key = keys[k];
-          EditBox b = box(x + k * (NUM_W + GAP), by, NUM_W, 8, show(ph.get(key)), v -> put(ph, key, v, false));
-          b.setHint(Component.literal(Tr.s("zianutilities.raids.editor.hint." + key, hints[k])));
+          String key = PH_KEYS[k];
+          RaidUnits unit = k == 0 ? RaidUnits.PERCENT : RaidUnits.PLAIN;
+          box(x + k * PH_STEP, by, PH_W, 8, shown(ph.get(key), unit), v -> put(ph, key, v, false, unit));
         }
         int rx = left() + cw() - MARGIN;
         add(new Btn(rx - 18, by, 18, "✕", false, () -> phases.size() > 1, () -> {
           phases.remove(idx);
           changed();
         }, List.of(Component.literal(h("remove", "Quitar de la lista")))));
-        add(new Btn(rx - 2 * 18 - GAP, by, 18, "▼", false, () -> idx + 1 < phases.size(), () -> swap(phases, idx, idx + 1), null));
-        add(new Btn(rx - 3 * 18 - 2 * GAP, by, 18, "▲", false, () -> idx > 0, () -> swap(phases, idx, idx - 1), null));
-      }));
+      }, PH_X - 4, null, phaseTips()));
     }
   }
 
@@ -260,18 +293,19 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.dayOfWeek", "Día de rotación"), h("dayOfWeek", "Día de la semana en que cambia la raid. Clic para pasar al siguiente día"), rot, "dayOfWeek", "rotation.dayOfWeek", DAYS,
         v -> Tr.s("zianutilities.raids.editor.day." + v.toLowerCase(Locale.ROOT), v), "MONDAY"));
     out.add(textRow(Tr.s("zianutilities.raids.editor.f.time", "Hora de rotación"), h("time", "Hora a la que cambia, en 24 h. Ej.: 04:00"), rot, "time", "rotation.time", 8));
-    out.add(textRow(Tr.s("zianutilities.raids.editor.f.zone", "Zona horaria"), h("zone", "Zona de la hora, ej.: Europe/Madrid. Vacío = la del servidor"), rot, "zone", "rotation.zone", 40,
+    if (advanced) out.add(textRow(Tr.s("zianutilities.raids.editor.f.zone", "Zona horaria"), h("zone", "Zona de la hora, ej.: Europe/Madrid. Vacío = la del servidor"), rot, "zone", "rotation.zone", 40,
         Tr.s("zianutilities.raids.editor.zone_hint", "Ej.: America/Mexico_City (vacío = la del servidor)")));
-    out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.pickOrder", "Orden de las raids"), h("pickOrder", "Secuencial: sigue el orden de la lista. Aleatorio: una al azar cada semana"), rot, "pickOrder", "rotation.pickOrder", List.of("SEQUENTIAL", "RANDOM"),
+    if (advanced) out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.pickOrder", "Orden de las raids"), h("pickOrder", "Secuencial: sigue el orden de la lista. Aleatorio: una al azar cada semana"), rot, "pickOrder", "rotation.pickOrder", List.of("SEQUENTIAL", "RANDOM"),
         v -> v.equals("SEQUENTIAL") ? Tr.s("zianutilities.raids.editor.v.sequential", "Secuencial") : Tr.s("zianutilities.raids.editor.v.random", "Aleatorio"), "SEQUENTIAL"));
     out.add(boolRow(Tr.s("zianutilities.raids.editor.f.announce", "Anunciar la nueva raid"), h("announce", "Avisa a todos los jugadores cuando cambia la raid"), rot, "announce", "rotation.announce"));
-    out.add(dimensionRow(ent));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.x", "Entrada: X"), h("x", "Coordenada X de la entrada"), ent, "x", "entrance.x", false));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.y", "Entrada: Y"), h("y", "Altura de la entrada (-2.048 a 2.048)"), ent, "y", "entrance.y", false));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.z", "Entrada: Z"), h("z", "Coordenada Z de la entrada"), ent, "z", "entrance.z", false));
-    out.add(numRow(Tr.s("zianutilities.raids.editor.f.yaw", "Entrada: giro"), h("yaw", "Hacia dónde mira el jugador al entrar, en grados (-360 a 360)"), ent, "yaw", "entrance.yaw", false));
-    out.add(new Row(Tr.s("zianutilities.raids.editor.here", "Mi posición"), h("here", "Guarda en la entrada tu dimensión, X, Y, Z y hacia dónde miras ahora mismo"), "entrance", y ->
-      add(new Btn(controlX(), y + (ROW_H - BTN_H) / 2, 200, Tr.s("zianutilities.raids.editor.use_here", "Usar mi posición actual"), true, () -> true, this::useHere, null))));
+    out.add(entranceRow(ent));
+    if (advanced) {
+      out.add(dimensionRow(ent));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.x", "Entrada: X"), h("x", "Coordenada X de la entrada"), ent, "x", "entrance.x", false));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.y", "Entrada: Y"), h("y", "Altura de la entrada (-2.048 a 2.048)"), ent, "y", "entrance.y", false));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.z", "Entrada: Z"), h("z", "Coordenada Z de la entrada"), ent, "z", "entrance.z", false));
+      out.add(numRow(Tr.s("zianutilities.raids.editor.f.yaw", "Entrada: giro"), h("yaw", "Hacia dónde mira el jugador al entrar, en grados (-360 a 360)"), ent, "yaw", "entrance.yaw", false));
+    }
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.attemptsPerWeek", "Intentos por semana"), h("attemptsPerWeek", "Intentos que tiene cada jugador por semana; 0 = sin límite. Ej.: 3"), lim, "attemptsPerWeek", "limits.attemptsPerWeek", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardsPerWeek", "Premios por semana"), h("rewardsPerWeek", "Veces por semana que cada jugador puede ganar el premio; 0 = sin límite. Ej.: 1"), lim, "rewardsPerWeek", "limits.rewardsPerWeek", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.turnSeconds", "Cola: segundos para entrar"), h("turnSeconds", "Segundos que tiene el jugador llamado para acercarse al jefe (30 a 600). Ej.: 30"), q, "turnSeconds", "queue.turnSeconds", true));
@@ -279,6 +313,25 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   }
 
   private int controlX() { return left() + LABEL_W; }
+
+  private static String coord(JsonElement e) {
+    return e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber() ? "?" : num((long) e.getAsDouble());
+  }
+
+  /** The entrance in one row: «Entrada: Mundo normal · 123, -60, -45» and the button that takes the OP's own place; the exact numbers are in the tooltip. */
+  private Row entranceRow(JsonObject ent) {
+    String dim = show(ent.get("dimension"));
+    boolean set = ent.has("x") && ent.has("y") && ent.has("z");
+    String label = set ? Tr.s("zianutilities.raids.editor.entrance_row", "Entrada: %s · %s, %s, %s", dimName(dim.isEmpty() ? "minecraft:overworld" : dim), coord(ent.get("x")), coord(ent.get("y")), coord(ent.get("z")))
+        : Tr.s("zianutilities.raids.editor.entrance_none", "Entrada: sin definir");
+    String help = h("here", "Pulsa «Usar mi ubicación» para poner la entrada donde estás ahora, mirando hacia donde miras") + "\n"
+        + Tr.s("zianutilities.raids.editor.entrance_exact", "Dimensión: %s", dim.isEmpty() ? "minecraft:overworld" : dim) + "\n"
+        + Tr.s("zianutilities.raids.editor.entrance_xyz", "X: %s · Y: %s · Z: %s", show(ent.get("x")), show(ent.get("y")), show(ent.get("z"))) + "\n"
+        + Tr.s("zianutilities.raids.editor.entrance_yaw", "Giro: %s grados", show(ent.get("yaw")));
+    int bw = 150;
+    return new Row(label, help, "entrance", y -> add(new Btn(left() + cw() - bw - 4, y + (ROW_H - BTN_H) / 2, bw, Tr.s("zianutilities.raids.editor.use_here", "Usar mi ubicación"), true, () -> true, this::useHere,
+        List.of(Component.literal(h("here", "Pulsa «Usar mi ubicación» para poner la entrada donde estás ahora, mirando hacia donde miras"))))), cw() - bw - 8);
+  }
 
   private void useHere() {
     var pl = Minecraft.getInstance().player;
@@ -292,13 +345,8 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     changed();
   }
 
-  private static void swap(JsonArray a, int i, int j) {
-    JsonElement x = a.get(i);
-    a.set(i, a.get(j));
-    a.set(j, x);
-  }
-
   private void changed() {
+    closeArmed = false;
     localNotice = null;
     noticeLive = false;
     badPath = "";
@@ -340,6 +388,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     b.setValue(value);
     b.setResponder(v -> {
       responder.accept(v);
+      closeArmed = false;
       localNotice = null;
       noticeLive = false;
       badPath = "";
@@ -349,8 +398,34 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     return b;
   }
 
-  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) {
-    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, show(o.get(key)), v -> put(o, key, v, integer)));
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) { return numRow(label, help, o, key, path, integer, RaidUnits.PLAIN); }
+
+  /** A number field in the unit the OP reads (seconds, percent); the JSON keeps ticks and fractions. */
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) {
+    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.get(key), unit), v -> put(o, key, v, integer, unit)));
+  }
+
+  private static String shown(JsonElement e, RaidUnits unit) {
+    if (unit == RaidUnits.PLAIN || e == null || !e.isJsonPrimitive() || !e.getAsJsonPrimitive().isNumber()) return show(e);
+    return unit.show(e.getAsDouble());
+  }
+
+  /** Like {@link #put(JsonObject, String, String, boolean)} for a value typed in seconds or percent: it is stored as ticks or as a fraction. */
+  private static void put(JsonObject o, String key, String text, boolean integer, RaidUnits unit) {
+    if (unit == RaidUnits.PLAIN) {
+      put(o, key, text, integer);
+      return;
+    }
+    String t = text.trim().replace(',', '.');
+    try {
+      double d = Double.parseDouble(t);
+      if (Double.isNaN(d) || Double.isInfinite(d)) throw new NumberFormatException();
+      double stored = unit.store(d);
+      if (stored == Math.rint(stored) && Math.abs(stored) < 1e15) o.addProperty(key, (long) stored);
+      else o.addProperty(key, stored);
+    } catch (NumberFormatException notANumber) {
+      put(o, key, text, integer);
+    }
   }
 
   private Row textRow(String label, String help, JsonObject o, String key, String path, int max) { return textRow(label, help, o, key, path, max, null); }
@@ -389,8 +464,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       }, List.of(Component.literal(help), Component.literal(cur).withStyle(net.minecraft.ChatFormatting.GRAY)))));
   }
 
-  private Row boolRow(String label, String help, JsonObject o, String key, String path) {
-    boolean on = o.has(key) && o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean() && o.get(key).getAsBoolean();
+  private Row boolRow(String label, String help, JsonObject o, String key, String path) { return boolRow(label, help, o, key, path, false); }
+
+  /** {@code dflt}: what a missing key reads as (the option is on when the file never mentioned it). */
+  private Row boolRow(String label, String help, JsonObject o, String key, String path, boolean dflt) {
+    boolean on = o.has(key) ? o.get(key).isJsonPrimitive() && o.get(key).getAsJsonPrimitive().isBoolean() && o.get(key).getAsBoolean() : dflt;
     return new Row(label, help, path, y -> add(new Btn(controlX(), y + (ROW_H - BTN_H) / 2, 110, on ? Tr.s("zianutilities.raids.editor.yes", "Sí") : Tr.s("zianutilities.raids.editor.no", "No"), on, () -> true, () -> {
       o.addProperty(key, !on);
       changed();
@@ -418,7 +496,8 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     queryBox = null;
     int x = left(), w = cw(), hy = headY();
     int rx = x + w - 64;
-    add(new Btn(rx, hy, 64, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, () -> true, this::onClose, null));
+    add(new Btn(rx, hy, 64, Tr.s("ui.zianutilities.4b0816bbd5e9", "Cerrar"), false, () -> true, this::onClose,
+        List.of(Component.literal(Tr.s("zianutilities.raids.editor.close_tip", "Cierra el editor. Si hay cambios sin guardar, pide pulsar Cerrar otra vez para descartarlos")))));
     rx -= GAP + 80;
     boolean wk = weeklyGroup();
     add(new Btn(rx, hy, 80, Tr.s("zianutilities.raids.editor.save", "Guardar"), true, () -> !problemOpen(wk) && dirty(wk) && issues(wk).isEmpty(), this::save,
@@ -426,13 +505,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     rx -= GAP + 76;
     add(new Btn(rx, hy, 76, Tr.s("zianutilities.raids.editor.undo", "Deshacer"), false, () -> !problemOpen(wk), () -> send(wk ? RaidEditorNetwork.UNDO_WEEKLY : RaidEditorNetwork.UNDO_RAIDS, "", wk ? 1 : 0),
         List.of(Component.literal(Tr.s("zianutilities.raids.editor.undo_tip", "Vuelve al archivo anterior al último guardado de este archivo")))));
-    rx -= GAP + 76;
-    add(new Btn(rx, hy, 76, Tr.s("zianutilities.raids.editor.discard", "Descartar"), false, () -> true, () -> send(RaidEditorNetwork.REFRESH, "", 2),
-        List.of(Component.literal(Tr.s("zianutilities.raids.editor.discard_tip", "Tira los cambios sin guardar y vuelve a leer los archivos")))));
     int tx = x;
     for (int i = 0; i < TABS.length; i++) {
       int t = i;
-      String label = Tr.s("zianutilities.raids.editor.tab_" + TABS[i], new String[] {"General", "Tiers", "Premios extra", "Semanal", "Raids semanales"}[i]);
+      String label = Tr.s("zianutilities.raids.editor.tab_" + TABS[i], new String[] {"General", "Tiers", "Premios extra", "Raid semanal"}[i]);
       int tw = font.width(label) + 2 * MARGIN + 4;
       add(new Btn(tx, tabY(), tw, label, tab == i, () -> true, () -> {
         tab = t;
@@ -445,13 +521,16 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       }, null));
       tx += tw + GAP;
     }
-    add(new Btn(x + w - 30, tabY(), 30, "▼", false, () -> true, () -> scroll(1), null));
-    add(new Btn(x + w - 2 * 30 - GAP, tabY(), 30, "▲", false, () -> true, () -> scroll(-1), null));
+    add(new Btn(x + w - 120, tabY(), 120, Tr.s("zianutilities.raids.editor.advanced", "Avanzado: %s", advanced ? Tr.s("zianutilities.raids.editor.yes", "Sí") : Tr.s("zianutilities.raids.editor.no", "No")), advanced, () -> true, () -> {
+      advanced = !advanced;
+      scroll = 0;
+      rebuildWidgets();
+    }, List.of(Component.literal(Tr.s("zianutilities.raids.editor.advanced_tip", "Muestra los ajustes técnicos (aviso del ataque, tope de golpe, zona horaria, orden de las raids, coordenadas de la entrada, entrega de premios y animaciones). No se guarda: al abrir el editor vuelve a No")))));
     if (problemOpen(weeklyGroup())) return;
     if (selector() && picker == Picker.NONE) tierSelector();
     if (picker != Picker.NONE) pickerWidgets();
     else if (rewardsView()) rewardsWidgets();
-    else if (tab == 4) raidsWidgets();
+    else if (tab == 3) raidsWidgets();
     else rowWidgets(rows());
   }
 
@@ -468,10 +547,15 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     }
   }
 
+  /** How many rows the current view lists (the weekly list adds its raids under the settings, one placeholder when there are none). */
+  private int itemCount() {
+    if (weeklyList()) return rows().size() + Math.max(1, raidList().size());
+    return rewardsView() ? extraList().size() : tab == 3 ? formRows().size() : rows().size();
+  }
+
   private void scroll(int dir) {
     if (picker != Picker.NONE) return;
-    int total = tab == 4 && formIdx < 0 && !inRewards ? raidList().size() : rewardsView() ? extraList().size() : tab == 4 ? formRows().size() : rows().size();
-    scroll = Math.max(0, Math.min(Math.max(0, total - visibleRows()), scroll + dir * 3));
+    scroll = Math.max(0, Math.min(Math.max(0, itemCount() - visibleRows()), scroll + dir * 2));
     rebuildWidgets();
   }
 
@@ -526,11 +610,18 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     int x = left(), w = cw(), bw = (w - 3 * BAR_GAP) / 4;
     if (formIdx < 0) {
       JsonArray list = raidList();
-      scroll = Math.max(0, Math.min(Math.max(0, list.size() - visibleRows()), scroll));
+      List<Row> settings = rows();
+      int first = settings.size(), count = itemCount();
+      scroll = Math.max(0, Math.min(Math.max(0, count - visibleRows()), scroll));
       Set<String> saved = savedIds();
-      for (int i = scroll; i < list.size() && i < scroll + visibleRows(); i++) {
-        int idx = i, by = listTop() + (i - scroll) * ROW_STEP + (ROW_H - BTN_H) / 2;
-        String id = show(list.get(i).getAsJsonObject().get("id"));
+      for (int i = scroll; i < count && i < scroll + visibleRows(); i++) {
+        if (i < first) {
+          settings.get(i).build().accept(listTop() + (i - scroll) * ROW_STEP);
+          continue;
+        }
+        if (list.isEmpty()) break;
+        int idx = i - first, by = listTop() + (i - scroll) * ROW_STEP + (ROW_H - BTN_H) / 2;
+        String id = show(list.get(idx).getAsJsonObject().get("id"));
         int rx = x + w - MARGIN;
         add(new Btn(rx - 18, by, 18, "✕", false, () -> true, () -> {
           list.remove(idx);
@@ -652,7 +743,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   /** The list as it is now; a raid or tier that has none reads as an empty one (looking at a screen never changes the draft). */
   private JsonArray extraList() {
-    if (tab == 4 && (formIdx < 0 || formIdx >= raidList().size())) return new JsonArray();
+    if (tab == 3 && (formIdx < 0 || formIdx >= raidList().size())) return new JsonArray();
     if (tab == 2 && state.raids().isEmpty()) return new JsonArray();
     JsonObject o = extraOwner();
     return o.has("extraRewards") && o.get("extraRewards").isJsonArray() ? o.getAsJsonArray("extraRewards") : new JsonArray();
@@ -726,10 +817,8 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         list.remove(idx);
         changed();
       }, List.of(Component.literal(h("remove", "Quitar de la lista")))));
-      add(new Btn(rx - 2 * 18 - GAP, by, 18, "▼", false, () -> idx + 1 < list.size(), () -> swap(list, idx, idx + 1), null));
-      add(new Btn(rx - 3 * 18 - 2 * GAP, by, 18, "▲", false, () -> idx > 0, () -> swap(list, idx, idx - 1), null));
       boolean on = !entry.has("enabled") || entry.get("enabled").getAsBoolean();
-      int ax = rx - 3 * 18 - 3 * GAP - 62;
+      int ax = rx - 18 - GAP - 62;
       add(new Btn(ax, by, 62, on ? Tr.s("zianutilities.raids.editor.on", "Activa") : Tr.s("zianutilities.raids.editor.off", "Inactiva"), on, () -> true, () -> {
         if (on) entry.addProperty("enabled", false);
         else entry.remove("enabled");
@@ -755,7 +844,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         cmd ? null : List.of(Component.literal(Tr.s("zianutilities.raids.editor.command_op4", "Los comandos exigen OP de nivel 4")))));
     add(new Btn(x, footY(), bw, Tr.s("zianutilities.raids.editor.add_pokemon", "+ Pokémon"), false, () -> true, () -> open(Picker.POKEMON),
         List.of(Component.literal(Tr.s("zianutilities.raids.editor.add_pokemon_tip", "Añade un Pokémon: una especie concreta o uno al azar con filtros (legendario, shiny, alfa, nivel, IV)")))));
-    if (tab == 4) add(new Btn(x + 3 * (bw + BAR_GAP), footY(), bw, Tr.s("zianutilities.raids.editor.back_form", "Volver a la raid"), false, () -> true, () -> {
+    if (tab == 3) add(new Btn(x + 3 * (bw + BAR_GAP), footY(), bw, Tr.s("zianutilities.raids.editor.back_form", "Volver a la raid"), false, () -> true, () -> {
       inRewards = false;
       scroll = 0;
       rebuildWidgets();
@@ -982,6 +1071,53 @@ public final class RaidEditorScreen extends ResponsiveScreen {
 
   // ---------------------------------------------------------------- input
 
+  private int barX() { return left() + cw() + 2; }
+
+  private boolean scrollable() { return picker == Picker.NONE && !problemOpen(weeklyGroup()) && itemCount() > visibleRows(); }
+
+  /** The thin bar at the right of the list: the thumb is as long as the part of the list that shows. */
+  private int[] thumb() {
+    int top = listTop(), track = listBottom() - top, total = itemCount(), vis = visibleRows();
+    int len = Math.max(14, track * vis / total);
+    int at = top + (track - len) * scroll / Math.max(1, total - vis);
+    return new int[] {at, len};
+  }
+
+  private void scrollToBar(double y) {
+    int top = listTop(), track = listBottom() - top, total = itemCount(), vis = visibleRows(), len = thumb()[1];
+    double frac = Math.max(0, Math.min(1, (y - top - len / 2.0) / Math.max(1, track - len)));
+    int next = (int) Math.round(frac * (total - vis));
+    if (next != scroll) {
+      scroll = next;
+      rebuildWidgets();
+    }
+  }
+
+  @Override
+  protected boolean canvasMouseClicked(double x, double y, int button) {
+    if (button == 0 && scrollable() && x >= barX() - 2 && x <= barX() + 5 && y >= listTop() && y <= listBottom()) {
+      dragging = true;
+      scrollToBar(y);
+      return true;
+    }
+    return super.canvasMouseClicked(x, y, button);
+  }
+
+  @Override
+  protected boolean canvasMouseDragged(double x, double y, int button, double dx, double dy) {
+    if (dragging) {
+      scrollToBar(y);
+      return true;
+    }
+    return super.canvasMouseDragged(x, y, button, dx, dy);
+  }
+
+  @Override
+  protected boolean canvasMouseReleased(double x, double y, int button) {
+    dragging = false;
+    return super.canvasMouseReleased(x, y, button);
+  }
+
   @Override
   protected boolean canvasMouseScrolled(double x, double y, double dx, double dy) {
     scroll(dy < 0 ? 1 : -1);
@@ -998,6 +1134,19 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     return super.keyPressed(key, scan, modifiers);
   }
 
+  /** With unsaved changes the first press only warns; pressing Cerrar (or Esc) again drops them. */
+  @Override
+  public void onClose() {
+    boolean unsaved = (!state.raids().isEmpty() && dirty(false)) || (!state.weekly().isEmpty() && dirty(true));
+    if (unsaved && !closeArmed) {
+      closeArmed = true;
+      noticeLive = false;
+      localNotice = Tr.s("zianutilities.raids.editor.close_confirm", "Hay cambios sin guardar. Pulsa Cerrar otra vez para descartarlos, o Guardar para conservarlos");
+      return;
+    }
+    super.onClose();
+  }
+
   @Override
   public void removed() {
     RaidEditorNetwork.send(state.session(), RaidEditorNetwork.CLOSE, "");
@@ -1011,6 +1160,8 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private record TextRect(String text, int x, int y, int w, int h, int[] box) {}
 
   private final List<TextRect> rects = new ArrayList<>();
+  private List<Component> tip = List.of();
+  private int[] tipBox;
   private final Set<String> reported = new HashSet<>();
 
   private void str(GuiGraphics g, String text, int x, int y, int color, int[] box) {
@@ -1074,11 +1225,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   protected void renderCanvas(GuiGraphics g, int mx, int my, float partial) {
     g.fill(0, 0, width, height, ZianTheme.PANEL);
     int x = left(), w = cw(), hy = headY();
-    int room = w - 64 - 80 - 76 - 76 - 4 * GAP;
+    int room = w - 64 - 80 - 76 - 3 * GAP;
     str(g, ellipsize(Tr.s("zianutilities.raids.editor.title", "Editor de raids"), room - 6), x + 2, hy + (BTN_H - 8) / 2, ZianTheme.GOLD, new int[] {x, hy, x + room, hy + BTN_H});
     drawNotice(g, x, w);
-    List<Component> tip = List.of();
-    int[] tipBox = null;
+    tip = List.of();
+    tipBox = null;
     int px = left(), pw = cw();
     if (problemOpen(weeklyGroup())) {
       str(g, ellipsize(Tr.decS(weeklyGroup() ? state.weeklyProblem() : state.raidsProblem()), pw - 12), px + 6, listTop() + 6, RED, new int[] {px, listTop(), px + pw, listTop() + ROW_H});
@@ -1103,7 +1254,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
           ItemStack icon = iconOf(rw);
           if (!icon.isEmpty()) g.renderItem(icon, px + 4, ry + (ROW_H - 16) / 2);
           String type = show(rw.get("type"));
-          int nameRight = px + pw - MARGIN - 3 * 18 - 3 * GAP - 62 - GAP - NUM_W - (type.equals("item") || type.equals("coins") ? GAP + NUM_W : 0) - GAP;
+          int nameRight = px + pw - MARGIN - 18 - GAP - 62 - GAP - NUM_W - (type.equals("item") || type.equals("coins") ? GAP + NUM_W : 0) - GAP;
           String name = describe(rw);
           str(g, ellipsize(name, nameRight - px - 28), px + 26, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px + 24, ry, nameRight + 2, ry + ROW_H});
           if (mx >= px && mx < nameRight && my >= ry && my < ry + ROW_H) {
@@ -1112,22 +1263,31 @@ public final class RaidEditorScreen extends ResponsiveScreen {
             tip = List.of(Component.literal(name), Component.literal(mine > 0 && total > 0 ? Tr.s("zianutilities.raids.editor.chance", "Probabilidad: %s %%", String.format(Locale.ROOT, "%.1f", 100.0 * mine / total)) : Tr.s("zianutilities.raids.editor.chance_off", "No sale en el sorteo")).withStyle(net.minecraft.ChatFormatting.GRAY));
           }
         }
-        if (tab == 4 && formIdx >= 0 && formIdx < raidList().size())
+        if (tab == 3 && formIdx >= 0 && formIdx < raidList().size())
           str(g, ellipsize(Tr.s("zianutilities.raids.editor.rewards_of", "Raid: %s", show(raidObj().get("id"))), 200), px + pw - 210, mainY() + 5, ZianTheme.TEXT_MUTED, new int[] {px + pw - 214, mainY(), px + pw, mainY() + BTN_H});
-      } else if (tab == 4 && formIdx < 0) {
+      } else if (weeklyList()) {
         JsonArray list = raidList();
+        List<Row> settings = rows();
+        int first = settings.size(), count = itemCount();
         int nx = px + (pw - 3 * BAR_GAP) / 4 + BAR_GAP + 4, nw = px + pw - nx;
-        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación"), nw - 8), nx + 4, footY() + (BTN_H - 8) / 2, ZianTheme.GOLD_TEXT, new int[] {nx, footY(), px + pw, footY() + BTN_H});
+        str(g, ellipsize(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa vale desde la siguiente rotación"), nw - 8), nx + 4, footY() + (BTN_H - 8) / 2, ZianTheme.GOLD_TEXT, new int[] {nx, footY(), px + pw, footY() + BTN_H});
         if (mx >= nx && my >= footY() && my < footY() + BTN_H) {
           tipBox = new int[] {nx, footY(), nw, BTN_H};
-          tip = List.of(Component.literal(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa no cambia la que está en curso: los cambios valen desde la siguiente rotación")));
+          tip = List.of(Component.literal(Tr.s("zianutilities.raids.editor.active_note", "Editar la raid activa vale desde la siguiente rotación")));
         }
-        if (list.isEmpty())
-          str(g, ellipsize(Tr.s("zianutilities.raids.editor.empty_raids", "No hay raids semanales: crea la primera con «+ Raid semanal»"), pw - 12), px + 6, listTop() + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, listTop(), px + pw, listTop() + ROW_H});
-        for (int i = scroll; i < list.size() && i < scroll + visibleRows(); i++) {
+        for (int i = scroll; i < count && i < scroll + visibleRows(); i++) {
           int ry = listTop() + (i - scroll) * ROW_STEP;
-          JsonObject r = list.get(i).getAsJsonObject();
-          boolean bad = bad("raid." + i), active = show(r.get("id")).equals(state.activeId());
+          if (i < first) {
+            drawRow(g, px, pw, ry, settings.get(i), mx, my);
+            continue;
+          }
+          if (list.isEmpty()) {
+            str(g, ellipsize(Tr.s("zianutilities.raids.editor.empty_raids", "No hay raids semanales: crea la primera con «+ Raid semanal»"), pw - 12), px + 6, ry + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {px, ry, px + pw, ry + ROW_H});
+            break;
+          }
+          int n = i - first;
+          JsonObject r = list.get(n).getAsJsonObject();
+          boolean bad = bad("raid." + n), active = show(r.get("id")).equals(state.activeId());
           g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
           g.renderOutline(px, ry, pw, ROW_H, bad ? RED : active ? ZianTheme.GOLD : ZianTheme.GOLD_DARK);
           int nameRight = px + pw - MARGIN - 18 - 2 * GAP - 64 - 64 - GAP;
@@ -1139,33 +1299,52 @@ public final class RaidEditorScreen extends ResponsiveScreen {
           }
         }
       } else {
-        List<Row> rows = tab == 4 ? formRows() : rows();
-        for (int i = scroll; i < rows.size() && i < scroll + visibleRows(); i++) {
-          int ry = listTop() + (i - scroll) * ROW_STEP;
-          Row r = rows.get(i);
-          boolean bad = bad(r.path());
-          g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
-          g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
-          str(g, ellipsize(r.label(), LABEL_W - 12), px + 6, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px, ry, px + LABEL_W - 4, ry + ROW_H});
-          if (mx >= px && mx < px + LABEL_W - 4 && my >= ry && my < ry + ROW_H) {
-            tipBox = new int[] {px, ry, pw, ROW_H};
-            tip = List.of(Component.literal(r.help()));
-          }
-        }
+        List<Row> rows = tab == 3 ? formRows() : rows();
+        for (int i = scroll; i < rows.size() && i < scroll + visibleRows(); i++) drawRow(g, px, pw, listTop() + (i - scroll) * ROW_STEP, rows.get(i), mx, my);
       }
     }
     super.renderCanvas(g, mx, my, partial);
+    if (scrollable()) {
+      int[] th = thumb();
+      g.fill(barX(), listTop(), barX() + 3, listBottom(), ZianTheme.BUTTON);
+      g.fill(barX(), th[0], barX() + 3, th[0] + th[1], dragging ? ZianTheme.GOLD : ZianTheme.GOLD_DARK);
+    }
     if (picker == Picker.ITEM && matches.isEmpty() && !query.isBlank())
       str(g, Tr.s("zianutilities.raids.editor.no_match", "Ningún ítem coincide"), px + 6, listTop() + BTN_H + GAP + 6, ZianTheme.TEXT_MUTED, null);
-    if (tip.isEmpty() && font.width(noticeFull) > cw() - 12 && my >= noticeY() && my < noticeY() + BTN_H && mx >= left() && mx < left() + cw()) {
+    if (tip.isEmpty() && noticeCut && my >= noticeY() && my < noticeY() + NOTICE_H && mx >= left() && mx < left() + cw()) {
       tip = List.of(Component.literal(noticeFull));
-      tipBox = new int[] {left(), noticeY(), cw(), BTN_H};
+      tipBox = new int[] {left(), noticeY(), cw(), NOTICE_H};
     }
     if (!tip.isEmpty()) {
       if (tipBox == null) queueTooltip(tip);
       else queueTooltip(tip, tipBox[0], tipBox[1], tipBox[2], tipBox[3]);
     }
     checkLayout();
+  }
+
+  private void drawRow(GuiGraphics g, int px, int pw, int ry, Row r, int mx, int my) {
+    boolean bad = bad(r.path());
+    int lw = r.labelW() > 0 ? r.labelW() : LABEL_W;
+    g.fill(px, ry, px + pw, ry + ROW_H, ZianTheme.BUTTON_GOLD);
+    g.renderOutline(px, ry, pw, ROW_H, bad ? RED : ZianTheme.GOLD_DARK);
+    if (!r.label().isEmpty()) str(g, ellipsize(r.label(), lw - 12), px + 6, ry + (ROW_H - 8) / 2, bad ? RED : ZianTheme.TEXT, new int[] {px, ry, px + lw - 4, ry + ROW_H});
+    if (r.heads() != null) for (int k = 0; k < 4; k++) {
+      int cx = px + PH_X + k * PH_STEP;
+      String head = ellipsize(r.heads()[k], PH_W - 8);
+      str(g, head, cx + (PH_W - font.width(head)) / 2, ry + (ROW_H - 8) / 2, ZianTheme.TEXT_MUTED, new int[] {cx, ry, cx + PH_W, ry + ROW_H});
+    }
+    if (r.tips() != null && my >= ry && my < ry + ROW_H && mx >= px + PH_X && mx < px + PH_X + 3 * PH_STEP + PH_W) {
+      int k = Math.min(3, (mx - px - PH_X) / PH_STEP);
+      if (mx - px - PH_X - k * PH_STEP < PH_W) {
+        tipBox = new int[] {px + PH_X + k * PH_STEP, ry, PH_W, ROW_H};
+        tip = List.of(Component.literal(r.tips()[k]));
+        return;
+      }
+    }
+    if (mx >= px && mx < px + lw - 4 && my >= ry && my < ry + ROW_H) {
+      tipBox = new int[] {px, ry, pw, ROW_H};
+      tip = java.util.Arrays.stream(r.help().split("\n")).map(Component::literal).map(c -> (Component) c).toList();
+    }
   }
 
   private static long activeWeight(JsonObject entry) {
@@ -1214,10 +1393,18 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       text = wk ? Tr.s("zianutilities.raids.editor.hint_weekly", "La raid en curso no cambia: los cambios valen desde la siguiente rotación") : Tr.s("zianutilities.raids.editor.hint", "Lo que cambies vale desde que guardes, sin reiniciar el servidor");
       color = ZianTheme.TEXT_MUTED;
     }
-    g.fill(x, y, x + w, y + BTN_H, ZianTheme.BUTTON);
-    g.renderOutline(x, y, w, BTN_H, ZianTheme.GOLD_DARK);
+    g.fill(x, y, x + w, y + NOTICE_H, ZianTheme.BUTTON);
+    g.renderOutline(x, y, w, NOTICE_H, ZianTheme.GOLD_DARK);
     noticeFull = text;
-    str(g, ellipsize(text, w - 12), x + 6, y + (BTN_H - 8) / 2, color, new int[] {x, y, x + w, y + BTN_H});
+    /* Up to two lines; what does not fit is cut with an ellipsis and read whole in the tooltip. */
+    var lines = font.getSplitter().splitLines(text, w - 12, net.minecraft.network.chat.Style.EMPTY);
+    String first = lines.isEmpty() ? "" : lines.get(0).getString();
+    String second = lines.size() < 2 ? "" : ellipsize(text.substring(Math.min(text.length(), first.length())).trim(), w - 12);
+    noticeCut = lines.size() > 2;
+    int top = second.isEmpty() ? (NOTICE_H - 8) / 2 : 4;
+    int[] box = {x, y, x + w, y + NOTICE_H};
+    str(g, first, x + 6, y + top, color, box);
+    if (!second.isEmpty()) str(g, second, x + 6, y + top + 9, color, box);
   }
 
   // ---------------------------------------------------------------- widgets

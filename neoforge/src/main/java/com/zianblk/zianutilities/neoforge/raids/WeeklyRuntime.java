@@ -53,6 +53,8 @@ final class WeeklyRuntime {
   static final String JOURNAL_PREFIX = "weekly:";
   private static final int RETIRE_DELAY_TICKS = 200;
   private static final int BATTLE_START_TICKS = 600;
+  private static final int CRYSTAL_BATTLE_START_TICKS = 1800;
+  private static final int CRYSTAL_IDLE_TICKS = 1200;
   private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z", Locale.ROOT);
 
   enum Decision { HANDLED, BATTLE, DUEL }
@@ -103,6 +105,10 @@ final class WeeklyRuntime {
   private static int lastRetryTick;
   static boolean filterBlocked;
   private static int lastFilterWarn = -100_000;
+  private static int turnSince = -1;
+  private static boolean crystalOk;
+  private static net.minecraft.core.BlockPos crystalPos;
+  private static ResourceKey<net.minecraft.world.level.Level> crystalDim;
 
   private WeeklyRuntime() {}
 
@@ -121,7 +127,20 @@ final class WeeklyRuntime {
     return RaidsModule.infraReady() && config != null && config.enabled() && state != null && active != null && !stateBlocked && !persistBlocked;
   }
 
-  static boolean owns(UUID raidId) { return live != null && live.raidId.equals(raidId); }
+  /** The weekly raid is recognised by the id of its RaidBoss (weekly/...): with the crystal the raid id is the crystal's UUID, not ours. */
+  static boolean owns(RaidBoss boss) { return WeeklyBossFactory.isWeekly(boss); }
+
+  /** True when the weekly raid is a Raid Dens crystal at the entrance (the pedestal is the fallback). */
+  static boolean crystalMode() { return WeeklyCrystal.available(); }
+
+  /** Mode of the weekly raid a boss belongs to: the one of its raid id (weekly/<id>[-w<week>]), or the active raid's. */
+  static boolean duelMode(RaidBoss boss) {
+    if (!WeeklyBossFactory.isWeekly(boss)) return false;
+    String id = WeeklyBossFactory.raidIdOf(boss.getId());
+    WeeklyConfig.Raid raid = config != null ? config.raid(id) : null;
+    if (raid == null) raid = active;
+    return raid != null && raid.mode() == WeeklyConfig.Mode.DUEL;
+  }
 
   static int tier() { return active.tier(); }
 
@@ -187,6 +206,10 @@ final class WeeklyRuntime {
     live = null;
     battle = null;
     stateBlocked = false;
+    crystalOk = false;
+    crystalPos = null;
+    crystalDim = null;
+    turnSince = -1;
     spawnNotBefore = 0;
     queue = new WeeklyQueue(30_000);
     problem = "not started";
@@ -338,7 +361,7 @@ final class WeeklyRuntime {
     RaidEvents.RAID_BATTLE_START.subscribe(Priority.NORMAL, event -> { onBattleStart(event.getRaidBoss(), event.getPlayer().getUUID()); });
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> { onBattleEnd(event.raidBoss(), event.player().getUUID(), event.isWin()); });
     RaidEvents.RAID_JOIN.subscribe(Priority.HIGHEST, event -> {
-      if (cancelJoin(event.getRaid(), event.getPlayer().getUUID())) event.cancel();
+      if (cancelJoin(event.getRaid(), event.getPlayer())) event.cancel();
     });
     RaidEvents.RAID_END.subscribe(Priority.NORMAL, event -> { onRaidEnd(event.raidBoss()); });
   }
@@ -367,8 +390,44 @@ final class WeeklyRuntime {
   }
 
   /** Nobody but the player holding the turn may join the weekly boss. */
-  static boolean cancelJoin(RaidBoss boss, UUID player) {
-    return WeeklyBossFactory.isWeekly(boss) && !player.equals(queue.playing());
+  static boolean cancelJoin(RaidBoss boss, ServerPlayer player) {
+    if (!WeeklyBossFactory.isWeekly(boss)) return false;
+    if (!crystalMode()) return !player.getUUID().equals(queue.playing());
+    try {
+      return !admit(player, boss);
+    } catch (RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.error("Weekly crystal admission failed for {}; nobody is let in and nothing was spent", player.getUUID(), failure);
+      return true;
+    }
+  }
+
+  /** Crystal mode: everything the pedestal checked at the challenge is checked before the player is let into the arena. True = let in. */
+  private static boolean admit(ServerPlayer p, RaidBoss boss) {
+    if (!ready()) { refuse(p, WeeklyMessages.unavailable(problem)); return false; }
+    if (!boss.getId().equals(bossFor(active, state.week.weekNumber()).getId())) {
+      refuse(p, Tr.c("zianutilities.raids.weekly.err.recovering", "El jefe se está recuperando; vuelve a intentarlo en unos segundos."));
+      return false;
+    }
+    var refusal = refusalFor(p, boss, null);
+    if (refusal != null) { refuse(p, refusal); return false; }
+    UUID id = p.getUUID();
+    var result = queue.request(id, now());
+    if (result.entry() == WeeklyQueue.Entry.QUEUED) {
+      p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.weekly.msg.queued", "La raid semanal está ocupada. Estás en la cola, posición %s. Te avisaremos cuando sea tu turno.", result.position())));
+      RaidsModule.LOG.info("[ZIAN-AUDIT] weekly queue join player={} position={}", id, result.position());
+      return false;
+    }
+    turnSince = ticks;
+    if (active.mode() == WeeklyConfig.Mode.BATTLE && (battle == null || !battle.player.equals(id))) battle = new BattleTurn(id, ticks);
+    RaidsModule.LOG.info("[ZIAN-AUDIT] weekly crystal: {} let into the arena (mode {})", id, active.mode());
+    return true;
+  }
+
+  /** The weekly raid session this player is inside (crystal mode), or null. */
+  static RaidSession sessionOf(UUID player) {
+    for (RaidSession s : new java.util.ArrayList<>(RaidHelper.ACTIVE_RAIDS.values()))
+      if (WeeklyBossFactory.isWeekly(s.boss()) && !s.isFinished() && s.getPlayers().stream().anyMatch(sp -> sp.getUUID().equals(player))) return s;
+    return null;
   }
 
   static boolean battleHeld(UUID player) { return battle != null && battle.player.equals(player); }
@@ -378,32 +437,16 @@ final class WeeklyRuntime {
   /** The player pressed the boss. Decides: queue and refuse (HANDLED), let Raid Dens fight (BATTLE) or start the duel here (DUEL). */
   static Decision gate(ServerPlayer p, RaidSession session, PokemonEntity boss) {
     if (!ready()) return refuse(p, WeeklyMessages.unavailable(problem));
+    if (crystalMode()) {
+      if (!p.getUUID().equals(queue.playing())) return refuse(p, Tr.c("zianutilities.raids.weekly.err.not_turn", "No es tu turno en la raid semanal."));
+      return active.mode() == WeeklyConfig.Mode.DUEL ? Decision.DUEL : Decision.BATTLE;
+    }
     boolean mine = queue.playing() != null && queue.playing().equals(p.getUUID());
     if (!mine && (live == null || live.retireAt >= 0 || session.isFinished() || session.getActive() == null))
       return refuse(p, Tr.c("zianutilities.raids.weekly.err.recovering", "El jefe se está recuperando; vuelve a intentarlo en unos segundos."));
-    if (!UtilitiesPermissions.allows(p, "raid.use", false))
-      return refuse(p, Tr.c("zianutilities.raids.err.no_permission", "No tienes permiso para los duelos de raid."));
-    if (RaidDuelRuntime.inDuel(p.getUUID()))
-      return refuse(p, Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo."));
-    if (BattleRegistry.getBattleByParticipatingPlayer(p) != null)
-      return refuse(p, Tr.c("zianutilities.raids.err.in_battle", "No puedes iniciar un duelo durante una batalla."));
-    if (p.distanceTo(boss) > 24)
-      return refuse(p, Tr.c("zianutilities.raids.err.too_far", "Estás demasiado lejos del jefe."));
-    if (RaidGenerationFilter.deniedWeekly(session.boss()))
-      return refuse(p, Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada."));
+    var refusal = refusalFor(p, session.boss(), boss);
+    if (refusal != null) return refuse(p, refusal);
     UUID id = p.getUUID();
-    if (RaidHelper.REWARD_QUEUE.containsKey(id))
-      return refuse(p, Tr.c("zianutilities.raids.weekly.err.pending_reward", "Reclama primero tu recompensa pendiente."));
-    if (active.mode() == WeeklyConfig.Mode.DUEL) {
-      String need = RaidDuelRuntime.requirement(p, active.duel());
-      if (need != null) return refuse(p, Tr.dec(need));
-    }
-    if (!bypassesLimits(p)) {
-      if (!state.counts.attemptsLeft(id, active.attemptsPerWeek()))
-        return refuse(p, Tr.c("zianutilities.raids.weekly.err.attempts", "Ya has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt())));
-      if (!state.counts.rewardsLeft(id, active.rewardsPerWeek()))
-        return refuse(p, Tr.c("zianutilities.raids.weekly.err.rewards", "Ya has conseguido el premio de esta semana. La raid cambia el %s.", when(state.week.endsAt())));
-    }
     var result = queue.request(id, now());
     switch (result.entry()) {
       case QUEUED -> {
@@ -418,6 +461,34 @@ final class WeeklyRuntime {
       }
     }
     return Decision.HANDLED;
+  }
+
+  /** Why this player may not take the weekly raid now (permission, state, filter, pending reward, requirements, weekly limits); null when nothing stops them. {@code near} is the pedestal boss, or null in the crystal. */
+  private static net.minecraft.network.chat.Component refusalFor(ServerPlayer p, RaidBoss raidBoss, PokemonEntity near) {
+    UUID id = p.getUUID();
+    if (!UtilitiesPermissions.allows(p, "raid.use", false))
+      return Tr.c("zianutilities.raids.err.no_permission", "No tienes permiso para los duelos de raid.");
+    if (RaidDuelRuntime.inDuel(p.getUUID()))
+      return Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.");
+    if (BattleRegistry.getBattleByParticipatingPlayer(p) != null)
+      return Tr.c("zianutilities.raids.err.in_battle", "No puedes iniciar un duelo durante una batalla.");
+    if (near != null && p.distanceTo(near) > 24)
+      return Tr.c("zianutilities.raids.err.too_far", "Estás demasiado lejos del jefe.");
+    if (RaidGenerationFilter.deniedWeekly(raidBoss))
+      return Tr.c("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
+    if (RaidHelper.REWARD_QUEUE.containsKey(id))
+      return Tr.c("zianutilities.raids.weekly.err.pending_reward", "Reclama primero tu recompensa pendiente.");
+    if (active.mode() == WeeklyConfig.Mode.DUEL) {
+      String need = RaidDuelRuntime.requirement(p, active.duel());
+      if (need != null) return Tr.dec(need);
+    }
+    if (!bypassesLimits(p)) {
+      if (!state.counts.attemptsLeft(id, active.attemptsPerWeek()))
+        return Tr.c("zianutilities.raids.weekly.err.attempts", "Ya has usado tus %s intentos de esta semana. La raid cambia el %s.", active.attemptsPerWeek(), when(state.week.endsAt()));
+      if (!state.counts.rewardsLeft(id, active.rewardsPerWeek()))
+        return Tr.c("zianutilities.raids.weekly.err.rewards", "Ya has conseguido el premio de esta semana. La raid cambia el %s.", when(state.week.endsAt()));
+    }
+    return null;
   }
 
   private static Decision refuse(ServerPlayer p, net.minecraft.network.chat.Component message) {
@@ -520,10 +591,24 @@ final class WeeklyRuntime {
     }
     if (state != null && WeeklySchedule.due(state.week, clock.instant())) syncWeek();
     checkFilter();
-    boolean bossReady = live != null && live.ready() && live.retireAt < 0 && live.boss.isAlive() && !live.session.isFinished() && live.session.getActive() != null;
+    boolean bossReady = crystalMode() ? crystalOk : live != null && live.ready() && live.retireAt < 0 && live.boss.isAlive() && !live.session.isFinished() && live.session.getActive() != null;
     announce(queue.tick(now(), id -> RaidsModule.server.getPlayerList().getPlayer(id) != null, bossReady));
     watchBattle();
+    watchCrystalTurn();
     ensureBoss();
+  }
+
+  /** Crystal mode: a player who was let in but never fought (left the arena, was refused later) gives the raid back to the line. */
+  private static void watchCrystalTurn() {
+    UUID playing = queue.playing();
+    if (!crystalMode() || playing == null || battle != null || RaidDuelRuntime.inDuel(playing)) { turnSince = -1; return; }
+    if (turnSince < 0) { turnSince = ticks; return; }
+    if (ticks - turnSince < CRYSTAL_IDLE_TICKS) return;
+    turnSince = -1;
+    RaidSession session = sessionOf(playing);
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] weekly crystal: {} held the turn for a minute without fighting; the raid goes back to the line", playing);
+    if (session != null && session.getActive() != null) session.getActive().queueStopInstance(false);
+    announce(queue.release(playing, now()));
   }
 
   /**
@@ -546,8 +631,8 @@ final class WeeklyRuntime {
   private static void watchBattle() {
     if (battle == null) return;
     ServerPlayer p = RaidsModule.server.getPlayerList().getPlayer(battle.player);
-    boolean timedOut = !battle.started && ticks - battle.sinceTick > BATTLE_START_TICKS;
-    boolean over = battle.started && live != null && (live.session.isFinished() || (live.session.getActive() != null && live.session.getActive().isFinished()));
+    boolean timedOut = !battle.started && ticks - battle.sinceTick > (crystalMode() ? CRYSTAL_BATTLE_START_TICKS : BATTLE_START_TICKS);
+    boolean over = battle.started && (crystalMode() ? sessionOf(battle.player) == null : live != null && (live.session.isFinished() || (live.session.getActive() != null && live.session.getActive().isFinished())));
     boolean inBattle = p != null && BattleRegistry.getBattleByParticipatingPlayer(p) != null;
     battle.idleTicks = battle.started && !inBattle ? battle.idleTicks + 20 : 0;
     boolean tooLong = ticks - battle.sinceTick > config.maxTurnMinutes() * 1200L;
@@ -578,6 +663,15 @@ final class WeeklyRuntime {
     }
     var e = config.entrance();
     BlockPos pos = BlockPos.containing(e.x(), e.y(), e.z());
+    if (crystalMode()) {
+      try {
+        ensureCrystal(level, pos);
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+        crystalOk = false;
+        if (ticks - lastRegistryError >= 1200) { lastRegistryError = ticks; RaidsModule.LOG.error("Weekly crystal check failed (logged once a minute)", failure); }
+      }
+      return;
+    }
     if (!level.isLoaded(pos)) return;
     if (live != null) {
       if (busy()) return;
@@ -592,6 +686,58 @@ final class WeeklyRuntime {
     }
     sweepOrphans(level, pos);
     if (ticks >= spawnNotBefore) spawn(level);
+  }
+
+  /**
+   * After the editor saved the weekly file: puts the crystal at the (new) entrance now, loading the chunk, and says what stands in the way.
+   * Codes: OK (placed or already there), WAITING (players inside the old one), NOT_READY, FILTER, PEDESTAL, NO_DIMENSION, ERROR.
+   */
+  static String placeNow() {
+    if (!ready()) return "NOT_READY";
+    if (filterBlocked) return "FILTER";
+    if (!crystalMode()) return "PEDESTAL";
+    ServerLevel level = level();
+    if (level == null) return "NO_DIMENSION";
+    var e = config.entrance();
+    BlockPos pos = BlockPos.containing(e.x(), e.y(), e.z());
+    try {
+      level.getChunkAt(pos);
+      return ensureCrystal(level, pos) == WeeklyCrystal.Status.WAITING ? "WAITING" : "OK";
+    } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+      RaidsModule.LOG.error("Weekly crystal could not be placed after the editor saved", failure);
+      return "ERROR";
+    }
+  }
+
+  static String entranceText() {
+    var e = config.entrance();
+    return String.format(Locale.ROOT, "%.1f %.1f %.1f", e.x(), e.y(), e.z());
+  }
+
+  /** Crystal mode: the pedestal boss is gone, an old crystal elsewhere (the entrance moved) is removed, and the crystal of the week stands at the entrance. */
+  private static WeeklyCrystal.Status ensureCrystal(ServerLevel level, BlockPos pos) throws ReflectiveOperationException {
+    if (live != null && !busy()) retire();
+    if (!level.isLoaded(pos)) { crystalOk = false; return WeeklyCrystal.Status.UNLOADED; }
+    if (live == null) sweepOrphans(level, pos);
+    if (crystalPos != null && crystalDim != null && (!crystalPos.equals(pos) || crystalDim != level.dimension())) removeOldCrystal();
+    RaidBoss boss = bossFor(active, state.week.weekNumber());
+    WeeklyBossFactory.ensureRegistered(boss);
+    var status = WeeklyCrystal.ensure(level, pos, boss);
+    crystalOk = status == WeeklyCrystal.Status.OK;
+    if (status != WeeklyCrystal.Status.UNLOADED && status != WeeklyCrystal.Status.WAITING) { crystalPos = pos.immutable(); crystalDim = level.dimension(); }
+    return status;
+  }
+
+  private static void removeOldCrystal() {
+    ServerLevel old = RaidsModule.server.getLevel(crystalDim);
+    if (old != null && old.isLoaded(crystalPos) && WeeklyCrystal.present(old, crystalPos)
+        && old.getBlockEntity(crystalPos) instanceof com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity be && !be.isInProgress()
+        && be.getRaidBossLocation() != null && WeeklyBossFactory.NAMESPACE.equals(be.getRaidBossLocation().getNamespace())) {
+      old.removeBlock(crystalPos, false);
+      RaidsModule.LOG.info("[ZIAN-AUDIT] old weekly crystal at {} removed (the entrance moved)", crystalPos);
+    }
+    crystalPos = null;
+    crystalDim = null;
   }
 
   private static final java.util.Map<String, RaidBoss> BUILT = new java.util.HashMap<>();

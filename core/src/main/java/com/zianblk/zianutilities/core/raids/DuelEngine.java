@@ -66,10 +66,16 @@ public final class DuelEngine {
         return out;
     }
 
+    /** Vanilla armor formula without toughness: a hard hit gets through more of the armor, never less than 20 % of it. */
+    public static double afterArmor(double raw, int armor) {
+        double eff = Math.min(20.0, Math.max(armor - raw / 2.0, armor * 0.2));
+        return raw * (1 - eff / 25.0);
+    }
+
     /** A player hit. Returns the boss health fraction removed; one hit never takes more than the configured cap. */
     public double hit(double rawDamage) {
         if (state != State.ACTIVE || !(rawDamage > 0) || !Double.isFinite(rawDamage)) return 0;
-        double applied = Math.min(Math.min(rawDamage / params.bossHealth(), params.maxDamagePerHitFraction()), hpFraction);
+        double applied = Math.min(Math.min(afterArmor(rawDamage, params.bossArmor()) / params.bossHealth(), params.maxDamagePerHitFraction()), hpFraction);
         hpFraction -= applied;
         dealt += applied;
         if (hpFraction <= 1e-9) { hpFraction = 0; dealt = 1.0; end(DuelResult.WON); }
