@@ -831,4 +831,10 @@ public final class RaidDuelRuntime {
   }
 
   static boolean inDuel(UUID player) { return BY_PLAYER.containsKey(player); }
+
+  /** Boss health fraction left in the player's duel, -1 when there is none (the server smoke reads it). */
+  static double bossHpFraction(UUID player) {
+    Duel d = BY_PLAYER.get(player);
+    return d == null ? -1 : d.engine.bossHpFraction();
+  }
 }
