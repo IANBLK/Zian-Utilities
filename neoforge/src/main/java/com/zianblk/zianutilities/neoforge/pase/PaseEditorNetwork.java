@@ -58,8 +58,8 @@ public final class PaseEditorNetwork {
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
     private static void write(RegistryFriendlyByteBuf b, State s) {
-      b.writeUtf(s.session, 36);
-      b.writeUtf(s.seasonId, ID);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.session, 36);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.seasonId, ID);
       b.writeVarInt(s.levelCap);
       b.writeVarInt(s.extraEvery);
       b.writeBoolean(s.op4);
@@ -72,8 +72,8 @@ public final class PaseEditorNetwork {
       }
       writeRows(b, s.loot);
       b.writeVarInt(s.invalid);
-      b.writeUtf(s.firstProblem, TEXT);
-      b.writeUtf(s.notice, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.firstProblem, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.notice, TEXT);
       b.writeBoolean(s.ok);
       writeMissions(b, s.missions);
       b.writeBoolean(s.active);
@@ -85,7 +85,7 @@ public final class PaseEditorNetwork {
       b.writeVarInt(s.cal.minOnline);
       b.writeVarInt(s.cal.bigDays.size());
       for (int d : s.cal.bigDays) b.writeVarInt(d);
-      b.writeUtf(s.cal.problem, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.cal.problem, TEXT);
     }
 
     private static void writeMissions(RegistryFriendlyByteBuf b, MissionsView m) {
@@ -99,14 +99,14 @@ public final class PaseEditorNetwork {
       b.writeVarInt(m.eligibleWeekly);
       b.writeBoolean(m.dirty);
       b.writeVarInt(m.invalid);
-      b.writeUtf(m.firstProblem, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, m.firstProblem, TEXT);
       writeStrings(b, m.settingProblems);
-      b.writeUtf(m.unavailable, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, m.unavailable, TEXT);
     }
 
     private static void writeStrings(RegistryFriendlyByteBuf b, List<String> list) {
       b.writeVarInt(list.size());
-      for (String s : list) b.writeUtf(s, TEXT);
+      for (String s : list) com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s, TEXT);
     }
 
     private static List<String> readStrings(RegistryFriendlyByteBuf b) {
@@ -119,16 +119,16 @@ public final class PaseEditorNetwork {
     private static void writeMissionRows(RegistryFriendlyByteBuf b, List<MissionRow> rows) {
       b.writeVarInt(rows.size());
       for (MissionRow r : rows) {
-        b.writeUtf(r.id, ID);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.id, ID);
         b.writeByte(r.type);
-        b.writeUtf(r.filter, TEXT);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.filter, TEXT);
         b.writeVarInt(r.target);
         b.writeVarInt(r.xp);
         b.writeVarInt(r.weight);
         b.writeBoolean(r.active);
-        b.writeUtf(r.dimension, 128);
-        b.writeUtf(r.name, 128);
-        b.writeUtf(r.problem, TEXT);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.dimension, 128);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.name, 128);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.problem, TEXT);
       }
     }
 
@@ -175,14 +175,14 @@ public final class PaseEditorNetwork {
     private static void writeRows(RegistryFriendlyByteBuf b, List<RowView> rows) {
       b.writeVarInt(rows.size());
       for (RowView r : rows) {
-        b.writeUtf(r.id, ID);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.id, ID);
         b.writeByte(r.kind);
-        ItemStack.OPTIONAL_STREAM_CODEC.encode(b, r.stack);
-        b.writeUtf(r.text, TEXT);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.stack(b, r.stack);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.text, TEXT);
         b.writeVarLong(r.quantity);
         b.writeVarInt(r.weight);
         b.writeBoolean(r.active);
-        b.writeUtf(r.problem, TEXT);
+        com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, r.problem, TEXT);
       }
     }
 
@@ -211,13 +211,13 @@ public final class PaseEditorNetwork {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "pase_editor_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of(
         (b, a) -> {
-          b.writeUtf(a.session, 36);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.session, 36);
           b.writeByte(a.op);
           b.writeByte(a.track);
           b.writeVarInt(a.level);
           b.writeVarInt(a.index);
           b.writeVarLong(a.value);
-          b.writeUtf(a.text, TEXT);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.text, TEXT);
         },
         b -> new Action(b.readUtf(36), b.readByte(), b.readByte(), b.readVarInt(), b.readVarInt(), b.readVarLong(), b.readUtf(TEXT)));
 

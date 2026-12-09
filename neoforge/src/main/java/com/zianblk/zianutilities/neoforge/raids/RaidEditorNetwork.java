@@ -34,19 +34,19 @@ public final class RaidEditorNetwork {
     public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(State::write, State::read);
 
     private static void write(RegistryFriendlyByteBuf b, State s) {
-      b.writeUtf(s.session, 36);
-      b.writeUtf(s.raids, TEXT);
-      b.writeUtf(s.raidsProblem, SHORT);
-      b.writeUtf(s.weekly, TEXT);
-      b.writeUtf(s.weeklyProblem, SHORT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.session, 36);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.raids, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.raidsProblem, SHORT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.weekly, TEXT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.weeklyProblem, SHORT);
       b.writeBoolean(s.op4);
-      b.writeUtf(s.notice, SHORT);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.notice, SHORT);
       b.writeBoolean(s.ok);
-      b.writeUtf(s.noticePath, 200);
-      b.writeUtf(s.activeId, ID);
-      b.writeUtf(s.activeUntil, 100);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.noticePath, 200);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.activeId, ID);
+      com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, s.activeUntil, 100);
       b.writeVarInt(s.denied.size());
-      for (String d : s.denied) b.writeUtf(d, ID);
+      for (String d : s.denied) com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, d, ID);
     }
 
     private static State read(RegistryFriendlyByteBuf b) {
@@ -80,9 +80,9 @@ public final class RaidEditorNetwork {
     public static final Type<Action> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(ZianUtilitiesMod.MOD_ID, "raid_editor_action"));
     public static final StreamCodec<RegistryFriendlyByteBuf, Action> CODEC = StreamCodec.of(
         (b, a) -> {
-          b.writeUtf(a.session, 36);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.session, 36);
           b.writeByte(a.op);
-          b.writeUtf(a.text, MAX_SEND_BYTES);
+          com.zianblk.zianutilities.neoforge.PayloadSafe.utf(b, a.text, MAX_SEND_BYTES);
         },
         b -> new Action(b.readUtf(36), b.readByte(), b.readUtf(MAX_SEND_BYTES)));
 
