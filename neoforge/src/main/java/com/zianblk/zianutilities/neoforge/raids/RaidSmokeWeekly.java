@@ -92,7 +92,11 @@ public final class RaidSmokeWeekly {
       json.addProperty("alphaBoss", true);
       json.addProperty("alphaRewardChance", alpha);
       json.addProperty("shinyRewardChance", shiny);
-      var boss = WeeklyBossFactory.build(WeeklyConfig.parseRaid(json, 3, 1), 9000 + i);
+      var parsed = WeeklyConfig.parseRaid(json, 3, 1);
+      var liveConfig = WeeklyRuntime.config;
+      /* The marks come from the live config: the case under test is put there for the build. */
+      WeeklyRuntime.config = liveConfig.withRaids(java.util.List.of(parsed));
+      var boss = WeeklyBossFactory.build(parsed, 9000 + i);
       check(Boolean.TRUE.equals(boss.getBossProperties().isAlpha()), name + ": the boss properties are alpha");
       var reward = boss.getRewardPokemon(p);
       check(reward.isAlpha() == (alpha == 1), name + ": the reward is alpha only with chance 1 (alpha=" + reward.isAlpha() + ")");
@@ -104,6 +108,7 @@ public final class RaidSmokeWeekly {
       WeeklyRewardMarks.finish(p, clone);
       check(clone.getShiny(), name + ": after the reward event shiny is " + (shiny == 1 ? "forced on over Raid Dens" : "left as Raid Dens made it"));
       check(!clone.getPersistentData().contains(WeeklyRewardMarks.TAG), name + ": the marker is gone after the event");
+      WeeklyRuntime.config = liveConfig;
     }
   }
 
