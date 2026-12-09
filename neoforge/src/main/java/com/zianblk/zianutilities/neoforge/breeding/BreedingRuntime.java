@@ -92,6 +92,10 @@ public final class BreedingRuntime {
     var candidate =
         BreedingConfig.load(FMLPaths.CONFIGDIR.get().resolve("zianutilities-breeding.json"));
     config = candidate;
+    LOG.info(
+        "Breeding config applied: enabled={} baseMinutes={} minimumMinutes={} slots={}/{}/{} alphaChance={} currencies={}",
+        candidate.enabled, candidate.baseMinutes, candidate.minimumMinutes, candidate.defaultSlots, candidate.vipSlots,
+        candidate.maxSlots, candidate.alphaChance, candidate.currencyReductionsMinutes.size());
     var probe = AvecoinsContractProbe.inspect();
     if (probe.compatible()) {
       for (String currency : candidate.currencyReductionsMinutes.keySet())
