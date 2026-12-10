@@ -17,7 +17,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private static final int WHITE = 0xFFF4F7FA;
     private static final int MUTED = 0xFF9FAAB5;
     private final ZianHubNetwork.State state;
-    private StyledButton questsButton, paseButton, editorButton, calendarButton, raidEditorButton;
+    private StyledButton questsButton, paseButton, editorButton, calendarButton, raidEditorButton, breedingEditorButton;
 
     public ZianHubScreen(ZianHubNetwork.State state) {
         super(Component.translatableWithFallback("ui.zianutilities.a70668d5b7db", "Zian Utilities"));
@@ -46,7 +46,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private int rowThreeX() { return (width - cardWidth()) / 2; }
 
     /** Player cards first (row two: pase and diario centered as a pair); the OP-only editors go last, in row three, centered. */
-    private boolean rowThree() { return state.canEditPase() || state.canEditRaids(); }
+    private boolean rowThree() { return editorCount() > 0; }
 
     private int pairShift() { return (CARD_W + GAP) / 2; }
 
@@ -54,11 +54,19 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int calendarX() { return thirdX() - pairShift(); }
 
-    private boolean bothEditors() { return state.canEditPase() && state.canEditRaids(); }
+    private int editorCount() { return (state.canEditPase() ? 1 : 0) + (state.canEditRaids() ? 1 : 0) + (state.canEditBreeding() ? 1 : 0); }
 
-    private int paseEditorX() { return bothEditors() ? paseX() : rowThreeX(); }
+    /** The editors present, in the order pase, raids, breeding: one is centered, two sit as a pair under the player cards, three fill the row. */
+    private int editorX(int index) {
+        int n = editorCount();
+        return n == 1 ? rowThreeX() : n == 2 ? (index == 0 ? paseX() : calendarX()) : firstX() + index * (CARD_W + GAP);
+    }
 
-    private int raidsX() { return bothEditors() ? calendarX() : rowThreeX(); }
+    private int paseEditorX() { return editorX(0); }
+
+    private int raidsX() { return editorX(state.canEditPase() ? 1 : 0); }
+
+    private int breedingEditorX() { return editorX((state.canEditPase() ? 1 : 0) + (state.canEditRaids() ? 1 : 0)); }
 
     private int raidsY() { return rowThreeY(); }
 
@@ -99,6 +107,9 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         raidEditorButton = null;
         if (state.canEditRaids()) raidEditorButton = addRenderableWidget(new StyledButton(raidsX() + PAD, buttonY(raidsY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.raid_editor.open", "Abrir editor de raids"), ZianHubNetwork::requestRaidEditor));
+        breedingEditorButton = null;
+        if (state.canEditBreeding()) breedingEditorButton = addRenderableWidget(new StyledButton(breedingEditorX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.breeding_editor.open", "Abrir editor de crianza"), ZianHubNetwork::requestBreedingEditor));
         addRenderableWidget(new StyledButton(width-68,12,56,19,Component.translatableWithFallback("ui.zianutilities.4b0816bbd5e9", "Cerrar"),this::onClose));
     }
 
@@ -125,6 +136,11 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
             drawCard(graphics, raidsX(), raidsY(), cardWidth(), cardHeight(), 0xFFE07A5F);
             card(graphics, raidsX(), raidsY(), new ItemStack(Items.DIAMOND_SWORD), Component.translatableWithFallback("zianutilities.hub.raid_editor.title", "Editor de raids"),
                 Component.translatableWithFallback("zianutilities.hub.raid_editor.desc", "Duelos, premios y semanal. Solo OP."), true);
+        }
+        if (state.canEditBreeding()) {
+            drawCard(graphics, breedingEditorX(), rowThreeY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
+            card(graphics, breedingEditorX(), rowThreeY(), new ItemStack(Items.TURTLE_EGG), Component.translatableWithFallback("zianutilities.hub.breeding_editor.title", "Editor de crianza"),
+                Component.translatableWithFallback("zianutilities.hub.breeding_editor.desc", "Tiempos, ranuras y monedas. Solo OP."), true);
         }
         card(graphics, calendarX(), rowTwoY(), new ItemStack(Items.CLOCK), Component.translatableWithFallback("zianutilities.hub.calendar.title", "Diario del entrenador"),
             Component.translatableWithFallback("zianutilities.hub.calendar.desc", "Entra cada día y reclama tu premio"), state.calendarEnabled());

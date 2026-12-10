@@ -184,6 +184,19 @@ public final class BreedingCommands {
                                           true);
                                 }))));
     admin.then(
+        Commands.literal("editor")
+            .requires(BreedingCommands::adminSource)
+            .executes(
+                c -> {
+                  var player = c.getSource().getPlayer();
+                  if (player == null) {
+                    c.getSource().sendFailure(Tr.c("zianutilities.breeding.editor.player_only", "El editor de crianza solo se abre desde el juego."));
+                    return 0;
+                  }
+                  BreedingEditorNetwork.openFor(player);
+                  return 1;
+                }));
+    admin.then(
         Commands.literal("reload")
             .requires(BreedingCommands::adminSource)
             .executes(

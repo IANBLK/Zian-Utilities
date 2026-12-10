@@ -92,6 +92,10 @@ public final class BreedingRuntime {
     var candidate =
         BreedingConfig.load(FMLPaths.CONFIGDIR.get().resolve("zianutilities-breeding.json"));
     config = candidate;
+    LOG.info(
+        "Breeding config applied: enabled={} baseMinutes={} minimumMinutes={} slots={}/{}/{} alphaChance={} currencies={}",
+        candidate.enabled, candidate.baseMinutes, candidate.minimumMinutes, candidate.defaultSlots, candidate.vipSlots,
+        candidate.maxSlots, candidate.alphaChance, candidate.currencyReductionsMinutes.size());
     var probe = AvecoinsContractProbe.inspect();
     if (probe.compatible()) {
       for (String currency : candidate.currencyReductionsMinutes.keySet())
@@ -347,6 +351,13 @@ public final class BreedingRuntime {
             .invoke(null);
       } catch (ReflectiveOperationException e) {
         LOG.error("Local smoke fixture unavailable", e);
+      }
+    }
+    if ("true".equals(System.getenv("ZIANUTILITIES_BREEDING_EDITOR_SMOKE"))) {
+      try {
+        Class.forName("com.zianblk.zianutilities.neoforge.breeding.BreedingEditorSmoke").getDeclaredMethod("tick").invoke(null);
+      } catch (ReflectiveOperationException e) {
+        LOG.error("Local editor smoke fixture unavailable", e);
       }
     }
     if (++ticks % 20 != 0 || !enabled()) return;

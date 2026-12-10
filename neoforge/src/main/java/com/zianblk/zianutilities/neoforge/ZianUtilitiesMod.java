@@ -60,6 +60,7 @@ public final class ZianUtilitiesMod {
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork::register);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.breeding.BreedingEditorNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.CalendarNetwork::register);
         NeoForge.EVENT_BUS.addListener(GenerationCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(RewardCommands::onRegisterCommands);

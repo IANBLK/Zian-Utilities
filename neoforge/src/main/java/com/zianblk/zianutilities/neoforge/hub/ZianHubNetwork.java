@@ -23,7 +23,7 @@ public final class ZianHubNetwork {
     private static final com.zianblk.zianutilities.neoforge.ReadThrottle READS = new com.zianblk.zianutilities.neoforge.ReadThrottle(250);
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        var registrar = event.registrar("zian-hub-5");
+        var registrar = event.registrar("zian-hub-6");
         registrar.playToClient(State.TYPE, State.CODEC, ZianHubNetwork::onState);
         registrar.playToServer(Navigate.TYPE, Navigate.CODEC, ZianHubNetwork::onNavigate);
     }
@@ -40,7 +40,8 @@ public final class ZianHubNetwork {
         }
         PacketDistributor.sendToPlayer(player, new State(GlobalQuestRuntime.moduleEnabled(),
             gachaAllowed(player), com.zianblk.zianutilities.neoforge.breeding.BreedingRuntime.enabled(), com.zianblk.zianutilities.neoforge.pase.PaseModule.active(), calendarAllowed(player),
-            com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.pase"), com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.raid")));
+            com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.pase"), com.zianblk.zianutilities.neoforge.UtilitiesPermissions.opOnly(player, "admin.raid"),
+            com.zianblk.zianutilities.neoforge.breeding.BreedingEditorNetwork.canEdit(player)));
     }
 
     // Mismo nodo que /zianutilities gacha: una denegación de LuckPerms también cierra el atajo del hub.
@@ -82,11 +83,13 @@ public final class ZianHubNetwork {
             case 6 -> com.zianblk.zianutilities.neoforge.pase.CalendarNetwork.open(player);
             /* The server checks OP again inside open(). */
             case 7 -> com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork.openFor(player);
+            /* The server checks the breeding-admin permission again inside open(). */
+            case 8 -> com.zianblk.zianutilities.neoforge.breeding.BreedingEditorNetwork.openFor(player);
             default -> { }
         }
     }
 
-    public record State(boolean questsEnabled, boolean gachasEnabled, boolean breedingEnabled, boolean paseEnabled, boolean calendarEnabled, boolean canEditPase, boolean canEditRaids) implements CustomPacketPayload {
+    public record State(boolean questsEnabled, boolean gachasEnabled, boolean breedingEnabled, boolean paseEnabled, boolean calendarEnabled, boolean canEditPase, boolean canEditRaids, boolean canEditBreeding) implements CustomPacketPayload {
         public static final Type<State> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(
             ZianUtilitiesMod.MOD_ID, "hub_state"));
         public static final StreamCodec<RegistryFriendlyByteBuf, State> CODEC = StreamCodec.of(
@@ -98,8 +101,9 @@ public final class ZianHubNetwork {
                 buffer.writeBoolean(value.calendarEnabled);
                 buffer.writeBoolean(value.canEditPase);
                 buffer.writeBoolean(value.canEditRaids);
+                buffer.writeBoolean(value.canEditBreeding);
             },
-            buffer -> new State(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean()));
+            buffer -> new State(buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean()));
 
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
@@ -120,6 +124,8 @@ public final class ZianHubNetwork {
     public static void requestPase() { PacketDistributor.sendToServer(new Navigate((byte) 4)); }
 
     public static void requestCalendar() { PacketDistributor.sendToServer(new Navigate((byte) 6)); }
+
+    public static void requestBreedingEditor() { PacketDistributor.sendToServer(new Navigate((byte) 8)); }
 
     public static void requestRaidEditor() { PacketDistributor.sendToServer(new Navigate((byte) 7)); }
 
