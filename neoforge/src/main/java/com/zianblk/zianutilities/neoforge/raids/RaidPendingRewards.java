@@ -103,6 +103,11 @@ final class RaidPendingRewards {
   }
 
   static void onReward(RewardPokemonEvent event) {
+    try {
+      WeeklyRewardMarks.finish(event.getPlayer(), event.getPokemon());
+    } catch (RuntimeException failure) {
+      RaidsModule.LOG.error("Weekly alpha/shiny marks could not be finished; the reward goes on as Raid Dens made it", failure);
+    }
     if (!guarded(event.getPlayer())) return;
     ServerPlayer player = event.getPlayer();
     Pokemon pokemon = event.getPokemon();

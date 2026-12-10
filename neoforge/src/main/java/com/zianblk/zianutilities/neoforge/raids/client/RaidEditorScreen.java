@@ -244,6 +244,10 @@ public final class RaidEditorScreen extends ResponsiveScreen {
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.cooldownMinutes", "Espera entre intentos (min)"), h("cooldownMinutes", "Minutos que debe esperar un jugador para repetir este tier; 0 = sin espera. Ej.: 60"), t, "cooldownMinutes", p + "cooldownMinutes", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minPlayerLevel", "Nivel de XP mínimo"), h("minPlayerLevel", "Nivel de experiencia vanilla que pide el duelo; 0 = sin requisito. Se comprueba al empezar y no gasta el intento. Ej.: 30"), t, "minPlayerLevel", p + "minPlayerLevel", true));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.minArmor", "Armadura mínima"), h("minArmor", "Puntos de armadura que pide el duelo (una armadura de diamante completa son 20); 0 = sin requisito. Ej.: 12"), t, "minArmor", p + "minArmor", true));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardChance", "Premio: probabilidad (%)"), h("rewardChance", "Probabilidad de que el jugador se lleve el Pokémon al ganar. Si no le toca, recibe el botín de la raid. 100 = siempre. Ej.: 45"), t, "rewardChance", p + "rewardChance", false, RaidUnits.PERCENT));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardIvMin", "Premio: IVs mínimo"), h("rewardIvMin", "IVs mínimo: cada estadística del Pokémon de premio sale al azar entre este valor y el máximo (0 a 31). Sustituye la cifra «IVs perfectos» de Raid Dens de este tier. Ej.: 25"), t, "rewardIvMin", p + "rewardIvMin", true, RaidUnits.PLAIN));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardIvMax", "Premio: IVs máximo"), h("rewardIvMax", "IVs máximo: cada estadística del Pokémon de premio sale al azar entre el mínimo y este valor (0 a 31). Ej.: 31"), t, "rewardIvMax", p + "rewardIvMax", true, RaidUnits.PLAIN));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardPerfectIvs", "Premio: IVs a 31 garantizados"), h("rewardPerfectIvs", "IVs a 31 garantizados: cuántas estadísticas salen siempre a 31 (0 a 6; 0 = ninguna garantizada, solo el azar). Ej.: 0"), t, "rewardPerfectIvs", p + "rewardPerfectIvs", true, RaidUnits.PLAIN));
     if (!t.has("phases") || !t.get("phases").isJsonArray()) t.add("phases", new JsonArray());
     JsonArray phases = t.getAsJsonArray("phases");
     out.add(new Row(Tr.s("zianutilities.raids.editor.phases", "Fases del jefe"), h("phases", "El jefe cambia de fase al bajar de su vida: hpBelow es la fracción de vida (1 = vida completa, 0,5 = mitad), en orden descendente; la primera es 1"), p + "phases", y ->
@@ -401,8 +405,11 @@ public final class RaidEditorScreen extends ResponsiveScreen {
   private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer) { return numRow(label, help, o, key, path, integer, RaidUnits.PLAIN); }
 
   /** A number field in the unit the OP reads (seconds, percent); the JSON keeps ticks and fractions. */
-  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) {
-    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.get(key), unit), v -> put(o, key, v, integer, unit)));
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit) { return numRow(label, help, o, key, path, integer, unit, null); }
+
+  /** fallback is what a raid without the key shows (the value the mod uses then), so the box is never empty. */
+  private Row numRow(String label, String help, JsonObject o, String key, String path, boolean integer, RaidUnits unit, JsonElement fallback) {
+    return new Row(label, help, path, y -> box(controlX(), y + (ROW_H - BTN_H) / 2, 110, 14, shown(o.has(key) || fallback == null ? o.get(key) : fallback, unit), v -> put(o, key, v, integer, unit)));
   }
 
   private static String shown(JsonElement e, RaidUnits unit) {
@@ -704,6 +711,15 @@ public final class RaidEditorScreen extends ResponsiveScreen {
         v -> Tr.s("zianutilities.raids.editor.tier_n", "Tier %s", RaidEditorChecks.TIERS.indexOf(v) + 1), "TIER_FIVE"));
     out.add(choiceRow(Tr.s("zianutilities.raids.editor.f.raid_type", "Tipo de la raid"), h("raid_type", "Tipo elemental de la raid (el tipo tera del jefe)"), boss, "raid_type", p + "boss.raid_type", RaidEditorChecks.TYPES, v -> nice(v.toLowerCase(Locale.ROOT)), "NORMAL"));
     out.add(numRow(Tr.s("zianutilities.raids.editor.f.required_damage", "Daño requerido"), h("required_damage", "Proporción de la vida del jefe (0 a 1) que hay que quitar para ganar el premio aunque pierdas. Ej.: 0,2 = 20 %"), boss, "required_damage", p + "boss.required_damage", false));
+    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.alphaBoss", "Jefe alfa"), h("alphaBoss", "El jefe sale como alfa de Cobblemon. La dificultad sigue siendo la del tier (vida, armadura, daño, fases). Vale desde la siguiente pelea."), r, "alphaBoss", p + "alphaBoss"));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.alphaRewardChance", "Premio alfa (%)"), h("alphaRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga alfa. 0 = nunca. Los IVs perfectos mínimos se ajustan aparte. Ej.: 5. Vale desde la siguiente pelea."), r, "alphaRewardChance", p + "alphaRewardChance", false, RaidUnits.PERCENT, new com.google.gson.JsonPrimitive(0)));
+    out.add(boolRow(Tr.s("zianutilities.raids.editor.f.shinyBoss", "Jefe shiny"), h("shinyBoss", "El jefe sale como shiny. La dificultad no cambia. Vale desde la siguiente pelea."), r, "shinyBoss", p + "shinyBoss"));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.shinyRewardChance", "Premio shiny (%)"), h("shinyRewardChance", "Probabilidad de que el Pokémon que se gana al derrotar al jefe salga shiny. 0 = lo que decida Raid Dens (su probabilidad shiny del tier). Con más de 0 decide esta probabilidad. Ej.: 1. Vale desde la siguiente pelea."), r, "shinyRewardChance", p + "shinyRewardChance", false, RaidUnits.PERCENT, new com.google.gson.JsonPrimitive(0)));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardChance", "Premio: probabilidad (%)"), h("rewardChance", "Probabilidad de que el jugador se lleve el Pokémon al ganar. Si no le toca, recibe el botín de la raid. 100 = siempre. Ej.: 45"), r, "rewardChance", p + "rewardChance", false, RaidUnits.PERCENT, new com.google.gson.JsonPrimitive(0.4)));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardIvMin", "Premio: IVs mínimo"), h("rewardIvMin", "IVs mínimo: cada estadística del Pokémon de premio sale al azar entre este valor y el máximo (0 a 31). Sustituye la cifra «IVs perfectos» de Raid Dens de este tier. Ej.: 25"), r, "rewardIvMin", p + "rewardIvMin", true, RaidUnits.PLAIN, new com.google.gson.JsonPrimitive(25)));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardIvMax", "Premio: IVs máximo"), h("rewardIvMax", "IVs máximo: cada estadística del Pokémon de premio sale al azar entre el mínimo y este valor (0 a 31). Ej.: 31"), r, "rewardIvMax", p + "rewardIvMax", true, RaidUnits.PLAIN, new com.google.gson.JsonPrimitive(31)));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardPerfectIvs", "Premio: IVs a 31 garantizados"), h("rewardPerfectIvs", "IVs a 31 garantizados: cuántas estadísticas salen siempre a 31 (0 a 6; 0 = ninguna garantizada, solo el azar). Ej.: 0"), r, "rewardPerfectIvs", p + "rewardPerfectIvs", true, RaidUnits.PLAIN, new com.google.gson.JsonPrimitive(0)));
+    out.add(numRow(Tr.s("zianutilities.raids.editor.f.rewardLevel", "Premio: nivel"), h("rewardLevel", "Nivel del Pokémon de premio (1 a 100). Vacío = el que decida Raid Dens. Ej.: 70"), r, "rewardLevel", p + "rewardLevel", true, RaidUnits.PLAIN));
     out.add(textRow(Tr.s("zianutilities.raids.editor.f.loot_table", "Tabla de botín"), h("loot_table", "Id de la tabla de botín de Raid Dens que se da de premio; el servidor comprueba que existe. Ej.: cobblemonraiddens:raid/tier_5. Vacío = la del tier"), boss, "loot_table", p + "boss.loot_table", 100));
     return out;
   }

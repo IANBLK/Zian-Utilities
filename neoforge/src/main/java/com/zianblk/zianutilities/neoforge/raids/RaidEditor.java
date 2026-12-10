@@ -195,6 +195,11 @@ final class RaidEditor {
       JsonObject r = raids.get(i).getAsJsonObject();
       r.addProperty("mode", cfg.raids().get(i).mode().name());
       r.addProperty("displayName", cfg.raids().get(i).displayName());
+      var reward = cfg.raids().get(i).marks().reward();
+      RaidsConfig.putNum(r, "rewardChance", reward.chance());
+      r.addProperty("rewardIvMin", reward.ivMin());
+      r.addProperty("rewardIvMax", reward.ivMax());
+      r.addProperty("rewardPerfectIvs", reward.perfectIvs());
     }
     root.add("raids", raids);
     return root.toString();

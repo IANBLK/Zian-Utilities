@@ -92,6 +92,13 @@ public final class RaidSmoke {
         case 20 -> {
           check(RaidDuelRuntime.inDuel(player.getUUID()), "mixin applied: the duel took over the challenge packet");
           check(RaidsModule.log.unfinished().size() == 1, "duel STARTED in the journal");
+          /* Pressing R again during the duel must not open another one nor add another boss bar. */
+          var firstDuel = RaidDuelRuntime.duelId(player.getUUID());
+          challenge(); challenge(); challenge();
+          check(firstDuel != null && firstDuel.equals(RaidDuelRuntime.duelId(player.getUUID())) && RaidDuelRuntime.duelCount() == 1, "three more challenges during the duel keep the single duel (same id)");
+          check(RaidsModule.log.unfinished().size() == 1, "no extra duel in the journal after the repeated challenges");
+          check(RaidDuelRuntime.barPlayers(player.getUUID()) == 1, "one boss bar with one player after the repeated challenges");
+          tierPrizeCheck();
           /* A counted hit on the boss wears the weapon as a normal hit would (the real hit is cancelled). */
           player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
           boss.hurt(player.damageSources().playerAttack(player), 1F);
@@ -273,6 +280,32 @@ public final class RaidSmoke {
     if (session.getActive() == null || session.getActive().getBossEntity() == null) return false;
     boss = session.getActive().getBossEntity();
     return true;
+  }
+
+  /** The prize of a normal tier: IV range, perfect IVs and the chance roll (0 sends the player to the loot list, 1 changes nothing). */
+  private static void tierPrizeCheck() {
+    var real = RaidsModule.config;
+    try {
+      var raidBoss = session.boss();
+      var tiers = new java.util.TreeMap<>(real.rewards());
+      tiers.put(5, new com.zianblk.zianutilities.core.raids.RewardSpec(1, 12, 12, 2, 0));
+      RaidsModule.config = new RaidsConfig(real.enabled(), real.duelFromTier(), real.respectGenerationFilter(), real.safeRewardDelivery(), real.tiers(), real.extraRewards(), java.util.Map.copyOf(tiers));
+      var reward = raidBoss.getRewardPokemon(player);
+      int perfect = 0, twelve = 0;
+      for (var stat : new com.cobblemon.mod.common.api.pokemon.stats.Stat[] {com.cobblemon.mod.common.api.pokemon.stats.Stats.HP, com.cobblemon.mod.common.api.pokemon.stats.Stats.ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.DEFENCE,
+          com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_DEFENCE, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPEED}) {
+        int v = reward.getIvs().getOrDefault(stat);
+        if (v == 31) perfect++; else if (v == 12) twelve++;
+      }
+      check(perfect == 2 && twelve == 4, "tier prize: IVs 12 to 12 with 2 perfect give exactly 2x31 and 4x12 (perfect=" + perfect + " twelve=" + twelve + ")");
+      check(RewardPolicy.split(raidBoss, java.util.List.of(player), java.util.List.of()) == null, "tier prize chance 100 % changes nothing");
+      tiers.put(5, new com.zianblk.zianutilities.core.raids.RewardSpec(0, 0, 31, 0, 0));
+      RaidsModule.config = new RaidsConfig(real.enabled(), real.duelFromTier(), real.respectGenerationFilter(), real.safeRewardDelivery(), real.tiers(), real.extraRewards(), java.util.Map.copyOf(tiers));
+      var out = RewardPolicy.split(raidBoss, java.util.List.of(player), java.util.List.of());
+      check(out != null && out.get(0).isEmpty() && out.get(1).contains(player), "tier prize chance 0 % sends the player to the loot list (Raid Dens' own fail list)");
+    } finally {
+      RaidsModule.config = real;
+    }
   }
 
   private static void challenge() {

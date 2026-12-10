@@ -39,6 +39,7 @@ public final class RaidEditorChecks {
   public static final String ERR_LOOT = "zianutilities.raids.editor.err.loot_syntax", ES_LOOT = "«%s» no es un id de tabla de botín válido (ejemplo: cobblemonraiddens:raid/tier_5)";
   public static final String ERR_BOOL = "zianutilities.raids.editor.err.bool", ES_BOOL = "«%s» debe ser sí o no";
   public static final String ERR_ZONE = "zianutilities.raids.editor.err.zone", ES_ZONE = "La zona horaria «%s» no existe; usa un nombre como Europe/Madrid o America/Mexico_City (vacío = la del servidor)";
+  public static final String ERR_IV_ORDER = "zianutilities.raids.editor.err.iv_order", ES_IV_ORDER = "IVs mínimo no puede ser mayor que IVs máximo (%s > %s)";
   public static final String ERR_PARSE = "zianutilities.raids.editor.err.parse", ES_PARSE = "%s";
 
   public static final List<String> TIERS = List.of("TIER_ONE", "TIER_TWO", "TIER_THREE", "TIER_FOUR", "TIER_FIVE", "TIER_SIX", "TIER_SEVEN");
@@ -53,7 +54,7 @@ public final class RaidEditorChecks {
   static final Set<String> FIELDS = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction",
       "cooldownMinutes", "minPlayerLevel", "minArmor", "duelFromTier", "rewardDelivery", "time", "zone", "dimension", "x", "y", "z", "yaw", "attemptsPerWeek",
       "rewardsPerWeek", "turnSeconds", "maxTurnMinutes", "displayName", "mode", "species", "raid_tier", "raid_type", "required_damage", "loot_table", "level", "boss",
-      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "bossArmor", "hpBelow", "damageMult", "intervalMult", "radius");
+      "pickOrder", "dayOfWeek", "announce", "respectGenerationFilter", "attackAnimations", "bossArmor", "alphaBoss", "alphaRewardChance", "shinyBoss", "shinyRewardChance", "rewardChance", "rewardIvMin", "rewardIvMax", "rewardPerfectIvs", "rewardLevel", "hpBelow", "damageMult", "intervalMult", "radius");
 
   /** The name of a field as the reader knows it («Especie del jefe»), not its key in the JSON («species»). */
   static String field(String key) {
@@ -145,6 +146,16 @@ public final class RaidEditorChecks {
     }
   }
 
+  /** The Pokemon prize keys (chance in percent, IV range, guaranteed perfect IVs, and the level only on the weekly raid). */
+  private static void reward(JsonObject o, String path, boolean level, List<Issue> out) {
+    number(o, "rewardChance", path + ".rewardChance", 0, 1, false, RaidUnits.PERCENT, out);
+    double lo = number(o, "rewardIvMin", path + ".rewardIvMin", 0, 31, true, out);
+    double hi = number(o, "rewardIvMax", path + ".rewardIvMax", 0, 31, true, out);
+    number(o, "rewardPerfectIvs", path + ".rewardPerfectIvs", 0, 6, true, out);
+    if (level) number(o, "rewardLevel", path + ".rewardLevel", 1, 100, true, out);
+    if (!Double.isNaN(lo) && !Double.isNaN(hi) && lo > hi) out.add(new Issue(path + ".rewardIvMin", ERR_IV_ORDER, ES_IV_ORDER, List.of((int) lo, (int) hi)));
+  }
+
   private static void extra(JsonObject o, String path, List<Issue> out) {
     if (o == null || !o.has("extraRewards")) return;
     if (!o.get("extraRewards").isJsonArray()) {
@@ -174,6 +185,7 @@ public final class RaidEditorChecks {
         JsonObject t = e.getValue().getAsJsonObject();
         duel(t, "tier." + e.getKey(), e.getKey(), true, out);
         bool(t, "attackAnimations", "tier." + e.getKey() + ".attackAnimations", out);
+        reward(t, "tier." + e.getKey(), false, out);
         extra(t, "tier." + e.getKey() + ".extra", out);
       }
     return out;
@@ -257,6 +269,11 @@ public final class RaidEditorChecks {
       if (boss.has("loot_table") && (loot == null || !LOOT.matcher(loot).matches())) out.add(new Issue(path + ".boss.loot_table", ERR_LOOT, ES_LOOT, List.of(String.valueOf(loot))));
     }
     if (r.has("duel") && r.get("duel").isJsonObject()) duel(r.getAsJsonObject("duel"), path + ".duel", String.valueOf(id), false, out);
+    bool(r, "alphaBoss", path + ".alphaBoss", out);
+    bool(r, "shinyBoss", path + ".shinyBoss", out);
+    number(r, "alphaRewardChance", path + ".alphaRewardChance", 0, 1, false, RaidUnits.PERCENT, out);
+    number(r, "shinyRewardChance", path + ".shinyRewardChance", 0, 1, false, RaidUnits.PERCENT, out);
+    reward(r, path, true, out);
     JsonObject lim = r.has("limits") && r.get("limits").isJsonObject() ? r.getAsJsonObject("limits") : null;
     number(lim, "attemptsPerWeek", path + ".limits.attemptsPerWeek", 0, 10_000, true, out);
     number(lim, "rewardsPerWeek", path + ".limits.rewardsPerWeek", 0, 10_000, true, out);

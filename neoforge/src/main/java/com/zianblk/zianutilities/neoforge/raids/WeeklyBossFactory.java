@@ -12,7 +12,35 @@ final class WeeklyBossFactory {
   static final String NAMESPACE = "zianutilities";
   static final String PATH_PREFIX = "weekly/";
 
+  /** The alpha/shiny settings of every weekly boss built so far, by boss id; RaidBossRewardMixin reads them when Raid Dens makes the reward. */
+  private static final java.util.Map<ResourceLocation, WeeklyConfig.Marks> MARKS = new java.util.concurrent.ConcurrentHashMap<>();
+
   private WeeklyBossFactory() {}
+
+  /** What each boss had applied last, so switching alphaBoss/shinyBoss off puts them back. */
+  private static final java.util.Map<ResourceLocation, WeeklyConfig.Marks> APPLIED = new java.util.concurrent.ConcurrentHashMap<>();
+
+  /** The marks of a boss: those of the raid in the live config (an edit counts from the next fight, not the next rotation); the frozen ones if the raid is gone. */
+  static WeeklyConfig.Marks marksOf(RaidBoss boss) {
+    if (boss == null || boss.getId() == null) return null;
+    var frozen = MARKS.get(boss.getId());
+    return frozen == null ? null : live(raidIdOf(boss.getId()), frozen);
+  }
+
+  static WeeklyConfig.Marks live(String raidId, WeeklyConfig.Marks frozen) {
+    var config = WeeklyRuntime.config;
+    var raid = config == null ? null : config.raid(raidId);
+    return raid == null ? frozen : raid.marks();
+  }
+
+  /** Alpha/shiny of the boss itself, from the live config. Called every time the runtime hands the boss out, so the next fight sees an edit. */
+  static void applyMarks(RaidBoss boss, String raidId, WeeklyConfig.Marks frozen) {
+    var marks = live(raidId, frozen);
+    var before = APPLIED.put(boss.getId(), marks);
+    var properties = boss.getBossProperties();
+    if (marks.alphaBoss()) properties.setAlpha(true); else if (before != null && before.alphaBoss()) properties.setAlpha(false);
+    if (marks.shinyBoss()) properties.setShiny(true); else if (before != null && before.shinyBoss()) properties.setShiny(false);
+  }
 
   /** The boss of a raid not tied to a week (validation, or a raid that is only in the list). */
   static RaidBoss build(WeeklyConfig.Raid raid) { return build(raid, 0); }
@@ -42,6 +70,9 @@ final class WeeklyBossFactory {
     String nature = properties.getNature();
     if (nature != null && !known(nature))
       throw new IllegalArgumentException("raid " + raid.id() + ": la naturaleza " + nature + " no existe");
+    /* Alpha/shiny of the boss go on the boss properties only (getBossProperties is a copy of the reward ones); false leaves what Raid Dens does. */
+    MARKS.put(boss.getId(), raid.marks());
+    applyMarks(boss, raid.id(), raid.marks());
     String species = properties.getSpecies();
     ResourceLocation id = species.indexOf(':') >= 0 ? ResourceLocation.tryParse(species) : ResourceLocation.fromNamespaceAndPath("cobblemon", species);
     if (id == null || PokemonSpecies.INSTANCE.getByIdentifier(id) == null)

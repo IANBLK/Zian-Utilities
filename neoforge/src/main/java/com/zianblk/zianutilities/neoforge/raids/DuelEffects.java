@@ -60,6 +60,8 @@ final class DuelEffects {
     tag.put("Tags", tags);
     tag.putString("text", Component.Serializer.toJson(Component.literal(text).withStyle(Style.EMPTY.withColor(0xFF5555).withBold(true)), level.registryAccess()));
     tag.putString("billboard", "center");
+    /* Vanilla decodes "alignment" even when absent and logs "Display entity: Not a string" on every number. */
+    tag.putString("alignment", "center");
     tag.putInt("background", 0);
     tag.putBoolean("shadow", true);
     tag.putBoolean("see_through", true);

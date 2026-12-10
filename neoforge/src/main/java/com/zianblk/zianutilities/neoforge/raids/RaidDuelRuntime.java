@@ -128,6 +128,7 @@ public final class RaidDuelRuntime {
 
   private static final Map<UUID, Duel> BY_PLAYER = new HashMap<>();
   private static final Map<UUID, Duel> BY_RAID = new HashMap<>();
+  private static final Map<UUID, Long> LAST_BUSY_NOTICE = new HashMap<>();
   private static final Map<UUID, Integer> GRACE = new HashMap<>();
   private static final int GRACE_TICKS = 100;
   private static int ticks;
@@ -257,6 +258,15 @@ public final class RaidDuelRuntime {
     try {
       if (!(player.level().getEntity(packet.targetedEntityId()) instanceof PokemonEntity boss)) return pass("target is not a Pokemon entity");
       if (!(boss instanceof IRaidAccessor acc) || !acc.crd_isRaidBoss()) return pass("not a raid boss");
+      if (BY_PLAYER.containsKey(player.getUUID())) {
+        /* A second press during the duel must not open another one: consumed, with one short notice per 2 seconds. */
+        long now = System.currentTimeMillis();
+        if (now - LAST_BUSY_NOTICE.getOrDefault(player.getUUID(), 0L) > 2000) {
+          LAST_BUSY_NOTICE.put(player.getUUID(), now);
+          player.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.")));
+        }
+        return true;
+      }
       RaidSession owner = RaidHelper.ACTIVE_RAIDS.get(acc.crd_getRaidId());
       if (owner != null && WeeklyRuntime.owns(owner.boss())) return weekly(player, boss, acc.crd_getRaidId());
       if (!RaidsModule.active()) return false;
@@ -340,6 +350,10 @@ public final class RaidDuelRuntime {
   }
 
   private static void start(ServerPlayer p, RaidSession session, PokemonEntity boss, int tier, UUID raidId, DuelParams params, boolean weekly) throws Exception {
+    if (BY_PLAYER.containsKey(p.getUUID()) || BY_RAID.containsKey(raidId)) {
+      RaidsModule.LOG.warn("Duel start ignored: the player or the raid already has a duel player={} raid={}", p.getUUID(), raidId);
+      return;
+    }
     long now = System.currentTimeMillis();
     var log = RaidsModule.log;
     Duel d = null;
@@ -836,5 +850,18 @@ public final class RaidDuelRuntime {
   static double bossHpFraction(UUID player) {
     Duel d = BY_PLAYER.get(player);
     return d == null ? -1 : d.engine.bossHpFraction();
+  }
+
+  /** The id of the player's duel (null if none), and how many duels and boss bars players are in (the server smoke reads them). */
+  static UUID duelId(UUID player) {
+    Duel d = BY_PLAYER.get(player);
+    return d == null ? null : d.id;
+  }
+
+  static int duelCount() { return BY_PLAYER.size(); }
+
+  static int barPlayers(UUID player) {
+    Duel d = BY_PLAYER.get(player);
+    return d == null ? -1 : d.bar.getPlayers().size();
   }
 }

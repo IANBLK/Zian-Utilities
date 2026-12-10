@@ -8,6 +8,7 @@ import com.zianblk.zianutilities.core.raids.DuelParams;
 import com.zianblk.zianutilities.core.raids.DuelPhase;
 import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.raids.RaidTierPolicy;
+import com.zianblk.zianutilities.core.raids.RewardSpec;
 import com.zianblk.zianutilities.neoforge.pase.RaidExtraTable;
 import com.zianblk.zianutilities.core.storage.StorageFiles;
 import java.io.IOException;
@@ -24,12 +25,26 @@ import java.util.TreeMap;
  */
 public record RaidsConfig(
     boolean enabled, int duelFromTier, boolean respectGenerationFilter, boolean safeRewardDelivery,
-    Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards
+    Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards, Map<Integer, RewardSpec> rewards
 ) {
-  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; 3 adds attackAnimations (default true); 4 adds bossArmor (default 0). An older file reads as it is (all new keys optional) and is written as 4 the next time the editor saves. */
-  public static final int FORMAT_VERSION = 4;
+  /** With the default Pokemon prize of every tier. */
+  public RaidsConfig(boolean enabled, int duelFromTier, boolean respectGenerationFilter, boolean safeRewardDelivery, Map<Integer, DuelParams> tiers, Map<Integer, List<LootTable.Entry>> extraRewards) {
+    this(enabled, duelFromTier, respectGenerationFilter, safeRewardDelivery, tiers, extraRewards, defaultRewards());
+  }
+
+  private static Map<Integer, RewardSpec> defaultRewards() {
+    Map<Integer, RewardSpec> out = new TreeMap<>();
+    for (int tier = RaidTierPolicy.MIN_TIER; tier <= RaidTierPolicy.MAX_TIER; tier++) out.put(tier, RewardSpec.forTier(tier));
+    return Map.copyOf(out);
+  }
+
+  /** The Pokemon prize of a tier (chance, IV range, perfect IVs); it replaces the perfect IVs of the Raid Dens tier. */
+  public RewardSpec rewardFor(int tier) { return rewards.getOrDefault(tier, RewardSpec.forTier(tier)); }
+
+  /** 2 adds minPlayerLevel, minArmor and extraRewards per tier; 3 adds attackAnimations (default true); 4 adds bossArmor (default 0); 5 adds rewardChance, rewardIvMin, rewardIvMax and rewardPerfectIvs per tier (defaults of RewardSpec.forTier). An older file reads as it is (all new keys optional) and is written as 5 the next time the editor saves. */
+  public static final int FORMAT_VERSION = 5;
   private static final Set<String> TOP = Set.of("formatVersion", "enabled", "duelFromTier", "respectGenerationFilter", "rewardDelivery", "tiers");
-  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards", "attackAnimations", "bossArmor");
+  private static final Set<String> TIER = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "cooldownMinutes", "phases", "minPlayerLevel", "minArmor", "extraRewards", "attackAnimations", "bossArmor", "rewardChance", "rewardIvMin", "rewardIvMax", "rewardPerfectIvs");
   private static final Set<String> PHASE = Set.of("hpBelow", "damageMult", "intervalMult", "radius");
 
   public static RaidsConfig defaults() {
@@ -88,15 +103,17 @@ public record RaidsConfig(
       if (!RaidTierPolicy.validTier(tier)) throw new IllegalArgumentException("Tier fuera de rango: " + key);
     }
     Map<Integer, List<LootTable.Entry>> extra = new TreeMap<>();
+    Map<Integer, RewardSpec> rewards = new TreeMap<>();
     for (int tier = RaidTierPolicy.MIN_TIER; tier <= RaidTierPolicy.MAX_TIER; tier++) {
       JsonObject o = given.has(String.valueOf(tier)) ? given.getAsJsonObject(String.valueOf(tier)) : null;
       tiers.put(tier, tierParams(tier, o));
+      rewards.put(tier, rewardSpec(o, RewardSpec.forTier(tier), "tier " + tier));
       if (o != null && o.has("extraRewards")) {
         var table = extraTable(o.get("extraRewards"), "tier " + tier + ".extraRewards");
         if (!table.isEmpty()) extra.put(tier, table);
       }
     }
-    return new RaidsConfig(enabled, from, generation, delivery.equals("safe"), Map.copyOf(tiers), Map.copyOf(extra));
+    return new RaidsConfig(enabled, from, generation, delivery.equals("safe"), Map.copyOf(tiers), Map.copyOf(extra), Map.copyOf(rewards));
   }
 
   private static DuelParams tierParams(int tier, JsonObject o) {
@@ -104,6 +121,19 @@ public record RaidsConfig(
     if (o == null) return d;
     unknown(o, TIER, "tier " + tier);
     return duelParams(tier, o, d);
+  }
+
+  /** The Pokemon prize keys of a tier or weekly raid over the given defaults (rewardLevel only where the caller reads it). */
+  static RewardSpec rewardSpec(JsonObject o, RewardSpec d, String where) {
+    if (o == null) return d;
+    try {
+      if (o.has("rewardLevel") && o.get("rewardLevel").getAsInt() < 1) throw new IllegalArgumentException("rewardLevel must be 1..100 (leave it out for Raid Dens' level)");
+      double chance = o.has("rewardChance") ? o.get("rewardChance").getAsJsonPrimitive().getAsDouble() : d.chance();
+      return new RewardSpec(chance, o.has("rewardIvMin") ? o.get("rewardIvMin").getAsInt() : d.ivMin(), o.has("rewardIvMax") ? o.get("rewardIvMax").getAsInt() : d.ivMax(),
+          o.has("rewardPerfectIvs") ? o.get("rewardPerfectIvs").getAsInt() : d.perfectIvs(), o.has("rewardLevel") ? o.get("rewardLevel").getAsInt() : d.level());
+    } catch (IllegalArgumentException | IllegalStateException | UnsupportedOperationException bad) {
+      throw new IllegalArgumentException(where + ": " + bad.getMessage(), bad);
+    }
   }
 
   /** The extra rewards of a tier or weekly raid; every problem comes out as an IllegalArgumentException that names where it is. */
@@ -200,6 +230,11 @@ public record RaidsConfig(
       t.addProperty("minArmor", d.minArmor());
       t.addProperty("attackAnimations", d.attackAnimations());
       t.addProperty("bossArmor", d.bossArmor());
+      RewardSpec reward = c.rewardFor(tier);
+      putNum(t, "rewardChance", reward.chance());
+      t.addProperty("rewardIvMin", reward.ivMin());
+      t.addProperty("rewardIvMax", reward.ivMax());
+      t.addProperty("rewardPerfectIvs", reward.perfectIvs());
       var phases = new JsonArray();
       for (DuelPhase p : d.phases()) {
         var o = new JsonObject();
