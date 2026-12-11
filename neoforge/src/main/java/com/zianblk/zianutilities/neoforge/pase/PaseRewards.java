@@ -116,7 +116,7 @@ final class PaseRewards {
 
   /** How many rewards of the seasons the pass has loaded run exactly this command (also inside random prizes). */
   static int commandUses(String command) {
-    int n = 0;
+    int n = CalendarModule.commandUses(command);
     for (String id : seasonIds()) {
       SeasonRewards s = rewardsOf(id);
       if (s == null) continue;
@@ -239,6 +239,7 @@ final class PaseRewards {
 
   static List<String> seasonIds() {
     List<String> ids = new ArrayList<>();
+    if (PaseModule.seasons == null) return ids;
     if (PaseModule.seasons.previous() != null) ids.add(PaseModule.seasons.previous().id());
     ids.add(PaseModule.seasons.current().id());
     return ids;
@@ -325,10 +326,13 @@ final class PaseRewards {
   }
 
   /** Delivers everything pending to an online player and tells them what happened. */
-  static PrizeClaimer.Report claim(ServerPlayer player) {
+  static PrizeClaimer.Report claim(ServerPlayer player) { return claim(player, z -> true); }
+
+  /** Same journal path, only for the prizes {@code only} accepts (the card the player clicked). */
+  static PrizeClaimer.Report claim(ServerPlayer player, java.util.function.Predicate<Prize> only) {
     PlayerPase p = PaseModule.store.get(player.getUUID());
     sync(p);
-    var report = PrizeClaimer.claim(p, new PaseDelivery(player), PaseModule.store::saveNow, PaseModule.LOG::warn, PaseModule.CLOCK.millis(), PrizeClaimer.BATCH);
+    var report = PrizeClaimer.claim(p, new PaseDelivery(player), PaseModule.store::saveNow, PaseModule.LOG::warn, PaseModule.CLOCK.millis(), PrizeClaimer.BATCH, only);
     tell(player, report, p.prizes.values().stream().filter(z -> z.state == Prize.State.UNCERTAIN).count());
     return report;
   }

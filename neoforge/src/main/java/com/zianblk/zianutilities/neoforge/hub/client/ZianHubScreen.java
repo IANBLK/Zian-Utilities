@@ -17,7 +17,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private static final int WHITE = 0xFFF4F7FA;
     private static final int MUTED = 0xFF9FAAB5;
     private final ZianHubNetwork.State state;
-    private StyledButton questsButton, paseButton, editorButton;
+    private StyledButton questsButton, paseButton, editorButton, calendarButton, raidEditorButton, breedingEditorButton;
 
     public ZianHubScreen(ZianHubNetwork.State state) {
         super(Component.translatableWithFallback("ui.zianutilities.a70668d5b7db", "Zian Utilities"));
@@ -40,10 +40,36 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
 
     private int rowTwoY() { return firstY() + cardHeight() + GAP; }
 
-    private boolean isOp() {
-        var player = Minecraft.getInstance().player;
-        return player != null && player.hasPermissions(2);
+    private int rowThreeY() { return rowTwoY() + cardHeight() + GAP; }
+
+    /** The lone card of the incomplete last row is centered. */
+    private int rowThreeX() { return (width - cardWidth()) / 2; }
+
+    /** Player cards first (row two: pase and diario centered as a pair); the OP-only editors go last, in row three, centered. */
+    private boolean rowThree() { return editorCount() > 0; }
+
+    private int pairShift() { return (CARD_W + GAP) / 2; }
+
+    private int paseX() { return firstX() + pairShift(); }
+
+    private int calendarX() { return thirdX() - pairShift(); }
+
+    private int editorCount() { return (state.canEditPase() ? 1 : 0) + (state.canEditRaids() ? 1 : 0) + (state.canEditBreeding() ? 1 : 0); }
+
+    /** The editors present, in the order pase, raids, breeding: one is centered, two sit as a pair under the player cards, three fill the row. */
+    private int editorX(int index) {
+        int n = editorCount();
+        return n == 1 ? rowThreeX() : n == 2 ? (index == 0 ? paseX() : calendarX()) : firstX() + index * (CARD_W + GAP);
     }
+
+    private int paseEditorX() { return editorX(0); }
+
+    private int raidsX() { return editorX(state.canEditPase() ? 1 : 0); }
+
+    private int breedingEditorX() { return editorX((state.canEditPase() ? 1 : 0) + (state.canEditRaids() ? 1 : 0)); }
+
+    private int raidsY() { return rowThreeY(); }
+
 
     private int firstX() { return (width - 3 * CARD_W - 2 * GAP) / 2; }
 
@@ -58,7 +84,7 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
     private int buttonY(int cardY) { return cardY + cardHeight() - PAD - BTN_H; }
 
     @Override
-    protected void init() {fitViewport(600, 44 + 2 * (4 + PAD + 32 + 4 + 14 + 4 + 18 + 4 + 9 + 4 + BTN_H + PAD) + GAP + 40);
+    protected void init() {fitViewport(600, 44 + 2 * (4 + PAD + 32 + 4 + 14 + 4 + 18 + 4 + 9 + 4 + BTN_H + PAD) + GAP + 40 + (rowThree() ? cardHeight() + GAP : 0));
         int w = cardWidth();
         questsButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(firstY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("ui.zianutilities.50e0b3199eee", "Abrir misiones"), ZianHubNetwork::requestQuests));
@@ -69,12 +95,21 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         StyledButton breeding = addRenderableWidget(new StyledButton(thirdX() + PAD, buttonY(firstY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("ui.zianutilities.0f1f8d42fc40", "Abrir crianza"), ZianHubNetwork::requestBreeding));
         breeding.active = state.breedingEnabled();
-        paseButton = addRenderableWidget(new StyledButton(firstX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
+        paseButton = addRenderableWidget(new StyledButton(paseX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase.open", "Abrir pase"), ZianHubNetwork::requestPase));
         paseButton.active = state.paseEnabled();
+        calendarButton = addRenderableWidget(new StyledButton(calendarX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.calendar.open", "Abrir diario"), ZianHubNetwork::requestCalendar));
+        calendarButton.active = state.calendarEnabled();
         editorButton = null;
-        if (isOp()) editorButton = addRenderableWidget(new StyledButton(secondX() + PAD, buttonY(rowTwoY()), w - 2 * PAD, BTN_H,
+        if (state.canEditPase()) editorButton = addRenderableWidget(new StyledButton(paseEditorX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
             Component.translatableWithFallback("zianutilities.hub.pase_editor.open", "Abrir editor"), ZianHubNetwork::requestPaseEditor));
+        raidEditorButton = null;
+        if (state.canEditRaids()) raidEditorButton = addRenderableWidget(new StyledButton(raidsX() + PAD, buttonY(raidsY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.raid_editor.open", "Abrir editor de raids"), ZianHubNetwork::requestRaidEditor));
+        breedingEditorButton = null;
+        if (state.canEditBreeding()) breedingEditorButton = addRenderableWidget(new StyledButton(breedingEditorX() + PAD, buttonY(rowThreeY()), w - 2 * PAD, BTN_H,
+            Component.translatableWithFallback("zianutilities.hub.breeding_editor.open", "Abrir editor de crianza"), ZianHubNetwork::requestBreedingEditor));
         addRenderableWidget(new StyledButton(width-68,12,56,19,Component.translatableWithFallback("ui.zianutilities.4b0816bbd5e9", "Cerrar"),this::onClose));
     }
 
@@ -93,22 +128,37 @@ public final class ZianHubScreen extends com.zianblk.zianutilities.neoforge.clie
         drawCard(graphics, firstX(), firstY(), cardWidth(), cardHeight(), GOLD);
         drawCard(graphics, secondX(), secondY(), cardWidth(), cardHeight(), 0xFFB590E8);
         drawCard(graphics, thirdX(), firstY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
-        drawCard(graphics, firstX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
-        if (isOp()) drawCard(graphics, secondX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
+        drawCard(graphics, paseX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
+        if (state.canEditPase()) drawCard(graphics, paseEditorX(), rowThreeY(), cardWidth(), cardHeight(), 0xFFE0A458);
+        drawCard(graphics, calendarX(), rowTwoY(), cardWidth(), cardHeight(), 0xFFE0A458);
         drawPaseContent(graphics);
+        if (state.canEditRaids()) {
+            drawCard(graphics, raidsX(), raidsY(), cardWidth(), cardHeight(), 0xFFE07A5F);
+            card(graphics, raidsX(), raidsY(), new ItemStack(Items.DIAMOND_SWORD), Component.translatableWithFallback("zianutilities.hub.raid_editor.title", "Editor de raids"),
+                Component.translatableWithFallback("zianutilities.hub.raid_editor.desc", "Duelos, premios y semanal. Solo OP."), true);
+        }
+        if (state.canEditBreeding()) {
+            drawCard(graphics, breedingEditorX(), rowThreeY(), cardWidth(), cardHeight(), 0xFF7DCEAD);
+            card(graphics, breedingEditorX(), rowThreeY(), new ItemStack(Items.TURTLE_EGG), Component.translatableWithFallback("zianutilities.hub.breeding_editor.title", "Editor de crianza"),
+                Component.translatableWithFallback("zianutilities.hub.breeding_editor.desc", "Tiempos, ranuras y monedas. Solo OP."), true);
+        }
+        card(graphics, calendarX(), rowTwoY(), new ItemStack(Items.CLOCK), Component.translatableWithFallback("zianutilities.hub.calendar.title", "Diario del entrenador"),
+            Component.translatableWithFallback("zianutilities.hub.calendar.desc", "Entra cada día y reclama tu premio"), state.calendarEnabled());
         drawQuestContent(graphics);
         drawGachaContent(graphics);
         drawBreedingContent(graphics);
-        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,rowTwoY()+cardHeight()+8),MUTED);
+        graphics.drawCenteredString(font,Component.translatableWithFallback("ui.zianutilities.88d2b99764bf", "Tu aventura, tus recompensas, tu equipo"),width/2,Math.min(height-24,(rowThree()?rowThreeY():rowTwoY())+cardHeight()+8),MUTED);
         renderWidgets(graphics, mouseX, mouseY, partialTick);
         if (!state.paseEnabled() && paseButton != null && paseButton.isMouseOver(mouseX, mouseY))
-            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")));
+            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.pase.off_tip", "El pase de batalla está apagado en este servidor")), paseButton.getX(), paseButton.getY(), paseButton.getWidth(), paseButton.getHeight());
+        if (!state.calendarEnabled() && calendarButton != null && calendarButton.isMouseOver(mouseX, mouseY))
+            queueTooltip(java.util.List.of(Tr.c("zianutilities.hub.calendar.off_tip", "El Diario del entrenador está apagado en este servidor")), calendarButton.getX(), calendarButton.getY(), calendarButton.getWidth(), calendarButton.getHeight());
     }
 
     private void drawPaseContent(GuiGraphics graphics) {
-        card(graphics, firstX(), rowTwoY(), new ItemStack(Items.NETHER_STAR), Component.translatableWithFallback("zianutilities.hub.pase.title", "Pase de batalla"),
+        card(graphics, paseX(), rowTwoY(), new ItemStack(Items.NETHER_STAR), Component.translatableWithFallback("zianutilities.hub.pase.title", "Pase de batalla"),
             Component.translatableWithFallback("zianutilities.hub.pase.desc", "Misiones, niveles y premios de la temporada."), state.paseEnabled());
-        if (isOp()) card(graphics, secondX(), rowTwoY(), new ItemStack(Items.WRITABLE_BOOK), Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"),
+        if (state.canEditPase()) card(graphics, paseEditorX(), rowThreeY(), new ItemStack(Items.WRITABLE_BOOK), Component.translatableWithFallback("zianutilities.hub.pase_editor.title", "Editor del pase"),
             Component.translatableWithFallback("zianutilities.hub.pase_editor.desc", "Premios, misiones y ajustes. Solo OP."), true);
     }
 

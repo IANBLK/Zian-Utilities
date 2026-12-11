@@ -52,12 +52,22 @@ public final class PrizeClaimer {
    * A locked player gets nothing.
    */
   public static Report claim(PlayerPase p, Gateway gateway, Saver saver, Consumer<String> warn, long now, int limit) {
+    return claim(p, gateway, saver, warn, now, limit, z -> true);
+  }
+
+  /** The prizes of one card: the pending ones of that season, track and level (a card can hold several rewards). */
+  public static java.util.function.Predicate<Prize> only(String seasonId, Prize.Track track, int level) {
+    return z -> z.seasonId.equals(seasonId) && z.track == track && z.level == level;
+  }
+
+  /** Same as above but only the pending prizes {@code only} accepts are looked at; the others are left untouched. */
+  public static Report claim(PlayerPase p, Gateway gateway, Saver saver, Consumer<String> warn, long now, int limit, java.util.function.Predicate<Prize> only) {
     Report r = new Report(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), 0);
     if (p.locked) return r;
     List<Prize> batch = new ArrayList<>();
     int remaining = 0;
     for (Prize z : new ArrayList<>(p.prizes.values())) {
-      if (z.state != Prize.State.PENDING) continue;
+      if (z.state != Prize.State.PENDING || !only.test(z)) continue;
       if (batch.size() >= limit) {
         remaining++;
         continue;

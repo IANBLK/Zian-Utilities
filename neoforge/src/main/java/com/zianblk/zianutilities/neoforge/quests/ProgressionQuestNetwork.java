@@ -120,13 +120,13 @@ public final class ProgressionQuestNetwork {
                 buffer.writeBoolean(value.battlePaid);
                 buffer.writeBoolean(value.captureSkipped);
                 buffer.writeBoolean(value.battleSkipped);
-                buffer.writeUtf(value.captureCurrency, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.captureCurrency, 128);
                 buffer.writeLong(value.captureAmount);
-                buffer.writeUtf(value.battleCurrency, 128);
+                com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, value.battleCurrency, 128);
                 buffer.writeLong(value.battleAmount);
                 buffer.writeVarInt(value.campaigns.size());
                 for (var campaign : value.campaigns) {
-                    buffer.writeUtf(campaign.generation(), 16);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, campaign.generation(), 16);
                     buffer.writeBoolean(campaign.available());
                     buffer.writeBoolean(campaign.accepted());
                     buffer.writeVarInt(campaign.chapter());
@@ -137,10 +137,10 @@ public final class ProgressionQuestNetwork {
                     buffer.writeVarInt(campaign.legacyCount());
                     buffer.writeBoolean(campaign.rewardPending());
                     buffer.writeVarInt(campaign.skippedRewards());
-                    buffer.writeUtf(campaign.currency(), 128);
+                    com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, campaign.currency(), 128);
                     buffer.writeLong(campaign.amount());
                     buffer.writeVarInt(campaign.species().size());
-                    for (String species : campaign.species()) buffer.writeUtf(species, 128);
+                    for (String species : campaign.species()) com.zianblk.zianutilities.neoforge.PayloadSafe.utf(buffer, species, 128);
                 }
             }, buffer -> {
                 boolean open = buffer.readBoolean();

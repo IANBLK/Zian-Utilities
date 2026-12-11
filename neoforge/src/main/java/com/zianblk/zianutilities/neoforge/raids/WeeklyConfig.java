@@ -5,8 +5,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import com.zianblk.zianutilities.core.pase.LootTable;
 import com.zianblk.zianutilities.core.raids.DuelParams;
 import com.zianblk.zianutilities.core.raids.RaidTierPolicy;
+import com.zianblk.zianutilities.core.raids.RewardSpec;
 import com.zianblk.zianutilities.core.raids.weekly.WeeklySchedule;
 import com.zianblk.zianutilities.core.storage.StorageFiles;
 import java.io.IOException;
@@ -32,7 +34,8 @@ public record WeeklyConfig(
     boolean enabled, ZoneId zone, DayOfWeek day, LocalTime time, WeeklySchedule.PickOrder order,
     Entrance entrance, int attemptsPerWeek, int rewardsPerWeek, int turnSeconds, int maxTurnMinutes, boolean announce, List<Raid> raids
 ) {
-  public static final int FORMAT_VERSION = 1;
+  /** 2 adds extraRewards per raid and minPlayerLevel/minArmor in a raid's duel; 3 adds alphaBoss, alphaRewardChance, shinyBoss and shinyRewardChance per raid; 4 adds rewardChance, rewardIvMin, rewardIvMax, rewardPerfectIvs and rewardLevel per raid. An older file reads as it is (new keys optional, defaults of RewardSpec.WEEKLY). */
+  public static final int FORMAT_VERSION = 4;
   private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,40}");
   private static final Pattern DIMENSION = Pattern.compile("[a-z0-9_.-]+:[a-z0-9_./-]+");
   private static final List<String> TIERS = List.of("TIER_ONE", "TIER_TWO", "TIER_THREE", "TIER_FOUR", "TIER_FIVE", "TIER_SIX", "TIER_SEVEN");
@@ -45,21 +48,38 @@ public record WeeklyConfig(
   private static final Set<String> POKEMON = Set.of("species", "gender", "ability", "nature", "level", "moves", "min_perfect_ivs", "evs", "held_item", "aspects", "form", "dmax_level", "gmax", "tera_type", "custom_properties");
   /** Keys of RaidBoss (its datapack format) that make sense on a pedestal; adventure nodes and dens do not. */
   private static final Set<String> BOSS = Set.of("pokemon", "boss", "raid_tier", "raid_type", "raid_feature", "loot_table", "weight", "key", "boss_bar_text", "scale", "force_dynamax", "music", "no_ai", "max_players", "max_clears", "ha_rate", "max_cheers", "raid_party_size", "health_multi", "multiplayer_health_multi", "shiny_rate", "currency", "max_catches", "script", "raid_ai", "marks", "lives", "players_share_lives", "energy", "required_damage", "catch_rate", "battle_format");
-  private static final Set<String> RAID = Set.of("id", "displayName", "mode", "boss", "duel", "limits");
-  private static final Set<String> DUEL = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "phases");
+  private static final Set<String> RAID = Set.of("id", "displayName", "mode", "boss", "duel", "limits", "extraRewards", "alphaBoss", "alphaRewardChance", "shinyBoss", "shinyRewardChance", "rewardChance", "rewardIvMin", "rewardIvMax", "rewardPerfectIvs", "rewardLevel");
+  private static final Set<String> DUEL = Set.of("timeLimitSeconds", "bossHealth", "bossDamage", "attackIntervalTicks", "telegraphTicks", "maxDamagePerHitFraction", "phases", "minPlayerLevel", "minArmor");
+
+  private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("ZianUtilities/WeeklyConfig");
 
   public enum Mode { DUEL, BATTLE }
+
+  /** Alpha and shiny of the boss (on/off) and the chance, as a fraction 0..1, that the Pokemon won by beating it is alpha or shiny. 0 = leave it to Raid Dens. */
+  public record Marks(boolean alphaBoss, double alphaRewardChance, boolean shinyBoss, double shinyRewardChance, RewardSpec reward) {
+    public static final Marks NONE = new Marks(false, 0, false, 0);
+
+    /** With the default prize of the weekly raid (40 %, IVs 25 to 31). */
+    public Marks(boolean alphaBoss, double alphaRewardChance, boolean shinyBoss, double shinyRewardChance) {
+      this(alphaBoss, alphaRewardChance, shinyBoss, shinyRewardChance, RewardSpec.WEEKLY);
+    }
+  }
 
   public record Entrance(String dimension, double x, double y, double z, float yaw) {}
 
   /** One raid of the rotation. raw is exactly what is frozen into weekly-state.json, with the effective limits written in. */
-  public record Raid(String id, String displayName, Mode mode, JsonObject boss, DuelParams duel, int attemptsPerWeek, int rewardsPerWeek, JsonObject raw) {
+  public record Raid(String id, String displayName, Mode mode, JsonObject boss, DuelParams duel, int attemptsPerWeek, int rewardsPerWeek, JsonObject raw, List<LootTable.Entry> extraRewards, Marks marks) {
     public int tier() { return RaidTierPolicy.tierOfOrdinal(TIERS.indexOf(boss.get("raid_tier").getAsString())); }
 
     public String species() { return boss.getAsJsonObject("pokemon").get("species").getAsString(); }
   }
 
   public WeeklySchedule.Rule rule() { return new WeeklySchedule.Rule(zone, day, time, order); }
+
+  /** The same file with another list of raids (the ones that could be loaded). */
+  public WeeklyConfig withRaids(List<Raid> list) {
+    return new WeeklyConfig(enabled, zone, day, time, order, entrance, attemptsPerWeek, rewardsPerWeek, turnSeconds, maxTurnMinutes, announce, List.copyOf(list));
+  }
 
   public List<String> ids() { return raids.stream().map(Raid::id).toList(); }
 
@@ -79,8 +99,8 @@ public record WeeklyConfig(
   private static WeeklyConfig parse0(String json) {
     JsonObject root = object(parseJson(json), "raíz");
     unknown(root, TOP, "raíz");
-    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() != FORMAT_VERSION)
-      throw new IllegalArgumentException("formatVersion no soportado (se esperaba " + FORMAT_VERSION + ")");
+    if (!root.has("formatVersion") || root.get("formatVersion").getAsInt() < 1 || root.get("formatVersion").getAsInt() > FORMAT_VERSION)
+      throw new IllegalArgumentException("formatVersion no soportado (esta versión llega hasta " + FORMAT_VERSION + ")");
     boolean enabled = bool(root, "enabled", false);
 
     JsonObject rot = root.has("rotation") ? object(root.get("rotation"), "rotation") : new JsonObject();
@@ -145,7 +165,8 @@ public record WeeklyConfig(
     }
     if (!o.has("boss")) throw new IllegalArgumentException(where + ": falta boss");
     JsonObject boss = object(o.get("boss"), where + ".boss").deepCopy();
-    unknown(boss, BOSS, where + ".boss");
+    /* Keys this version does not know are kept as they are (newer Raid Dens versions bring new ones; RaidBoss.GSON ignores what it does not read). */
+    for (String key : boss.keySet()) if (!BOSS.contains(key)) LOG.warn("Weekly raid {}: boss key '{}' is not known to this version of Zian Utilities; it is passed to Raid Dens untouched", id, key);
     JsonObject pokemon = boss.has("pokemon") ? object(boss.get("pokemon"), where + ".boss.pokemon") : null;
     if (pokemon != null) unknown(pokemon, POKEMON, where + ".boss.pokemon");
     if (boss.has("boss")) unknown(object(boss.get("boss"), where + ".boss.boss"), POKEMON, where + ".boss.boss");
@@ -187,7 +208,15 @@ public record WeeklyConfig(
     limits.addProperty("attemptsPerWeek", attempts);
     limits.addProperty("rewardsPerWeek", rewards);
     raw.add("limits", limits);
-    return new Raid(id, display, mode, boss, duel, attempts, rewards, raw);
+    List<LootTable.Entry> extra = List.of();
+    if (o.has("extraRewards")) {
+      extra = RaidsConfig.extraTable(o.get("extraRewards"), where + ".extraRewards");
+      raw.add("extraRewards", o.get("extraRewards").deepCopy());
+    }
+    for (String key : List.of("alphaBoss", "shinyBoss")) if (o.has(key)) raw.add(key, o.get(key).deepCopy());
+    for (String key : List.of("alphaRewardChance", "shinyRewardChance", "rewardChance", "rewardIvMin", "rewardIvMax", "rewardPerfectIvs", "rewardLevel")) if (o.has(key)) raw.add(key, o.get(key).deepCopy());
+    Marks marks = new Marks(bool(o, "alphaBoss", false), chance(o, "alphaRewardChance", where), bool(o, "shinyBoss", false), chance(o, "shinyRewardChance", where), RaidsConfig.rewardSpec(o, RewardSpec.WEEKLY, where));
+    return new Raid(id, display, mode, boss, duel, attempts, rewards, raw, extra, marks);
   }
 
   private static DuelParams duelParams(int tier, JsonObject o, String where) {
@@ -199,6 +228,15 @@ public record WeeklyConfig(
     } catch (IllegalArgumentException bad) {
       throw new IllegalArgumentException(where + ".duel: " + bad.getMessage(), bad);
     }
+  }
+
+  /** A probability as a fraction: a number from 0 to 1 (the editor shows it as percent). */
+  private static double chance(JsonObject o, String key, String where) {
+    if (!o.has(key)) return 0;
+    var p = o.get(key).getAsJsonPrimitive();
+    double v = p.isNumber() ? p.getAsDouble() : Double.NaN;
+    if (!(v >= 0 && v <= 1)) throw new IllegalArgumentException(where + ": " + key + " es una proporción entre 0 y 1 (0,05 = 5 %)");
+    return v;
   }
 
   private static int limit(JsonObject o, String key, int fallback) {
@@ -246,7 +284,7 @@ public record WeeklyConfig(
   public static String defaultJson() {
     return """
         {
-          "formatVersion": 1,
+          "formatVersion": 4,
           "enabled": false,
           "rotation": { "dayOfWeek": "MONDAY", "time": "04:00", "zone": "", "pickOrder": "SEQUENTIAL", "announce": true },
           "entrance": { "dimension": "minecraft:overworld", "x": 0.5, "y": 80.0, "z": 0.5, "yaw": 180.0 },
@@ -266,7 +304,7 @@ public record WeeklyConfig(
                 "required_damage": 0.2,
                 "scale": 1.5
               },
-              "duel": { "timeLimitSeconds": 240, "bossHealth": 600, "bossDamage": 6.0, "attackIntervalTicks": 50, "telegraphTicks": 20, "maxDamagePerHitFraction": 0.15 }
+              "duel": { "timeLimitSeconds": 240, "bossHealth": 200, "bossDamage": 6.0, "attackIntervalTicks": 50, "telegraphTicks": 20, "maxDamagePerHitFraction": 0.15 }
             }
           ]
         }

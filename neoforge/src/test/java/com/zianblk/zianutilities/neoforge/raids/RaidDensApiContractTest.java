@@ -6,7 +6,7 @@ import java.lang.reflect.Modifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.junit.jupiter.api.Test;
 
-/** Compatibility control against the real Raid Dens jar (0.14.4): every member the raids module calls must exist. */
+/** Compatibility control against the real Raid Dens jar (0.14.5): every member the raids module calls must exist. */
 class RaidDensApiContractTest {
     private static final String P = "com.necro.raid.dens.common.";
 
@@ -30,7 +30,7 @@ class RaidDensApiContractTest {
 
     @Test void entryPointAndRaidCloseApi() throws Exception {
         var packet = cls("network.packets.RaidChallengePacket");
-        var handle = packet.getDeclaredMethod("handleServer", ServerPlayer.class);
+        var handle = packet.getDeclaredMethod("handle", ServerPlayer.class);
         org.junit.jupiter.api.Assertions.assertEquals(void.class, handle.getReturnType());
         method("network.packets.RaidChallengePacket", "targetedEntityId");
         method("raids.RaidInstance", "queueStopInstance", boolean.class);
@@ -50,6 +50,7 @@ class RaidDensApiContractTest {
         method("data.raid.RaidBoss", "getRequiredDamage");
         method("data.raid.RaidBoss", "getTier");
         method("data.raid.RaidBoss", "getBossProperties");
+        method("data.raid.RaidBoss", "getRewardPokemon", ServerPlayer.class);
         method("util.IRaidAccessor", "crd_isRaidBoss");
         method("util.IRaidAccessor", "crd_getRaidId");
         method("util.IRaidAccessor", "crd_getRaidState");

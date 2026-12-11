@@ -24,21 +24,26 @@ public final class SeasonDraft {
 
   public record Located(Track track, int level, Problem problem) {}
 
-  private final int levelCap, extraEvery;
+  private final int levelCap, levels, extraEvery;
   private final Map<Integer, WeightedList<PaseReward>> free = new TreeMap<>(), premium = new TreeMap<>();
   private final WeightedList<PaseReward> loot;
   private final List<String> changes = new ArrayList<>();
 
-  private SeasonDraft(int levelCap, int extraEvery, WeightedList<PaseReward> loot) {
+  private SeasonDraft(int levelCap, int levels, int extraEvery, WeightedList<PaseReward> loot) {
     this.levelCap = levelCap;
+    this.levels = levels;
     this.extraEvery = extraEvery;
     this.loot = loot;
   }
 
-  public static SeasonDraft of(SeasonRewards s) {
+  /** Draft of a season whose pass has the Pokemon level cap of the file ({@code levelCap}) and as many levels as the file's cap (tests only). */
+  public static SeasonDraft of(SeasonRewards s) { return of(s, s.levelCap()); }
+
+  /** {@code passLevels} is the length of the pass (the configured levels); {@code SeasonRewards.levelCap} is the Pokemon level cap, a different thing. */
+  public static SeasonDraft of(SeasonRewards s, int passLevels) {
     List<Row<PaseReward>> entries = new ArrayList<>();
     for (LootTable.Entry e : s.loot()) entries.add(new Row<>(e.reward().kind().name().toLowerCase(java.util.Locale.ROOT), e.weight(), e.enabled(), 0, 0, e.reward()));
-    SeasonDraft d = new SeasonDraft(s.levelCap(), s.extraEvery(), new WeightedList<>(true, entries));
+    SeasonDraft d = new SeasonDraft(s.levelCap(), passLevels, s.extraEvery(), new WeightedList<>(true, entries));
     s.levels().forEach((n, lv) -> {
       d.free.put(n, rows(lv.free()));
       d.premium.put(n, rows(lv.premium()));
@@ -54,7 +59,8 @@ public final class SeasonDraft {
 
   private static Row<PaseReward> row(PaseReward r, int weight) { return new Row<>(r.kind().name().toLowerCase(java.util.Locale.ROOT), weight, true, 0, 0, r); }
 
-  public int levelCap() { return levelCap; }
+  /** How many levels the pass has (the editor shows and accepts 1 to this). */
+  public int levelCap() { return levels; }
 
   public int extraEvery() { return extraEvery; }
 
@@ -67,7 +73,7 @@ public final class SeasonDraft {
   /** What was done in this draft, one short text per change (the summary of the change log). */
   public List<String> changes() { return List.copyOf(changes); }
 
-  private boolean valid(Track track, int level) { return track == Track.LOOT || (level >= 1 && level <= levelCap); }
+  private boolean valid(Track track, int level) { return track == Track.LOOT || (level >= 1 && level <= levels); }
 
   private String where(Track track, int level) { return track == Track.LOOT ? "loot" : track.name().toLowerCase(java.util.Locale.ROOT) + " " + level; }
 

@@ -59,6 +59,9 @@ public final class ZianUtilitiesMod {
         modBus.addListener(com.zianblk.zianutilities.neoforge.breeding.BreedingNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork::register);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.raids.RaidEditorNetwork::register);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.breeding.BreedingEditorNetwork::register);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.pase.CalendarNetwork::register);
         NeoForge.EVENT_BUS.addListener(GenerationCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(RewardCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(CaptureTrialCommands::onRegisterCommands);
@@ -70,6 +73,7 @@ public final class ZianUtilitiesMod {
         NeoForge.EVENT_BUS.addListener(GachaCommands::onRegisterCommands);
         com.zianblk.zianutilities.neoforge.raids.RaidsModule.install(modBus);
         com.zianblk.zianutilities.neoforge.pase.PaseModule.install();
+        com.zianblk.zianutilities.neoforge.pase.CalendarModule.install();
         GachaRuntime.installDeliveryScheduler();
         GenerationPreselectionFilter.install();
         NaturalSpawnGuard.install();

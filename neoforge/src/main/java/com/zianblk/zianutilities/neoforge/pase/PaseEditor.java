@@ -74,6 +74,11 @@ final class PaseEditor {
     /** What the screen is showing: its stacks are the only ones sent. */
     Track focusTrack = Track.FREE;
     int focusLevel = 1, focusOffset;
+    /** The calendar tabs: its draft, the file text it was read from, why it cannot be edited (a Tr.enc text) and whether the screen is showing it. */
+    CalendarEditor.Draft cal;
+    String calText;
+    String calProblem = "";
+    boolean calFocus;
 
     Session(String seasonId, long now) {
       this.seasonId = seasonId;
@@ -83,7 +88,7 @@ final class PaseEditor {
 
   private static boolean allowed(ServerPlayer p) { return PaseModule.server != null && UtilitiesPermissions.opOnly(p, "admin.pase"); }
 
-  private static void tell(ServerPlayer p, net.minecraft.network.chat.Component c) { p.sendSystemMessage(Messages.format(c)); }
+  static void tell(ServerPlayer p, net.minecraft.network.chat.Component c) { p.sendSystemMessage(Messages.format(c)); }
 
   static void open(ServerPlayer p) {
     try {
@@ -99,6 +104,7 @@ final class PaseEditor {
       /* With the pass off the editor still opens: only the settings tab, to turn it on. */
       Session s = PaseModule.active() ? load(PaseModule.seasons.current().id()) : new Session("", System.currentTimeMillis());
       s.seen = System.currentTimeMillis();
+      CalendarEditor.load(s);
       SESSIONS.put(p.getUUID(), s);
       p.closeContainer();
       PaseEditorNetwork.send(p, state(p, s, "", true));
@@ -123,7 +129,7 @@ final class PaseEditor {
       throw PaseRewardJson.bad("editor_too_big", "El archivo tiene demasiadas entradas para el editor (máximo %s por lista); recórtalo a mano", SeasonDraft.MAX_LOOT);
     Session s = new Session(seasonId, System.currentTimeMillis());
     s.fileText = text;
-    s.draft = SeasonDraft.of(parsed);
+    s.draft = SeasonDraft.of(parsed, PaseModule.config.rules().levels());
     s.existingCommands = commandsOf(parsed);
     try {
       s.configText = StorageFiles.readString(PaseModule.configPath());
@@ -191,7 +197,9 @@ final class PaseEditor {
   }
 
   private static Notice apply(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+    s.calFocus = a.track() == PaseEditorNetwork.CAL_DAYS || a.track() == PaseEditorNetwork.CAL_SET;
     if (a.op() == PaseEditorNetwork.ENABLE) return enable(p, s, a.value() != 0);
+    if (s.calFocus) return CalendarEditor.apply(p, s, a);
     if (!PaseModule.active() || s.draft == null) return a.op() == PaseEditorNetwork.REFRESH ? Notice.NONE : Notice.fail("zianutilities.pase.editor.pass_off", "El pase está apagado: actívalo en Ajustes para editar el resto");
     if (a.op() >= PaseEditorNetwork.CMD_VIEW && a.op() <= PaseEditorNetwork.CMD_REMOVE) return commands(p, s, a);
     s.missionsFocus = a.track() >= PaseEditorNetwork.DAILY;
@@ -286,7 +294,7 @@ final class PaseEditor {
    * The "Comandos permitidos" panel: anybody who can open the editor sees the list; only an OP of level 4 changes it, checked here on every action. The change needs the
    * same action twice (the first answer asks to confirm), is written atomically with a copy in config-backups and a line in changes.jsonl, and a command that rewards still use stays.
    */
-  private static Notice commands(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
+  static Notice commands(ServerPlayer p, Session s, PaseEditorNetwork.Action a) throws IOException {
     if (a.op() == PaseEditorNetwork.CMD_VIEW) {
       s.commandsFocus = a.value() != 0;
       return Notice.NONE;
@@ -344,7 +352,7 @@ final class PaseEditor {
   }
 
   /** Any kind of reward can be created from the screen; the reward comes as the season file writes it. */
-  private static PaseReward parseNew(String text) {
+  static PaseReward parseNew(String text) {
     try {
       return PaseRewardJson.reward(JsonParser.parseString(text).getAsJsonObject());
     } catch (RuntimeException invalid) {
@@ -355,7 +363,7 @@ final class PaseEditor {
   /** The reason a reward cannot be saved now, or null. The server decides: OP level 4 and the whitelist for commands, the registries for items, the AveCoins list for coins. */
   private static Problem check(ServerPlayer p, Session s, PaseReward r) { return check(p, s, r, s.existingCommands); }
 
-  private static Problem check(ServerPlayer p, Session s, PaseReward r, Set<String> existing) {
+  static Problem check(ServerPlayer p, Session s, PaseReward r, Set<String> existing) {
     Set<String> whitelist = PaseRewards.commands();
     Problem bad = RewardChecks.check(r, p.hasPermissions(4), whitelist, existing);
     if (bad != null) return bad;
@@ -453,7 +461,7 @@ final class PaseEditor {
 
   // ---------------------------------------------------------------- what the screen gets
 
-  private static String enc(Problem p) { return Tr.enc(p.key(), p.es(), p.args().toArray()); }
+  static String enc(Problem p) { return Tr.enc(p.key(), p.es(), p.args().toArray()); }
 
   /** True when the screen showing {@code focus} needs the real stack of this row (the others get only the item id). */
   static boolean wantsStack(Track focusTrack, int focusLevel, int focusOffset, Track track, int level, int index) {
@@ -488,14 +496,15 @@ final class PaseEditor {
     return new RowView(r.id() == null ? "" : r.id(), (byte) r.kind().ordinal(), stack, text, quantity, row.weight(), row.active(), problem == null ? "" : enc(problem));
   }
 
-  private static List<RowView> views(WeightedList<PaseReward> list, Track track, int level, Map<String, Problem> problems, ServerPlayer p, Session s) {
+  static List<RowView> views(WeightedList<PaseReward> list, Track track, int level, Map<String, Problem> problems, ServerPlayer p, Session s) {
     List<RowView> out = new ArrayList<>();
     for (int i = 0; i < list.size(); i++) out.add(view(list.get(i), problems.get(track + "|" + level + "|" + i), p, wantsStack(s.focusTrack, s.focusLevel, s.focusOffset, track, level, i)));
     return out;
   }
 
   private static PaseEditorNetwork.State state(ServerPlayer p, Session s, String notice, boolean ok) {
-    if (s.draft == null || !PaseModule.active()) return new PaseEditorNetwork.State(s.token.toString(), "", 0, 0, p.hasPermissions(4), false, List.of(), List.of(), 0, "", notice, ok, PaseMissionsEditor.view(s), false, List.of());
+    if (s.calFocus) return CalendarEditor.state(p, s, notice, ok);
+    if (s.draft == null || !PaseModule.active()) return new PaseEditorNetwork.State(s.token.toString(), "", 0, 0, p.hasPermissions(4), false, List.of(), List.of(), 0, "", notice, ok, PaseMissionsEditor.view(s), false, List.of(), CalendarEditor.view(s));
     var found = s.draft.validate(r -> check(p, s, r));
     Map<String, Problem> problems = new HashMap<>();
     for (var l : found) problems.putIfAbsent(l.track() + "|" + l.level() + "|" + l.problem().row(), l.problem());
@@ -507,6 +516,6 @@ final class PaseEditor {
     }
     String first = found.isEmpty() ? "" : enc(found.get(0).problem());
     return new PaseEditorNetwork.State(s.token.toString(), s.seasonId, s.draft.levelCap(), s.draft.extraEvery(), p.hasPermissions(4), !s.draft.changes().isEmpty(), List.copyOf(levels),
-        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s), true, s.commandsFocus ? PaseRewards.commandList() : List.of());
+        views(s.draft.list(Track.LOOT, 0), Track.LOOT, 0, problems, p, s), found.size(), first, notice, ok, PaseMissionsEditor.view(s), true, s.commandsFocus ? PaseRewards.commandList() : List.of(), CalendarEditor.view(s));
   }
 }

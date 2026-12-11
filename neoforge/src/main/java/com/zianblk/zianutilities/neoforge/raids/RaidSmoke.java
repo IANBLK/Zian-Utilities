@@ -13,6 +13,7 @@ import com.necro.raid.dens.common.raids.RaidSession;
 import com.necro.raid.dens.common.raids.RaidState;
 import com.necro.raid.dens.common.raids.helpers.RaidHelper;
 import com.necro.raid.dens.common.registry.CustomRaidRegistries;
+import com.zianblk.zianutilities.core.raids.DuelEngine;
 import com.zianblk.zianutilities.neoforge.delivery.PokemonDelivery;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,6 +24,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
@@ -78,11 +80,56 @@ public final class RaidSmoke {
         case 11 -> {
           if (!bossReady()) { if (++waited > 300) check(false, "boss entity never spawned by session.start"); return; }
           REPORT.append("boss ready after ").append(waited).append(" ticks\n");
+          /* The tier asks for XP level 30: with 29 the challenge is refused and nothing is spent (no duel, no journal entry, no cooldown). */
+          player.experienceLevel = 29;
+          challenge();
+          check(!RaidDuelRuntime.inDuel(player.getUUID()), "minPlayerLevel 30 refuses the duel at level 29");
+          check(RaidsModule.log.unfinished().isEmpty(), "the refused duel wrote nothing in the journal");
+          check(RaidsModule.cooldowns.remainingMillis(player.getUUID(), 5, System.currentTimeMillis()) == 0, "the refused duel did not spend the attempt (no cooldown)");
+          player.experienceLevel = 30;
           challenge(); wait = 5; step = 20;
         }
         case 20 -> {
           check(RaidDuelRuntime.inDuel(player.getUUID()), "mixin applied: the duel took over the challenge packet");
           check(RaidsModule.log.unfinished().size() == 1, "duel STARTED in the journal");
+          /* Pressing R again during the duel must not open another one nor add another boss bar. */
+          var firstDuel = RaidDuelRuntime.duelId(player.getUUID());
+          challenge(); challenge(); challenge();
+          check(firstDuel != null && firstDuel.equals(RaidDuelRuntime.duelId(player.getUUID())) && RaidDuelRuntime.duelCount() == 1, "three more challenges during the duel keep the single duel (same id)");
+          check(RaidsModule.log.unfinished().size() == 1, "no extra duel in the journal after the repeated challenges");
+          check(RaidDuelRuntime.barPlayers(player.getUUID()) == 1, "one boss bar with one player after the repeated challenges");
+          tierPrizeCheck();
+          /* A counted hit on the boss wears the weapon as a normal hit would (the real hit is cancelled). */
+          player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+          boss.hurt(player.damageSources().playerAttack(player), 1F);
+          check(player.getMainHandItem().getDamageValue() > 0, "a hit on the boss wears the sword");
+          player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+          /* The boss armor of the tier cuts a 10 point hit to exactly afterArmor(10, armor) / bossHealth of the boss health. */
+          var tierParams = RaidsModule.config.paramsFor(5);
+          check(tierParams.bossArmor() > 0, "the smoke config gives tier 5 a boss armor (" + tierParams.bossArmor() + ")");
+          double hpBefore = RaidDuelRuntime.bossHpFraction(player.getUUID());
+          boss.hurt(player.damageSources().playerAttack(player), 10F);
+          double taken = hpBefore - RaidDuelRuntime.bossHpFraction(player.getUUID());
+          double expected = DuelEngine.afterArmor(10, tierParams.bossArmor()) / tierParams.bossHealth();
+          REPORT.append("armor ").append(tierParams.bossArmor()).append(": 10 damage took ").append(taken).append(" of the boss health, expected ").append(expected).append(" (no armor: ").append(10 / tierParams.bossHealth()).append(")\n");
+          check(Math.abs(taken - expected) < 1e-6 && taken < 10 / tierParams.bossHealth(), "boss armor reduces a 10 point hit to exactly the armor formula");
+          player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+          player.setHealth(player.getMaxHealth());
+          waited = 0;
+          step = 21;
+        }
+        case 21 -> {
+          /* A real boss attack lands on the standing player: life goes down and the worn armor wears. */
+          if (player.getHealth() >= player.getMaxHealth()) {
+            if (++waited > 400) check(false, "no boss attack reached the player in 400 ticks (health " + player.getHealth() + ")");
+            return;
+          }
+          var chest = player.getItemBySlot(EquipmentSlot.CHEST);
+          REPORT.append("boss attack after ").append(waited).append(" ticks: health ").append(player.getHealth()).append("/").append(player.getMaxHealth()).append(", chestplate damage ").append(chest.getDamageValue()).append('\n');
+          check(player.getHealth() < player.getMaxHealth() && player.isAlive() && RaidDuelRuntime.inDuel(player.getUUID()), "a real boss attack took health and the duel goes on");
+          check(chest.is(Items.IRON_CHESTPLATE) && chest.getDamageValue() > 0, "the boss attack wore the iron chestplate");
+          player.setItemSlot(EquipmentSlot.CHEST, ItemStack.EMPTY);
+          player.setHealth(player.getMaxHealth());
           step = 2;
         }
         case 2 -> {
@@ -101,8 +148,10 @@ public final class RaidSmoke {
           check(RaidsModule.log.unfinished().isEmpty(), "journal ENDED written");
           check(RaidsModule.cooldowns.remainingMillis(player.getUUID(), 5, System.currentTimeMillis()) > 0, "cooldown stored for player and tier 5");
           RaidsModule.cooldowns.reset(player.getUUID(), 5);
-          step = 4;
+          check(count(Items.DIAMOND) == 2, "the won duel gave its extra prize (2 diamonds) to the online player");
+          step = 30;
         }
+        case 30 -> extraPrizes();
         case 4 -> { openRaid(); step = 41; waited = 0; }
         case 41 -> {
           if (!bossReady()) { if (++waited > 300) check(false, "boss entity never spawned (2)"); return; }
@@ -134,7 +183,7 @@ public final class RaidSmoke {
           pendingReward();
         }
         case 8 -> proveReward();
-        case 9 -> fullPcAndDuplicate();
+        case 9 -> { totemSaves(); fullPcAndDuplicate(); }
         default -> { }
       }
     } catch (Throwable failure) {
@@ -142,6 +191,44 @@ public final class RaidSmoke {
       RaidsModule.LOG.error("Raid smoke failed", failure);
       finish(false);
     }
+  }
+
+  /** The lethal hit of a duel attack spends a totem and leaves the player alive (the strike asks vanilla's totem check with a plain mob attack). */
+  private static void totemSaves() {
+    player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+    player.setHealth(1.0F);
+    boolean saved = RaidDuelRuntime.totemSaves(player, player.level().damageSources().mobAttack(boss), 10F);
+    check(saved && player.isAlive() && player.getHealth() > 0 && player.getMainHandItem().isEmpty(), "a lethal duel hit spends the totem and the player lives");
+    player.setHealth(player.getMaxHealth());
+  }
+
+  private static int count(net.minecraft.world.item.Item item) {
+    int n = 0;
+    for (ItemStack stack : player.getInventory().items) if (stack.is(item)) n += stack.getCount();
+    return n;
+  }
+
+  /** The same win reported twice gives one prize; a full bag leaves the prize pending, and it is given once there is room. */
+  private static void extraPrizes() {
+    var table = RaidsModule.config.extraFor(5);
+    check(!table.isEmpty(), "the smoke config has extra prizes for tier 5");
+    int first = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player.getUUID(), "tier-5", 5, "smoke-den", table);
+    int second = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.awardBattle(player.getUUID(), "tier-5", 5, "smoke-den", table);
+    check(first == 1 && second == 0, "a second event of the same win creates no second prize (" + first + "," + second + ")");
+    check(count(Items.DIAMOND) == 4, "the battle win gave exactly one more prize (diamonds=" + count(Items.DIAMOND) + ")");
+    player.getInventory().clearContent();
+    for (int i = 0; i < player.getInventory().items.size(); i++) player.getInventory().items.set(i, new ItemStack(Items.COBBLESTONE, 64));
+    int pending = com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(player.getUUID(), "tier-5", 5, "smoke-full-bag", table);
+    check(pending == 1 && count(Items.DIAMOND) == 0, "with a full bag the prize is not given");
+    check(com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.unfinished(player.getUUID()) == 1, "the prize stays pending in the journal");
+    player.getInventory().items.set(0, ItemStack.EMPTY);
+    com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(player);
+    check(count(Items.DIAMOND) == 2, "making room delivers the pending prize (diamonds=" + count(Items.DIAMOND) + ")");
+    check(com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.unfinished(player.getUUID()) == 0, "nothing is left pending");
+    com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(player);
+    check(count(Items.DIAMOND) == 2, "delivering again gives nothing twice");
+    player.getInventory().clearContent();
+    step = 4;
   }
 
   /** placeNewPlayer needs a real network channel; the fixture only needs the player to be findable by UUID. */
@@ -195,10 +282,36 @@ public final class RaidSmoke {
     return true;
   }
 
+  /** The prize of a normal tier: IV range, perfect IVs and the chance roll (0 sends the player to the loot list, 1 changes nothing). */
+  private static void tierPrizeCheck() {
+    var real = RaidsModule.config;
+    try {
+      var raidBoss = session.boss();
+      var tiers = new java.util.TreeMap<>(real.rewards());
+      tiers.put(5, new com.zianblk.zianutilities.core.raids.RewardSpec(1, 12, 12, 2, 0));
+      RaidsModule.config = new RaidsConfig(real.enabled(), real.duelFromTier(), real.respectGenerationFilter(), real.safeRewardDelivery(), real.tiers(), real.extraRewards(), java.util.Map.copyOf(tiers));
+      var reward = raidBoss.getRewardPokemon(player);
+      int perfect = 0, twelve = 0;
+      for (var stat : new com.cobblemon.mod.common.api.pokemon.stats.Stat[] {com.cobblemon.mod.common.api.pokemon.stats.Stats.HP, com.cobblemon.mod.common.api.pokemon.stats.Stats.ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.DEFENCE,
+          com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_ATTACK, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPECIAL_DEFENCE, com.cobblemon.mod.common.api.pokemon.stats.Stats.SPEED}) {
+        int v = reward.getIvs().getOrDefault(stat);
+        if (v == 31) perfect++; else if (v == 12) twelve++;
+      }
+      check(perfect == 2 && twelve == 4, "tier prize: IVs 12 to 12 with 2 perfect give exactly 2x31 and 4x12 (perfect=" + perfect + " twelve=" + twelve + ")");
+      check(RewardPolicy.split(raidBoss, java.util.List.of(player), java.util.List.of()) == null, "tier prize chance 100 % changes nothing");
+      tiers.put(5, new com.zianblk.zianutilities.core.raids.RewardSpec(0, 0, 31, 0, 0));
+      RaidsModule.config = new RaidsConfig(real.enabled(), real.duelFromTier(), real.respectGenerationFilter(), real.safeRewardDelivery(), real.tiers(), real.extraRewards(), java.util.Map.copyOf(tiers));
+      var out = RewardPolicy.split(raidBoss, java.util.List.of(player), java.util.List.of());
+      check(out != null && out.get(0).isEmpty() && out.get(1).contains(player), "tier prize chance 0 % sends the player to the loot list (Raid Dens' own fail list)");
+    } finally {
+      RaidsModule.config = real;
+    }
+  }
+
   private static void challenge() {
-    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID(), BattleFormat.Companion.getGEN_9_SINGLES());
+    var packet = new RaidChallengePacket(boss.getId(), UUID.randomUUID());
     check(((Object) packet) instanceof RaidDuelHooked, "RaidChallengePacket carries the hook marker");
-    packet.handleServer(player);
+    packet.handle(player);
   }
 
   private static void pendingReward() throws Exception {

@@ -500,4 +500,27 @@ class PaseExtrasTest {
     z.reason = Prize.ADMIN_REDELIVER;
     assertFalse(z.refused());
   }
+
+  @Test void aPlayerArgumentTakesAUuidOrAName() {
+    java.util.UUID id = java.util.UUID.randomUUID();
+    assertEquals(id, PaseCommands.playerId(id.toString().toUpperCase(java.util.Locale.ROOT), n -> null), "Tebex sends the UUID");
+    assertEquals(id, PaseCommands.playerId("Ian", n -> n.equals("Ian") ? id : null));
+    assertNull(PaseCommands.playerId("Nadie", n -> null));
+    assertNull(PaseCommands.playerId("1-1-1-1-1", n -> null), "not a canonical UUID: it is treated as a name");
+  }
+
+  @Test void aManualPremiumTransactionIsValidAndIdempotentKeyed() {
+    String tx = PaseCommands.manualTransaction();
+    assertTrue(tx.startsWith("manual-"));
+    assertTrue(PaseTransactions.validId(tx));
+    assertTrue(tx.matches("manual-[0-9]{8}-[0-9]{9}-[0-9a-f]{4}"), "milliseconds and a random suffix: " + tx);
+    java.util.Set<String> seen = new java.util.HashSet<>();
+    for (int i = 0; i < 20; i++) seen.add(PaseCommands.manualTransaction());
+    assertTrue(seen.size() >= 19, "two grants in the same millisecond almost never collide");
+  }
+
+  @Test void aPassCannotHaveMoreThan10000Levels() {
+    var d = PaseRules.defaults();
+    assertThrows(IllegalArgumentException.class, () -> new PaseRules(PaseRules.MAX_LEVELS + 1, d.xpPerLevel(), d.dailyCap(), d.boostCap(), d.boostFactor(), d.boostDays(), d.extraLevelXp(), d.maxExtraLevels(), d.resetTime(), d.zone(), d.seasonMonths(), d.streakEnabled(), d.sourceCaps(), d.missionsPerDay(), d.missions()));
+  }
 }

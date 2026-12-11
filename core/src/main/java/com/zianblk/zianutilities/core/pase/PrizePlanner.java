@@ -50,7 +50,7 @@ public final class PrizePlanner {
     return at;
   }
 
-  private static int add(PlayerPase p, String season, Prize.Track track, int level, List<PaseReward> rewards, long now, long reached) {
+  static int add(PlayerPase p, String season, Prize.Track track, int level, List<PaseReward> rewards, long now, long reached) {
     int added = 0;
     if (p.legacyLevels.contains(Prize.levelKey(season, track, level))) return 0;
     for (PaseReward reward : rewards) {
