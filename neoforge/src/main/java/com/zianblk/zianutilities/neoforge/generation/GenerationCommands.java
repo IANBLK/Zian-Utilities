@@ -209,7 +209,7 @@ public final class GenerationCommands {
         Generation generation,
         String result
     ) {
-        String actor = source.getDisplayName().getString();
+        String actor = source.getTextName(); // nombre real: getDisplayName() devuelve el apodo de Zian-Manager
         String actorUuid = "-";
 
         if (source.getEntity() instanceof ServerPlayer player) {
