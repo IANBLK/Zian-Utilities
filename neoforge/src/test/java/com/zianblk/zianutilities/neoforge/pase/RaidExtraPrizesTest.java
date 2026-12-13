@@ -87,4 +87,12 @@ class RaidExtraPrizesTest {
         assertTrue(RaidExtraPrizes.repeated(last, PLAYER, 1_050));
         assertFalse(RaidExtraPrizes.repeated(last, PLAYER, 5_000));
     }
+
+    @Test void aWeightOutOfRangeIsATranslatedError() {
+        for (int w : new int[] {0, 1_000_001}) {
+            var json = com.google.gson.JsonParser.parseString("[{\"weight\":" + w + ",\"reward\":{}}]");
+            var e = org.junit.jupiter.api.Assertions.assertThrows(com.zianblk.zianutilities.neoforge.LocalizedException.Argument.class, () -> RaidExtraTable.parse(json, "extraRewards"));
+            assertTrue(e.key().endsWith(".range"), e.key());
+        }
+    }
 }
