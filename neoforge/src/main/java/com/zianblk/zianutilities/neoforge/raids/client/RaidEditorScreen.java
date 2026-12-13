@@ -842,11 +842,13 @@ public final class RaidEditorScreen extends ResponsiveScreen {
       }, List.of(Component.literal(h("active", "Una entrada inactiva se queda en la lista pero no sale en el sorteo")))));
       int wx = ax - GAP - NUM_W;
       EditBox wb = box(wx, by, NUM_W, 7, show(entry.get("weight")), v -> put(entry, "weight", v, true));
+      wb.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(h("weight", "Peso en el sorteo: cuanto mayor, más probable. Ejemplo: pesos 30 y 10 dan 75 % y 25 %"))));
       wb.setHint(Component.literal(Tr.s("zianutilities.raids.editor.hint.weight", "peso")));
       String type = show(rw.get("type"));
       if (type.equals("item") || type.equals("coins")) {
         String key = type.equals("item") ? "count" : "amount";
         EditBox qb = box(wx - GAP - NUM_W, by, NUM_W, 7, show(rw.get(key)), v -> put(rw, key, v, true));
+        qb.setTooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal(h("quantity", "Cantidad que se entrega al ganar. Ejemplo: 5 entrega x5"))));
         qb.setHint(Component.literal(Tr.s("zianutilities.raids.editor.hint.quantity", "cantidad")));
       }
     }
@@ -1276,7 +1278,7 @@ public final class RaidEditorScreen extends ResponsiveScreen {
           if (mx >= px && mx < nameRight && my >= ry && my < ry + ROW_H) {
             tipBox = new int[] {px, ry, pw, ROW_H};
             long mine = activeWeight(entry);
-            tip = List.of(Component.literal(name), Component.literal(mine > 0 && total > 0 ? Tr.s("zianutilities.raids.editor.chance", "Probabilidad: %s %%", String.format(Locale.ROOT, "%.1f", 100.0 * mine / total)) : Tr.s("zianutilities.raids.editor.chance_off", "No sale en el sorteo")).withStyle(net.minecraft.ChatFormatting.GRAY));
+            tip = List.of(Component.literal(name), Component.literal(mine > 0 && total > 0 ? Tr.s("zianutilities.raids.editor.chance", "Probabilidad: %s %%", String.format(Locale.ROOT, "%.1f", com.zianblk.zianutilities.core.config.WeightedList.percent(mine, total))) : Tr.s("zianutilities.raids.editor.chance_off", "No sale en el sorteo")).withStyle(net.minecraft.ChatFormatting.GRAY));
           }
         }
         if (tab == 3 && formIdx >= 0 && formIdx < raidList().size())
