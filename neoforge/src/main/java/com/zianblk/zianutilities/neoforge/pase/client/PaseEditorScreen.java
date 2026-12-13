@@ -387,8 +387,8 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       Geo geo = geo(r, px, pw);
       int idx = i, by = y + (i - rowScroll) * ROW_STEP + (ROW_H - BTN_H) / 2;
       add(new Btn(geo.remove, by, 18, "✕", false, true, () -> act(PaseEditorNetwork.REMOVE, idx, 0, ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.remove", "Quitar de la lista")))));
-      add(new Btn(geo.down, by, 18, "▼", false, i + 1 < rows.size(), () -> act(PaseEditorNetwork.MOVE, idx, 1, ""), null));
-      add(new Btn(geo.up, by, 18, "▲", false, i > 0, () -> act(PaseEditorNetwork.MOVE, idx, -1, ""), null));
+      add(new Btn(geo.down, by, 18, "▼", false, i + 1 < rows.size(), () -> act(PaseEditorNetwork.MOVE, idx, 1, ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.move_down_tip", "Baja esta entrada una posición")))));
+      add(new Btn(geo.up, by, 18, "▲", false, i > 0, () -> act(PaseEditorNetwork.MOVE, idx, -1, ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.move_up_tip", "Sube esta entrada una posición")))));
       if (geo.quantity) {
         if (editRow == idx && !editWeight) numBox = numField(geo.qBox, by);
         else add(new Btn(geo.qBox, by, NUM_W, "x" + num(r.quantity()), false, true, () -> startEdit(idx, false), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")))));
@@ -397,13 +397,21 @@ public final class PaseEditorScreen extends ResponsiveScreen {
       }
       if (loot()) {
         if (editRow == idx && editWeight) numBox = numField(geo.wBox, by);
-        else add(new Btn(geo.wBox, by, NUM_W, Tr.s("zianutilities.pase.editor.weight", "Peso %s", num(r.weight())), false, true, () -> startEdit(idx, true), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")))));
-        add(new Btn(geo.wPlus, by, 18, "+", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() + (hasShiftDown() ? 10 : 1), ""), null));
-        add(new Btn(geo.wMinus, by, 18, "-", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() - (hasShiftDown() ? 10 : 1), ""), null));
+        else add(new Btn(geo.wBox, by, NUM_W, Tr.s("zianutilities.pase.editor.weight", "Peso %s", num(r.weight())), false, true, () -> startEdit(idx, true), List.of(Component.literal(Tr.s("zianutilities.pase.editor.number_tip", "Clic para escribir el número")),
+            Component.literal(r.active() && r.weight() > 0 ? Tr.s("zianutilities.pase.editor.weight_chance", "Probabilidad: %s %%", percent(r.weight(), lootTotal(rows))) : Tr.s("zianutilities.pase.editor.weight_chance_off", "No sale en el sorteo")).withStyle(net.minecraft.ChatFormatting.GRAY))));
+        add(new Btn(geo.wPlus, by, 18, "+", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() + (hasShiftDown() ? 10 : 1), ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.weight_plus_tip", "Sube el peso en 1 (10 con Mayús): más probabilidad de salir")))));
+        add(new Btn(geo.wMinus, by, 18, "-", false, true, () -> act(PaseEditorNetwork.WEIGHT, idx, r.weight() - (hasShiftDown() ? 10 : 1), ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.weight_minus_tip", "Baja el peso en 1 (10 con Mayús): menos probabilidad de salir")))));
         add(new Btn(geo.toggle, by, ACTIVE_W, r.active() ? Tr.s("zianutilities.pase.editor.on", "Activa") : Tr.s("zianutilities.pase.editor.off", "Inactiva"), r.active(), true,
             () -> act(PaseEditorNetwork.ACTIVE, idx, r.active() ? 0 : 1, ""), List.of(Component.literal(Tr.s("zianutilities.pase.editor.active_tip", "Una entrada inactiva se queda en el archivo pero no sale en el sorteo")))));
       }
     }
+  }
+
+  /** Sum of the weights that count in the draw (active rows only, as the server does). */
+  private static long lootTotal(List<RowView> rows) {
+    long total = 0;
+    for (RowView v : rows) if (v.active() && v.weight() > 0) total += v.weight();
+    return total;
   }
 
   private EditBox numField(int x, int y) { return numField(x, y, NUM_W); }
@@ -1347,7 +1355,7 @@ public final class PaseEditorScreen extends ResponsiveScreen {
   }
 
   private static String percent(long weight, long total) {
-    double pct = total <= 0 ? 0 : 100.0 * weight / total;
+    double pct = com.zianblk.zianutilities.core.config.WeightedList.percent(weight, total);
     String s = String.format(Locale.ROOT, pct < 10 && pct != Math.rint(pct) ? "%.1f" : "%.0f", pct);
     String lang = Minecraft.getInstance().options.languageCode;
     return lang != null && lang.toLowerCase(Locale.ROOT).startsWith("es") ? s.replace('.', ',') : s;

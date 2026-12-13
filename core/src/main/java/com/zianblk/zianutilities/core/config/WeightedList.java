@@ -84,6 +84,11 @@ public final class WeightedList<P> {
     return out;
   }
 
+  /** Chance in percent (0-100) of a row with {@code weight} among rows whose weights add up to {@code total} (only the active ones count, as in {@link #draw}); 0 when it cannot be drawn. */
+  public static double percent(long weight, long total) {
+    return weight <= 0 || total <= 0 ? 0 : 100.0 * weight / total;
+  }
+
   /** Weighted pick of an active row; rows with weight <= 0 or inactive never count, so a bad row cannot break the roll. Null when nothing can be drawn. */
   public P draw(long seed) {
     long total = 0;

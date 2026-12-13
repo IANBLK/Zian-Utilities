@@ -33,6 +33,7 @@ public final class RaidExtraTable {
         throw new IllegalArgumentException(where + ": cada premio necesita weight (número) y reward (objeto)");
       double weight = o.get("weight").getAsDouble();
       if (weight != Math.rint(weight)) throw new IllegalArgumentException(where + ": weight debe ser un entero");
+      if (weight < 1 || weight > 1_000_000) throw PaseRewardJson.bad("range", "«%s» debe estar entre %s y %s", "weight", 1, 1_000_000);
       PaseReward reward = PaseRewardJson.reward(o.getAsJsonObject("reward"));
       if (reward.kind() == PaseReward.Kind.RANDOM) throw new IllegalArgumentException(where + ": la lista ya es un sorteo, no admite un premio aleatorio");
       boolean enabled = true;
