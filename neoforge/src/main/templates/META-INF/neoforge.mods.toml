@@ -8,6 +8,9 @@ config="zianutilities-riding.mixins.json"
 [[mixins]]
 config="zianutilities-raids.mixins.json"
 
+[[mixins]]
+config="zianutilities-cobblenav.mixins.json"
+
 issueTrackerURL="https://github.com/IANBLK/Zian-Utilities/issues"
 
 [[mods]]
