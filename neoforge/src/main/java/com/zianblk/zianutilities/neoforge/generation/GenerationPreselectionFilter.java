@@ -6,8 +6,6 @@ import com.cobblemon.mod.common.api.spawning.influence.SpawningInfluence;
 import com.cobblemon.mod.common.api.spawning.position.SpawnablePosition;
 import com.cobblemon.mod.common.api.spawning.spawner.FishingSpawnerFactory;
 import com.cobblemon.mod.common.api.spawning.spawner.PokeSnackSpawnerFactory;
-import com.zianblk.zianutilities.core.generation.Generation;
-import com.zianblk.zianutilities.core.generation.GenerationState;
 import com.zianblk.zianutilities.core.generation.SpawnDecision;
 import com.zianblk.zianutilities.neoforge.cobblemon.CobblemonGenerationResolver;
 import net.minecraft.server.MinecraftServer;
@@ -16,7 +14,6 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -37,6 +34,16 @@ public final class GenerationPreselectionFilter {
         new CobblemonGenerationResolver(null);
 
     private GenerationPreselectionFilter() {
+    }
+
+    /** Same decision as the preselection influence (fail-closed on unknown species); also used by the Cobblenav list filter. */
+    public static boolean isSpeciesAllowed(MinecraftServer server, String speciesId) {
+        return isSpeciesAllowed(new NeoForgeGenerationStateStore(server).load(), speciesId);
+    }
+
+    /** Same decision with an already loaded state, to read it once per list. */
+    public static boolean isSpeciesAllowed(com.zianblk.zianutilities.core.generation.GenerationState state, String speciesId) {
+        return GenerationEnforcement.decide(RESOLVER.resolve(speciesId), state) instanceof SpawnDecision.Allow;
     }
 
     public static void install() {
@@ -115,20 +122,12 @@ public final class GenerationPreselectionFilter {
                 return false;
             }
 
-            Set<Generation> resolved = RESOLVER.resolve(speciesId);
-
-            GenerationState state = new NeoForgeGenerationStateStore(server).load();
-
-            SpawnDecision decision = GenerationEnforcement.decide(resolved, state);
-
-            boolean allowed = decision instanceof SpawnDecision.Allow;
+            boolean allowed = isSpeciesAllowed(server, speciesId);
             if (RUNTIME_TEST_LOG) {
                 LOGGER.info(
-                    "[ZIAN-RUNTIME] stage=PRESELECTION decision={} species={} generations={} active={}",
+                    "[ZIAN-RUNTIME] stage=PRESELECTION decision={} species={}",
                     allowed ? "ALLOW" : "DENY",
-                    speciesId,
-                    resolved,
-                    state.getEnabled()
+                    speciesId
                 );
             }
             return allowed;

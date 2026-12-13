@@ -51,6 +51,7 @@ public final class ZianUtilitiesMod {
         com.zianblk.zianutilities.neoforge.breeding.BreedingRuntime.install();
         com.zianblk.zianutilities.neoforge.riding.RidingCommands.install();
         com.zianblk.zianutilities.neoforge.riding.RidingHookCheck.install();
+        com.zianblk.zianutilities.neoforge.cobblenav.CobblenavHookCheck.install();
         modBus.addListener(com.zianblk.zianutilities.neoforge.riding.RidingNetwork::register);
         modBus.addListener(GlobalQuestNetwork::register);
         modBus.addListener(ProgressionQuestNetwork::register);
