@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.api.spawning.detail.PokemonHerdSpawnDetail;
 import com.cobblemon.mod.common.api.spawning.detail.PokemonSpawnDetail;
 import com.cobblemon.mod.common.api.spawning.detail.SpawnDetail;
 import com.zianblk.zianutilities.neoforge.generation.GenerationPreselectionFilter;
+import com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,7 +28,8 @@ public final class CobblenavSpawnFilter {
             if (server == null) {
                 return probabilities;
             }
-            return filter(probabilities, species -> GenerationPreselectionFilter.isSpeciesAllowed(server, species));
+            var state = new NeoForgeGenerationStateStore(server).load();
+            return filter(probabilities, species -> GenerationPreselectionFilter.isSpeciesAllowed(state, species));
         } catch (Throwable t) {
             if (WARNED.compareAndSet(false, true)) {
                 LOGGER.warn("Zian Utilities: could not apply the generation filter to Cobblenav; showing its list unfiltered", t);

@@ -13,4 +13,11 @@ class CobblenavHookCheckTest {
         assertTrue(CobblenavHookCheck.applied(Hooked.class));
         assertFalse(CobblenavHookCheck.applied(Object.class));
     }
+
+    @Test
+    void warnsOnUntestedVersion() {
+        assertTrue(CobblenavHookCheck.tested("2.4.2"));
+        assertFalse(CobblenavHookCheck.tested("2.5.0"));
+        assertFalse(CobblenavHookCheck.tested("?"));
+    }
 }

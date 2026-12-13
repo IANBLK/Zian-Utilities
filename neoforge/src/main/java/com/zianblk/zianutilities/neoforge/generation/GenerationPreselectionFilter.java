@@ -38,10 +38,12 @@ public final class GenerationPreselectionFilter {
 
     /** Same decision as the preselection influence (fail-closed on unknown species); also used by the Cobblenav list filter. */
     public static boolean isSpeciesAllowed(MinecraftServer server, String speciesId) {
-        return GenerationEnforcement.decide(
-            RESOLVER.resolve(speciesId),
-            new NeoForgeGenerationStateStore(server).load()
-        ) instanceof SpawnDecision.Allow;
+        return isSpeciesAllowed(new NeoForgeGenerationStateStore(server).load(), speciesId);
+    }
+
+    /** Same decision with an already loaded state, to read it once per list. */
+    public static boolean isSpeciesAllowed(com.zianblk.zianutilities.core.generation.GenerationState state, String speciesId) {
+        return GenerationEnforcement.decide(RESOLVER.resolve(speciesId), state) instanceof SpawnDecision.Allow;
     }
 
     public static void install() {

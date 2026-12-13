@@ -89,4 +89,11 @@ class CobblenavSpawnFilterTest {
         assertEquals(2, in.size());
         assertFalse(out == in);
     }
+
+    @Test
+    void withoutServerTheListIsReturnedUntouched() {
+        Map<SpawnDetail, Float> in = new LinkedHashMap<>();
+        in.put(single("mewtwo"), 1.0F);
+        assertTrue(CobblenavSpawnFilter.apply(in) == in);
+    }
 }
