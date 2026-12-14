@@ -15,9 +15,17 @@ class CobblenavHookCheckTest {
     }
 
     @Test
-    void warnsOnUntestedVersion() {
-        assertTrue(CobblenavHookCheck.tested("2.4.2"));
-        assertFalse(CobblenavHookCheck.tested("2.5.0"));
-        assertFalse(CobblenavHookCheck.tested("?"));
+    void reportsEverythingMissingOnForeignClass() {
+        var m = CobblenavHookCheck.missing(Object.class);
+        assertTrue(m.contains("mixin"));
+        assertTrue(m.stream().anyMatch(x -> x.startsWith("checkPlayerSpawns")));
+        assertTrue(m.stream().anyMatch(x -> x.startsWith("checkFishingSpawns")));
+        assertTrue(m.stream().anyMatch(x -> x.startsWith("checkFixedAreaSpawns")));
+        assertFalse(m.contains("SpawningSelector.getProbabilities"));
+    }
+
+    @Test
+    void noVersionComparisonRemains() {
+        assertTrue(CobblenavHookCheck.missing(Hooked.class).stream().noneMatch(x -> x.equals("mixin")));
     }
 }
