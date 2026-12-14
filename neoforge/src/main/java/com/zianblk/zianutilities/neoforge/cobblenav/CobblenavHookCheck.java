@@ -8,7 +8,7 @@ import net.neoforged.neoforge.event.server.ServerStartedEvent;
 public final class CobblenavHookCheck {
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("ZianUtilities");
     static final String TARGET = "com.metacontent.cobblenav.spawndata.SpawnDataHelper";
-    /** Methods the mixin hooks (name, parameter types) plus the Cobblemon call it wraps. */
+    /** Methods the mixin hooks (name, parameter types) (the mixin wraps a Cobblemon call inside each). */
     static final java.util.Map<String, java.util.List<String>> HOOKED = java.util.Map.of(
         "checkPlayerSpawns", java.util.List.of("net.minecraft.server.level.ServerPlayer", "java.lang.String"),
         "checkFishingSpawns", java.util.List.of("net.minecraft.server.level.ServerPlayer"),
@@ -21,30 +21,67 @@ public final class CobblenavHookCheck {
         return ZianCobblenavHooked.class.isAssignableFrom(target);
     }
 
-    /** What does not fit: "mixin" if the marker is missing, each hooked method absent (name and parameters), and the wrapped Cobblemon call. */
+    static final String SELECTOR = "com/cobblemon/mod/common/api/spawning/selection/SpawningSelector";
+    /** Exact descriptor the mixin's @At target uses. */
+    static final String PROBABILITIES_DESC = "(Lcom/cobblemon/mod/common/api/spawning/spawner/Spawner;Ljava/lang/String;Ljava/util/List;)Ljava/util/Map;";
+
+    /** Reads the original bytes (without the mixin) of the target and checks them; an unreadable class reports itself. */
     static java.util.List<String> missing(Class<?> target) {
+        byte[] bytes = null;
+        var loader = target.getClassLoader();
+        if (loader != null) {
+            try (var in = loader.getResourceAsStream(target.getName().replace('.', '/') + ".class")) {
+                if (in != null) {
+                    bytes = in.readAllBytes();
+                }
+            } catch (java.io.IOException e) {
+                /* reported below as unreadable */
+            }
+        }
+        if (bytes == null) {
+            var out = new java.util.ArrayList<String>();
+            if (!applied(target)) {
+                out.add("mixin");
+            }
+            out.add(target.getName() + " (bytes)");
+            return out;
+        }
+        return missing(bytes, applied(target));
+    }
+
+    /** What does not fit: "mixin" if the marker is missing, and "method[params]" / "method->getProbabilities" for each hooked method that is absent or no longer calls the wrapped Cobblemon method. */
+    static java.util.List<String> missing(byte[] classBytes, boolean marker) {
         var out = new java.util.ArrayList<String>();
-        if (!applied(target)) {
+        if (!marker) {
             out.add("mixin");
         }
-        for (var h : new java.util.TreeMap<>(HOOKED).entrySet()) {
-            boolean found = false;
-            for (var m : target.getDeclaredMethods()) {
-                var types = java.util.Arrays.stream(m.getParameterTypes()).map(Class::getName).toList();
-                if (m.getName().equals(h.getKey()) && types.equals(h.getValue())) {
-                    found = true;
-                    break;
+        var present = new java.util.HashSet<String>();
+        var calls = new java.util.HashSet<String>();
+        new org.objectweb.asm.ClassReader(classBytes).accept(new org.objectweb.asm.ClassVisitor(org.objectweb.asm.Opcodes.ASM9) {
+            @Override
+            public org.objectweb.asm.MethodVisitor visitMethod(int access, String name, String desc, String sig, String[] ex) {
+                var params = java.util.Arrays.stream(org.objectweb.asm.Type.getArgumentTypes(desc)).map(org.objectweb.asm.Type::getClassName).toList();
+                var h = HOOKED.get(name);
+                if (h == null || !h.equals(params)) {
+                    return null;
                 }
+                present.add(name);
+                return new org.objectweb.asm.MethodVisitor(org.objectweb.asm.Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int op, String owner, String n, String d, boolean itf) {
+                        if (SELECTOR.equals(owner) && "getProbabilities".equals(n) && PROBABILITIES_DESC.equals(d)) {
+                            calls.add(name);
+                        }
+                    }
+                };
             }
-            if (!found) {
+        }, org.objectweb.asm.ClassReader.SKIP_DEBUG | org.objectweb.asm.ClassReader.SKIP_FRAMES);
+        for (var h : new java.util.TreeMap<>(HOOKED).entrySet()) {
+            if (!present.contains(h.getKey())) {
                 out.add(h.getKey() + h.getValue());
+            } else if (!calls.contains(h.getKey())) {
+                out.add(h.getKey() + "\u2192getProbabilities");
             }
-        }
-        try {
-            com.cobblemon.mod.common.api.spawning.selection.SpawningSelector.class.getMethod("getProbabilities",
-                com.cobblemon.mod.common.api.spawning.spawner.Spawner.class, String.class, java.util.List.class);
-        } catch (NoSuchMethodException | LinkageError e) {
-            out.add("SpawningSelector.getProbabilities");
         }
         return out;
     }
