@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * The weekly raid as a normal Raid Dens crystal at the entrance: Raid Dens runs the way in, the arena, the way out and
  * the cleanup. Here the crystal is only put there (and put back if someone removes it) with the boss of the week.
- * The checks below are written against Raid Dens 0.14.4; if its members are not there the weekly raid keeps the pedestal.
+ * The checks below are written structurally, not against a version number; if its members are not there the weekly raid keeps the pedestal.
  */
 final class WeeklyCrystal {
   /** Members this Raid Dens lacks (null = not checked yet); a non-empty list means pedestal mode. */
