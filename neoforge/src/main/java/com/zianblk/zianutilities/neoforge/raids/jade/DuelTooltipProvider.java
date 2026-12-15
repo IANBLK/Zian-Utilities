@@ -29,6 +29,14 @@ final class DuelTooltipProvider implements IBlockComponentProvider {
     } else {
       tooltip.add(Tr.c("zianutilities.raids.jade.normal", "Raid normal (combate Pokémon)").withStyle(ChatFormatting.GRAY));
     }
+    phases(tooltip, accessor);
+  }
+
+  /** A Raid Dens adventure: several fights in a row before the crystal's own boss (the block state says so on the client). */
+  private static void phases(ITooltip tooltip, BlockAccessor accessor) {
+    var state = accessor.getBlockState();
+    if (state.hasProperty(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.IS_ADVENTURE) && state.getValue(com.necro.raid.dens.common.blocks.block.RaidCrystalBlock.IS_ADVENTURE))
+      tooltip.add(Tr.c("zianutilities.raids.jade.adventure", "✦ Pelea por fases: varios rivales antes del jefe").withStyle(ChatFormatting.GOLD));
   }
 
   @Override

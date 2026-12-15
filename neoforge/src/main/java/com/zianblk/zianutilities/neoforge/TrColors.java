@@ -44,6 +44,8 @@ final class TrColors {
       Map.entry("zianutilities.raids.msg.reward_in_pc", ChatFormatting.GREEN),
       Map.entry("zianutilities.raids.msg.reward_note", ChatFormatting.GREEN),
       Map.entry("zianutilities.raids.msg.start", ChatFormatting.GOLD),
+      Map.entry("zianutilities.raids.msg.phase", ChatFormatting.GOLD),
+      Map.entry("zianutilities.raids.msg.phase_boss", ChatFormatting.GOLD),
       Map.entry("zianutilities.raids.msg.timeout", ChatFormatting.RED),
       Map.entry("zianutilities.raids.msg.withdraw", ChatFormatting.RED),
       Map.entry("zianutilities.raids.msg.withdraw_reward", ChatFormatting.GREEN),

@@ -394,6 +394,12 @@ public final class RaidDuelRuntime {
       p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
       p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.start", "¡Duelo!")));
       p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.start", "Esquiva los ataques y golpea al jefe con tu equipo")));
+      if (session.isAdventure()) {
+        int phase = session.nodes().indexOf(session.currentNode()) + 1, phases = session.nodes().size();
+        p.sendSystemMessage(Messages.format(d.lastFight
+            ? Tr.c("zianutilities.raids.msg.phase_boss", "Pelea por fases · fase %s de %s: ¡el jefe del cristal!", phase, phases)
+            : Tr.c("zianutilities.raids.msg.phase", "Pelea por fases · fase %s de %s", phase, phases)));
+      }
       p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.start", "Duelo iniciado: esquiva las zonas marcadas y golpea al jefe. Tienes %s segundos.", params.timeLimitSeconds())));
       RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel started duel={} player={} tier={} raid={}", d.id, p.getUUID(), tier, raidId);
     } catch (Exception | LinkageError failure) {
