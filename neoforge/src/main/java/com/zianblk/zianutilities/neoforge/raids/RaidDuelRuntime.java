@@ -337,9 +337,9 @@ public final class RaidDuelRuntime {
       return Tr.enc("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return need;
-    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
+    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, session.getRaid(), System.currentTimeMillis());
     if (left > 0 && !bypassesCooldown(p))
-      return Tr.enc("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
+      return Tr.enc("zianutilities.raids.err.cooldown_crystal", "Debes esperar %s para volver a intentar este cristal. Los demás cristales están libres.", RaidCommands.duration(left));
     return null;
   }
 
@@ -374,9 +374,9 @@ public final class RaidDuelRuntime {
           boss.getUUID(), d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z);
       undo.logged = true;
       if (!weekly && params.cooldownMinutes() > 0 && !bypassesCooldown(p)) {
-        undo.previousCooldownMillis = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now);
+        undo.previousCooldownMillis = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, raidId, now);
         undo.touchedCooldown = true;
-        RaidsModule.cooldowns.start(p.getUUID(), tier, now + params.cooldownMinutes() * 60_000L);
+        RaidsModule.cooldowns.start(p.getUUID(), tier, raidId, now + params.cooldownMinutes() * 60_000L);
       }
       d.instance.removeFromBossEvent(p);
       undo.removedBar = true;
@@ -412,8 +412,8 @@ public final class RaidDuelRuntime {
         () -> { if (d != null && undo.logged) RaidsModule.log.ended(d.id, DuelResult.ABORTED, 0); },
         () -> {
           if (!undo.touchedCooldown) return;
-          if (undo.previousCooldownMillis > 0) RaidsModule.cooldowns.start(p.getUUID(), tier, now + undo.previousCooldownMillis);
-          else RaidsModule.cooldowns.reset(p.getUUID(), tier);
+          if (undo.previousCooldownMillis > 0) RaidsModule.cooldowns.start(p.getUUID(), tier, raidId, now + undo.previousCooldownMillis);
+          else RaidsModule.cooldowns.reset(p.getUUID(), tier, raidId);
         },
         () -> { if (undo.removedBar) session.getActive().addToBossEvent(p); },
         () -> { if (undo.addedPlayer) session.removePlayer(p); });
@@ -519,8 +519,7 @@ public final class RaidDuelRuntime {
     if (BY_PLAYER.containsKey(p.getUUID())) return Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return Tr.dec(need);
-    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
-    if (left > 0 && !bypassesCooldown(p)) return Tr.c("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
+    /* The wait is per crystal and this event does not say which one: refusal() checks it before the duel starts. */
     return null;
   }
 
@@ -741,7 +740,7 @@ public final class RaidDuelRuntime {
         () -> restoreBossAndEntry(d),
         () -> d.bar.removeAllPlayers(),
         () -> RaidsModule.log.ended(d.id, result, ratio),
-        () -> { if (refund && !d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier); },
+        () -> { if (refund && !d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier, d.raidId); },
         () -> {
           if (success && p != null && result == DuelResult.WON) {
             double missing = Math.max(0, 1.0 - d.recorded);
@@ -804,7 +803,7 @@ public final class RaidDuelRuntime {
   static void recover() throws Exception {
     for (var open : RaidsModule.log.unfinished().values()) {
       RaidsModule.log.ended(open.duelId(), DuelResult.ABORTED, 0);
-      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) RaidsModule.cooldowns.reset(open.player(), open.tier());
+      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) RaidsModule.cooldowns.reset(open.player(), open.tier(), java.util.UUID.fromString(open.raidId()));
       RaidsModule.LOG.warn("[ZIAN-AUDIT] raid duel {} of {} was cut by a shutdown: closed as ABORTED, cooldown released", open.duelId(), open.player());
     }
     for (var pending : RaidsModule.bosses.all().entrySet())
@@ -827,7 +826,7 @@ public final class RaidDuelRuntime {
           () -> d.bar.removeAllPlayers(),
           () -> restoreBossAndEntry(d),
           () -> RaidsModule.log.ended(d.id, DuelResult.ABORTED, d.engine.dealtRatio()),
-          () -> { if (!d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier); });
+          () -> { if (!d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier, d.raidId); });
       failures.forEach(f -> RaidsModule.LOG.error("Duel abort on shutdown failed duel={}", d.id, f));
     }
     BY_PLAYER.clear();

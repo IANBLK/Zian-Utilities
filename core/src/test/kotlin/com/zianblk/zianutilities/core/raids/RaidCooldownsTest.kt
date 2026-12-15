@@ -12,18 +12,32 @@ class RaidCooldownsTest {
     @TempDir lateinit var dir: Path
     private val a = UUID.randomUUID()
     private val b = UUID.randomUUID()
+    private val x = UUID.randomUUID()
+    private val y = UUID.randomUUID()
 
-    @Test fun `cooldown is per player and per tier`() {
+    @Test fun `cooldown is per player and per crystal`() {
         val c = RaidCooldowns.load(dir.resolve("c.properties"))
-        c.start(a, 5, 10_000)
-        assertEquals(4_000, c.remainingMillis(a, 5, 6_000))
-        assertEquals(0, c.remainingMillis(a, 6, 6_000)); assertEquals(0, c.remainingMillis(b, 5, 6_000))
-        assertEquals(0, c.remainingMillis(a, 5, 10_000))
+        c.start(a, 5, x, 10_000)
+        assertEquals(4_000, c.remainingMillis(a, 5, x, 6_000)); assertEquals(4_000, c.remainingMillis(a, 5, 6_000))
+        assertEquals(0, c.remainingMillis(a, 5, y, 6_000)); assertEquals(0, c.remainingMillis(b, 5, x, 6_000)); assertEquals(0, c.remainingMillis(a, 6, 6_000))
+        assertEquals(0, c.remainingMillis(a, 5, x, 10_000))
+        assertTrue(c.reset(a, 5, x)); assertFalse(c.reset(a, 5, x))
+    }
+
+    @Test fun `a format 1 wait still blocks every crystal of its tier and saves as format 2`() {
+        val file = dir.resolve("old.properties")
+        Files.writeString(file, "formatVersion=1\n$a.5=9000\n")
+        val c = RaidCooldowns.load(file)
+        assertEquals(1_000, c.remainingMillis(a, 5, x, 8_000)); assertEquals(1_000, c.remainingMillis(a, 5, y, 8_000)); assertEquals(0, c.remainingMillis(a, 6, x, 8_000))
+        c.start(b, 5, x, 5_000)
+        val saved = Files.readString(file)
+        assertTrue(saved.contains("formatVersion=2")); assertTrue(saved.contains("$a.5.*=9000"))
+        assertEquals(1_000, RaidCooldowns.load(file).remainingMillis(a, 5, y, 8_000))
     }
 
     @Test fun `persists across a reload and reset releases it`() {
         val file = dir.resolve("c.properties")
-        RaidCooldowns.load(file).also { it.start(a, 5, 9_000); it.start(a, 6, 9_000) }
+        RaidCooldowns.load(file).also { it.start(a, 5, x, 9_000); it.start(a, 6, y, 9_000) }
         val again = RaidCooldowns.load(file)
         assertEquals(1_000, again.remainingMillis(a, 5, 8_000))
         assertTrue(again.reset(a, 5)); assertFalse(again.reset(a, 5))
@@ -33,9 +47,11 @@ class RaidCooldownsTest {
 
     @Test fun `a corrupt or future file fails and is left untouched`() {
         val file = dir.resolve("c.properties")
+        Files.writeString(file, "formatVersion=3\n$a.5.$x=1\n")
+        assertThrows(IOException::class.java) { RaidCooldowns.load(file) }
+        assertEquals("formatVersion=3\n$a.5.$x=1\n", Files.readString(file))
         Files.writeString(file, "formatVersion=2\n$a.5=1\n")
         assertThrows(IOException::class.java) { RaidCooldowns.load(file) }
-        assertEquals("formatVersion=2\n$a.5=1\n", Files.readString(file))
         Files.writeString(file, "formatVersion=1\nnot-a-uuid.5=1\n")
         assertThrows(IllegalArgumentException::class.java) { RaidCooldowns.load(file) }
         Files.writeString(file, "$a.5=1\n")
@@ -45,7 +61,7 @@ class RaidCooldownsTest {
     @Test fun `prune drops only ended cooldowns and is idempotent`() {
         val file = dir.resolve("prune.properties")
         val c = RaidCooldowns.load(file)
-        c.start(a, 1, 100); c.start(a, 2, 5_000); c.start(b, 3, 100)
+        c.start(a, 1, x, 100); c.start(a, 2, x, 5_000); c.start(b, 3, y, 100)
         assertEquals(2, c.prune(1_000)); assertEquals(0, c.prune(1_000))
         val again = RaidCooldowns.load(file)
         assertEquals(4_000, again.remainingMillis(a, 2, 1_000)); assertEquals(0, again.remainingMillis(a, 1, 0)); assertEquals(0, again.remainingMillis(b, 3, 0))

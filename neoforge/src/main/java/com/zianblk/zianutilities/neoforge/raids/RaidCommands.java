@@ -97,7 +97,7 @@ final class RaidCommands {
       long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now);
       int shown = tier;
       say(s, left > 0
-          ? Tr.c("zianutilities.raids.cooldown.waiting", "Tier %s: espera %s.", shown, duration(left))
+          ? Tr.c("zianutilities.raids.cooldown.waiting_crystal", "Tier %s: espera %s en el cristal que ya hiciste; los demás cristales están libres.", shown, duration(left))
           : Tr.c("zianutilities.raids.cooldown.ready", "Tier %s: disponible.", shown));
     }
     return 1;
