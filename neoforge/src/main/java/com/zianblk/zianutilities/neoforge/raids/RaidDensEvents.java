@@ -83,6 +83,13 @@ final class RaidDensEvents {
     noBossSince = now;
   }
 
+  /** The player is in an earlier fight of a Raid Dens adventure (not yet the crystal's own boss): the pass and the extras pay once, at the end. */
+  private static boolean midAdventure(net.minecraft.server.level.ServerPlayer player) {
+    for (var session : com.necro.raid.dens.common.raids.helpers.RaidHelper.ACTIVE_RAIDS.values())
+      if (session.isAdventure() && session.isPlayerIn(player)) return !(session.currentNode() instanceof com.necro.raid.dens.common.raids.adventure.BossNode);
+    return false;
+  }
+
   static void install() {
     RaidEvents.SET_RAID.subscribe(Priority.NORMAL, event -> {
       RaidBoss drawn = event.getRaid();
@@ -118,7 +125,7 @@ final class RaidDensEvents {
     });
     RaidEvents.REWARD_POKEMON.subscribe(Priority.HIGHEST, RaidPendingRewards::onReward);
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> {
-      if (event.isWin() && !WeeklyBossFactory.isWeekly(event.raidBoss())) {
+      if (event.isWin() && !WeeklyBossFactory.isWeekly(event.raidBoss()) && !midAdventure(event.player())) {
         com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(event.player().getUUID(), false);
         battleExtra(event.raidBoss(), event.player().getUUID());
       }

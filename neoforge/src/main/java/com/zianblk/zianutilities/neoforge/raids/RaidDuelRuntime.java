@@ -101,6 +101,8 @@ public final class RaidDuelRuntime {
     /** The extra prizes of this duel's tier or weekly raid, frozen when it starts (a config edit or a rotation mid-duel does not change them). */
     java.util.List<com.zianblk.zianutilities.core.pase.LootTable.Entry> extras = java.util.List.of();
     String extraSource = "";
+    /** False for the earlier fights of a Raid Dens adventure: the pass and the extra prizes pay once, on the crystal's own boss. */
+    boolean lastFight = true;
 
     Duel(ServerPlayer p, int tier, DuelParams params, RaidSession session, RaidInstance instance, PokemonEntity boss, UUID raidId, boolean weekly) {
       this.weekly = weekly;
@@ -337,6 +339,8 @@ public final class RaidDuelRuntime {
       return Tr.enc("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return need;
+    /* The next fight of an adventure the player is already in: the wait was checked when they joined (RAID_JOIN). */
+    if (session.isAdventure() && session.isPlayerIn(p)) return null;
     long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, session.getRaid(), System.currentTimeMillis());
     if (left > 0 && !bypassesCooldown(p))
       return Tr.enc("zianutilities.raids.err.cooldown_crystal", "Debes esperar %s para volver a intentar este cristal. Los demás cristales están libres.", RaidCommands.duration(left));
@@ -368,6 +372,7 @@ public final class RaidDuelRuntime {
         d.extras = RaidsModule.config.extraFor(tier);
         d.extraSource = "tier-" + tier;
       }
+      d.lastFight = !session.isAdventure() || session.currentNode() instanceof com.necro.raid.dens.common.raids.adventure.BossNode;
       RaidsModule.bosses.put(boss.getUUID(), new PendingBossRestores.Entry(d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot, d.bossHealthBefore));
       undo.bossEntry = true;
       log.started(d.id, p.getUUID(), tier, weekly ? WeeklyRuntime.JOURNAL_PREFIX + raidId : raidId.toString(), String.valueOf(session.boss().getId()), now + params.timeLimitSeconds() * 1000L,
@@ -766,8 +771,8 @@ public final class RaidDuelRuntime {
         },
         () -> d.instance.queueStopInstance(success),
         () -> { if (d.weekly) WeeklyRuntime.onDuelFinished(d.player, success, refund); },
-        () -> { if (result == DuelResult.WON) com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(d.player, d.weekly); },
-        () -> { if (success && !d.extras.isEmpty()) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(d.player, d.extraSource, d.tier, "duel-" + d.id, d.extras); },
+        () -> { if (result == DuelResult.WON && d.lastFight) com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(d.player, d.weekly); },
+        () -> { if (success && d.lastFight && !d.extras.isEmpty()) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(d.player, d.extraSource, d.tier, "duel-" + d.id, d.extras); },
         () -> { if (p != null) notifyEnd(d, p, result, success); });
     failures.forEach(f -> RaidsModule.LOG.error("Duel close step failed duel={}", d.id, f));
     RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel ended duel={} player={} result={} ratio={} required={} success={} refund={} failures={}", d.id, d.player, result, ratio, required, success, refund, failures.size());
