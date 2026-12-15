@@ -29,6 +29,7 @@ class RaidCooldownsTest {
         Files.writeString(file, "formatVersion=1\n$a.5=9000\n")
         val c = RaidCooldowns.load(file)
         assertEquals(1_000, c.remainingMillis(a, 5, x, 8_000)); assertEquals(1_000, c.remainingMillis(a, 5, y, 8_000)); assertEquals(0, c.remainingMillis(a, 6, x, 8_000))
+        assertTrue(c.tierWide(a, 5, 8_000)); assertFalse(c.tierWide(a, 5, 9_000)); assertFalse(c.tierWide(a, 6, 0))
         c.start(b, 5, x, 5_000)
         val saved = Files.readString(file)
         assertTrue(saved.contains("formatVersion=2")); assertTrue(saved.contains("$a.5.*=9000"))

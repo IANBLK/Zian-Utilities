@@ -96,7 +96,9 @@ final class RaidCommands {
     for (int tier = Math.max(RaidTierPolicy.MIN_TIER, RaidsModule.config == null ? 5 : RaidsModule.config.duelFromTier()); tier <= RaidTierPolicy.MAX_TIER; tier++) {
       long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now);
       int shown = tier;
-      say(s, left > 0
+      say(s, left > 0 && RaidsModule.cooldowns.tierWide(p.getUUID(), tier, now)
+          ? Tr.c("zianutilities.raids.cooldown.waiting", "Tier %s: espera %s.", shown, duration(left))
+          : left > 0
           ? Tr.c("zianutilities.raids.cooldown.waiting_crystal", "Tier %s: espera %s en el cristal que ya hiciste; los demás cristales están libres.", shown, duration(left))
           : Tr.c("zianutilities.raids.cooldown.ready", "Tier %s: disponible.", shown));
     }

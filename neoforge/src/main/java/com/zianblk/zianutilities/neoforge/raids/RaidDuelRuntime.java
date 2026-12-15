@@ -519,8 +519,25 @@ public final class RaidDuelRuntime {
     if (BY_PLAYER.containsKey(p.getUUID())) return Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return Tr.dec(need);
-    /* The wait is per crystal and this event does not say which one: refusal() checks it before the duel starts. */
-    return null;
+    /* RAID_JOIN does not say which crystal: the host is standing at it, so the nearest crystal with this boss is the one. refusal() checks again before the duel. */
+    long now = System.currentTimeMillis();
+    if (bypassesCooldown(p)) return null;
+    long left = RaidsModule.cooldowns.tierWide(p.getUUID(), tier, now) ? RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now) : 0;
+    UUID crystal = nearestCrystal(p, boss);
+    if (crystal != null) left = Math.max(left, RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, crystal, now));
+    return left > 0 ? Tr.c("zianutilities.raids.err.cooldown_crystal", "Debes esperar %s para volver a intentar este cristal. Los demás cristales están libres.", RaidCommands.duration(left)) : null;
+  }
+
+  /** The Raid Dens crystal with this boss closest to the player within 6 blocks, or null. */
+  private static UUID nearestCrystal(ServerPlayer p, com.necro.raid.dens.common.data.raid.RaidBoss boss) {
+    UUID best = null;
+    double bestDist = Double.MAX_VALUE;
+    for (var pos : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-6, -6, -6), p.blockPosition().offset(6, 6, 6))) {
+      if (!(p.level().getBlockEntity(pos) instanceof com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity c) || c.getRaidBoss() == null || !c.getRaidBoss().getId().equals(boss.getId())) continue;
+      double d = pos.distSqr(p.blockPosition());
+      if (d < bestDist) { bestDist = d; best = c.getUuid(); }
+    }
+    return best;
   }
 
   // ---------------------------------------------------------------- tick
@@ -803,7 +820,10 @@ public final class RaidDuelRuntime {
   static void recover() throws Exception {
     for (var open : RaidsModule.log.unfinished().values()) {
       RaidsModule.log.ended(open.duelId(), DuelResult.ABORTED, 0);
-      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) RaidsModule.cooldowns.reset(open.player(), open.tier(), java.util.UUID.fromString(open.raidId()));
+      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) {
+        try { RaidsModule.cooldowns.reset(open.player(), open.tier(), java.util.UUID.fromString(open.raidId())); }
+        catch (IllegalArgumentException bad) { RaidsModule.LOG.error("[ZIAN-AUDIT] raid duel {} has a bad raid id '{}' in the journal; its cooldown was left as it is", open.duelId(), open.raidId(), bad); }
+      }
       RaidsModule.LOG.warn("[ZIAN-AUDIT] raid duel {} of {} was cut by a shutdown: closed as ABORTED, cooldown released", open.duelId(), open.player());
     }
     for (var pending : RaidsModule.bosses.all().entrySet())

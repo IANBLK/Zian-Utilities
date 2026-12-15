@@ -55,6 +55,11 @@ public final class RaidCooldowns {
         return Math.max(0, end - now);
     }
 
+    /** A format-1 wait is still running: it blocks every crystal of the tier, not just one. */
+    public boolean tierWide(UUID player, int tier, long now) {
+        return until.getOrDefault(key(player, tier, ANY_CRYSTAL), 0L) > now;
+    }
+
     /** The longest wait the player has on any crystal of the tier (for the commands). */
     public long remainingMillis(UUID player, int tier, long now) {
         String prefix = player + "." + tier + ".";

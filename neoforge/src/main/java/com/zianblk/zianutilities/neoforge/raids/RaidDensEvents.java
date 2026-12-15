@@ -60,6 +60,7 @@ final class RaidDensEvents {
       return;
     }
     RaidBoss boss = pick.get();
+    if (boss.getTier() != now.getTier()) RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} moved from tier {} to {}: no open boss in its tier", pos, now.getTier(), boss.getTier());
     crystal.setRaidBoss(boss.getId(), level.getGameTime());
     level.setBlock(pos, state.setValue(RaidCrystalBlock.RAID_TIER, boss.getTier()).setValue(RaidCrystalBlock.RAID_TYPE, boss.getType()).setValue(RaidCrystalBlock.IS_ADVENTURE, boss.isAdventure()), 2);
     RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} got boss {} (the previous one belongs to a closed generation)", pos, boss.getId());
@@ -87,7 +88,10 @@ final class RaidDensEvents {
       RaidBoss drawn = event.getRaid();
       if (!RaidGenerationFilter.denied(drawn)) return;
       var pick = reroll(drawn);
-      if (pick.isPresent()) event.setRaid(pick.get());
+      if (pick.isPresent()) {
+        event.setRaid(pick.get());
+        if (pick.get().getTier() != drawn.getTier()) RaidsModule.LOG.info("[ZIAN-AUDIT] raid crystal moved from tier {} to {} ({} -> {}): no open boss in its tier", drawn.getTier(), pick.get().getTier(), drawn.getId(), pick.get().getId());
+      }
       else {
         /* No open boss in any tier: Raid Dens keeps the previous boss on an empty answer, and RAID_JOIN refuses it below. */
         event.setRaid(null);
