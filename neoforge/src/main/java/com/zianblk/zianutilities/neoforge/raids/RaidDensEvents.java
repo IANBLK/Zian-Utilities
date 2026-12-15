@@ -32,12 +32,16 @@ final class RaidDensEvents {
     }
   }
 
-  /** Another boss of the same tier whose generation is open (the weekly bosses are never drawn for a natural den). */
+  /**
+   * Another boss whose generation is open, of the same tier or else of the nearest one: Raid Dens keeps the old boss
+   * when SET_RAID ends empty, so an empty answer would leave the closed generation on the crystal (the weekly bosses
+   * are never drawn for a natural den).
+   */
   private static Optional<RaidBoss> reroll(RaidBoss denied) {
-    var same = new ArrayList<RaidBoss>();
+    var open = new ArrayList<RaidBoss>();
     for (RaidBoss candidate : CustomRaidRegistries.RAID_REGISTRY.getCache())
-      if (candidate.getTier() == denied.getTier() && !WeeklyBossFactory.isWeekly(candidate)) same.add(candidate);
-    return RaidGenerationPick.reroll(same, b -> !RaidGenerationFilter.denied(b), RANDOM);
+      if (!WeeklyBossFactory.isWeekly(candidate)) open.add(candidate);
+    return RaidGenerationPick.nearestTier(open, b -> b.getTier().ordinal(), denied.getTier().ordinal(), b -> !RaidGenerationFilter.denied(b), RANDOM);
   }
 
   /**
@@ -72,7 +76,7 @@ final class RaidDensEvents {
     long now = System.currentTimeMillis();
     if (noBossSince == 0) noBossSince = now;
     if (now - noBossSince < 60_000) return;
-    RaidsModule.LOG.warn("[ZIAN-AUDIT] {} raid crystals were left without a boss in the last minute: every boss of their tier belongs to a closed generation (e.g. {})", noBossCount, noBossExamples);
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] {} raid crystals were left without a boss in the last minute: every raid boss belongs to a closed generation (e.g. {})", noBossCount, noBossExamples);
     noBossCount = 0;
     noBossExamples.clear();
     noBossSince = now;
@@ -85,7 +89,7 @@ final class RaidDensEvents {
       var pick = reroll(drawn);
       if (pick.isPresent()) event.setRaid(pick.get());
       else {
-        /* Raid Dens leaves the crystal without a boss when the event ends empty; the next refresh draws again. */
+        /* No open boss in any tier: Raid Dens keeps the previous boss on an empty answer, and RAID_JOIN refuses it below. */
         event.setRaid(null);
         noBoss(drawn.getId().toString());
       }
