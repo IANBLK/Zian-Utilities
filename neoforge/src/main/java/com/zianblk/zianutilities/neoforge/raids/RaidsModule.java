@@ -66,6 +66,7 @@ public final class RaidsModule {
 
   public static void install(IEventBus modBus) {
     if (!raidDensLoaded()) return;
+    modBus.addListener(RaidDuelInfo::register);
     modBus.addListener((FMLCommonSetupEvent e) -> {
       try {
         Class<?> challenge = Class.forName(RAID_CHALLENGE);
@@ -81,7 +82,7 @@ public final class RaidsModule {
     NeoForge.EVENT_BUS.addListener((ServerTickEvent.Post e) -> { if (server != null) { RaidDuelRuntime.tick(); RaidPendingRewards.tick(); WeeklyRuntime.tick(); com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.tick(); smokeTick(); } });
     NeoForge.EVENT_BUS.addListener(RaidsModule::registerCommands);
     NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent e) -> {
-      if (server != null && e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(p);
+      if (server != null && e.getEntity() instanceof net.minecraft.server.level.ServerPlayer p) { com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogin(p); RaidDuelInfo.send(p); }
     });
     NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> {
       if (server != null) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.onLogout(e.getEntity().getUUID());
@@ -213,6 +214,7 @@ public final class RaidsModule {
       var next = RaidsConfig.load(configPath());
       config = next;
       problem = next.enabled() ? "" : "disabled in config";
+      RaidDuelInfo.sendAll();
       return null;
     } catch (Exception failure) {
       return failure.getMessage();
