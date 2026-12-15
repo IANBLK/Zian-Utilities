@@ -535,6 +535,8 @@
   "zianutilities.rewards.cmd.off_s": "disabled",
   "zianutilities.rewards.cmd.status": "Quests: %s; quest payouts: %s; credit test: %s.",
   "zianutilities.riding.cmd.on": "on",
+  "zianutilities.riding.cmd.flight_off": "✦ Flying » blocked: mounts ride on land and water, none take off.",
+  "zianutilities.riding.cmd.flight_on": "✦ Flying » allowed.",
   "zianutilities.riding.cmd.off": "off",
   "zianutilities.riding.cmd.status": "✦ Pokémon Flight » %s · speed %s%% · max stamina %s%%",
   "zianutilities.generation.cmd.enabled": "enabled",
