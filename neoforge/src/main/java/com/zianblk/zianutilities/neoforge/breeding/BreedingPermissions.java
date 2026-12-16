@@ -26,7 +26,7 @@ public final class BreedingPermissions {
 
   private static boolean explicit(ServerPlayer p, String node) {
     try {
-      return LuckPermsLookup.lookup(p, "zianutilities.breeding." + node)
+      return LuckPermsLookup.explicit(p, "zianutilities.breeding." + node)
           == LuckPermsLookup.Decision.TRUE;
     } catch (Exception | LinkageError e) {
       return false;

@@ -232,7 +232,7 @@ public final class RaidDuelRuntime {
   /** Cooldown bypass only with an explicit LuckPerms TRUE: no default for OPs. */
   private static boolean bypassesCooldown(ServerPlayer p) {
     try {
-      return LuckPermsLookup.lookup(p, "zianutilities.raid.bypass_cooldown") == LuckPermsLookup.Decision.TRUE;
+      return LuckPermsLookup.explicit(p, "zianutilities.raid.bypass_cooldown") == LuckPermsLookup.Decision.TRUE;
     } catch (Exception | LinkageError unavailable) {
       return false;
     }
