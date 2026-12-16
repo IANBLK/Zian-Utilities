@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Raid duels for Cobblemon Raid Dens 0.14.5. Nothing in this package that touches Raid Dens is loaded unless the
+ * Raid duels for Cobblemon Raid Dens (members are checked structurally at start, never by version number). Nothing in this package that touches Raid Dens is loaded unless the
  * mod is present, so without it Utilities behaves exactly as before. Off by default; fails closed on a bad config.
  */
 public final class RaidsModule {
