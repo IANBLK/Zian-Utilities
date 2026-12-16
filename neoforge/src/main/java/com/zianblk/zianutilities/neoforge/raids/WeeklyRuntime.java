@@ -499,7 +499,7 @@ final class WeeklyRuntime {
 
   private static boolean bypassesLimits(ServerPlayer p) {
     try {
-      return LuckPermsLookup.lookup(p, "zianutilities.raid.bypass_limits") == LuckPermsLookup.Decision.TRUE;
+      return LuckPermsLookup.explicit(p, "zianutilities.raid.bypass_limits") == LuckPermsLookup.Decision.TRUE;
     } catch (Exception | LinkageError unavailable) {
       return false;
     }

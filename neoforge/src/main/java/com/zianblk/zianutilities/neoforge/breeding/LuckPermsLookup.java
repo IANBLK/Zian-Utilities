@@ -17,6 +17,20 @@ public final class LuckPermsLookup {
 
   public static Decision lookup(ServerPlayer player, String node)
       throws ReflectiveOperationException {
+    return lookup(player, node, false);
+  }
+
+  /**
+   * Only what is really set in LuckPerms. On Bukkit/Youer, LuckPerms (enable-ops) answers TRUE to every node for an
+   * online OP; nodes that must be given on purpose (bypasses, extra slots) ask without that OP option.
+   */
+  public static Decision explicit(ServerPlayer player, String node)
+      throws ReflectiveOperationException {
+    return lookup(player, node, true);
+  }
+
+  private static Decision lookup(ServerPlayer player, String node, boolean ignoreOp)
+      throws ReflectiveOperationException {
     boolean modInstalled = ModList.get().isLoaded("luckperms");
     Object plugin = null;
     try {
@@ -32,10 +46,10 @@ public final class LuckPermsLookup {
     if (!modInstalled && plugin == null) return Decision.ABSENT;
     ClassLoader loader =
         modInstalled ? LuckPermsLookup.class.getClassLoader() : plugin.getClass().getClassLoader();
-    return lookup(player.getUUID(), loader, node);
+    return lookup(player.getUUID(), loader, node, ignoreOp);
   }
 
-  static Decision lookup(UUID playerId, ClassLoader loader, String node)
+  static Decision lookup(UUID playerId, ClassLoader loader, String node, boolean ignoreOp)
       throws ReflectiveOperationException {
     Class<?> apiClass = Class.forName("net.luckperms.api.LuckPerms", true, loader);
     Object api =
@@ -52,10 +66,21 @@ public final class LuckPermsLookup {
         Class.forName("net.luckperms.api.model.PermissionHolder", true, loader)
             .getMethod("getCachedData")
             .invoke(user);
-    Object permissions =
-        Class.forName("net.luckperms.api.cacheddata.CachedDataManager", true, loader)
-            .getMethod("getPermissionData")
-            .invoke(cached);
+    Class<?> dataManager = Class.forName("net.luckperms.api.cacheddata.CachedDataManager", true, loader);
+    Object permissions;
+    if (ignoreOp) {
+      /* The player's contexts without the OP query option that Bukkit LuckPerms adds for online OPs. */
+      Class<?> contexts = Class.forName("net.luckperms.api.context.ContextManager", true, loader);
+      Class<?> userClass = Class.forName("net.luckperms.api.model.user.User", true, loader);
+      Class<?> queryOptions = Class.forName("net.luckperms.api.query.QueryOptions", true, loader);
+      Object manager = apiClass.getMethod("getContextManager").invoke(api);
+      Object set = ((java.util.Optional<?>) contexts.getMethod("getContext", userClass).invoke(manager, user)).orElse(null);
+      if (set == null) set = contexts.getMethod("getStaticContext").invoke(manager);
+      Object options = queryOptions.getMethod("contextual", Class.forName("net.luckperms.api.context.ContextSet", true, loader)).invoke(null, set);
+      permissions = dataManager.getMethod("getPermissionData", queryOptions).invoke(cached, options);
+    } else {
+      permissions = dataManager.getMethod("getPermissionData").invoke(cached);
+    }
     Object value =
         Class.forName("net.luckperms.api.cacheddata.CachedPermissionData", true, loader)
             .getMethod("checkPermission", String.class)
