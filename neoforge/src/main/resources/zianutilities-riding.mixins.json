@@ -4,7 +4,8 @@
   "package": "com.zianblk.zianutilities.neoforge.riding.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "PokemonRidingMixin"
+    "PokemonRidingMixin",
+    "RidingControllerMixin"
   ],
   "injectors": {
     "defaultRequire": 0

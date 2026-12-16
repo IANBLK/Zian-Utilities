@@ -535,6 +535,8 @@
   "zianutilities.rewards.cmd.off_s": "desactivada",
   "zianutilities.rewards.cmd.status": "Misiones: %s; pagos de misiones: %s; prueba de crédito: %s.",
   "zianutilities.riding.cmd.on": "activo",
+  "zianutilities.riding.cmd.flight_off": "✦ Volar » bloqueado: se monta por tierra y agua, nadie despega.",
+  "zianutilities.riding.cmd.flight_on": "✦ Volar » permitido.",
   "zianutilities.riding.cmd.off": "desactivado",
   "zianutilities.riding.cmd.status": "✦ Vuelo Pokémon » %s · velocidad %s%% · estamina máxima %s%%",
   "zianutilities.generation.cmd.enabled": "habilitada",
