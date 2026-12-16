@@ -101,6 +101,8 @@ public final class RaidDuelRuntime {
     /** The extra prizes of this duel's tier or weekly raid, frozen when it starts (a config edit or a rotation mid-duel does not change them). */
     java.util.List<com.zianblk.zianutilities.core.pase.LootTable.Entry> extras = java.util.List.of();
     String extraSource = "";
+    /** False for the earlier fights of a Raid Dens adventure: the pass and the extra prizes pay once, on the crystal's own boss. */
+    boolean lastFight = true;
 
     Duel(ServerPlayer p, int tier, DuelParams params, RaidSession session, RaidInstance instance, PokemonEntity boss, UUID raidId, boolean weekly) {
       this.weekly = weekly;
@@ -337,9 +339,11 @@ public final class RaidDuelRuntime {
       return Tr.enc("zianutilities.raids.err.generation_denied", "Este jefe pertenece a una generación desactivada.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return need;
-    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
+    /* The next fight of an adventure the player is already in: the wait was checked when they joined (RAID_JOIN). */
+    if (session.isAdventure() && session.isPlayerIn(p)) return null;
+    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, session.getRaid(), System.currentTimeMillis());
     if (left > 0 && !bypassesCooldown(p))
-      return Tr.enc("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
+      return Tr.enc("zianutilities.raids.err.cooldown_crystal", "Debes esperar %s para volver a intentar este cristal. Los demás cristales están libres.", RaidCommands.duration(left));
     return null;
   }
 
@@ -368,15 +372,16 @@ public final class RaidDuelRuntime {
         d.extras = RaidsModule.config.extraFor(tier);
         d.extraSource = "tier-" + tier;
       }
+      d.lastFight = !session.isAdventure() || session.currentNode() instanceof com.necro.raid.dens.common.raids.adventure.BossNode;
       RaidsModule.bosses.put(boss.getUUID(), new PendingBossRestores.Entry(d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z, d.bossYRot, d.bossHealthBefore));
       undo.bossEntry = true;
       log.started(d.id, p.getUUID(), tier, weekly ? WeeklyRuntime.JOURNAL_PREFIX + raidId : raidId.toString(), String.valueOf(session.boss().getId()), now + params.timeLimitSeconds() * 1000L,
           boss.getUUID(), d.bossWasInvulnerable, d.bossHome.x, d.bossHome.y, d.bossHome.z);
       undo.logged = true;
       if (!weekly && params.cooldownMinutes() > 0 && !bypassesCooldown(p)) {
-        undo.previousCooldownMillis = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now);
+        undo.previousCooldownMillis = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, raidId, now);
         undo.touchedCooldown = true;
-        RaidsModule.cooldowns.start(p.getUUID(), tier, now + params.cooldownMinutes() * 60_000L);
+        RaidsModule.cooldowns.start(p.getUUID(), tier, raidId, now + params.cooldownMinutes() * 60_000L);
       }
       d.instance.removeFromBossEvent(p);
       undo.removedBar = true;
@@ -389,6 +394,12 @@ public final class RaidDuelRuntime {
       p.connection.send(new ClientboundSetTitlesAnimationPacket(5, 40, 10));
       p.connection.send(new ClientboundSetTitleTextPacket(Tr.c("zianutilities.raids.title.start", "¡Duelo!")));
       p.connection.send(new ClientboundSetSubtitleTextPacket(Tr.c("zianutilities.raids.subtitle.start", "Esquiva los ataques y golpea al jefe con tu equipo")));
+      if (session.isAdventure()) {
+        int phase = session.nodes().indexOf(session.currentNode()) + 1, phases = session.nodes().size();
+        p.sendSystemMessage(Messages.format(d.lastFight
+            ? Tr.c("zianutilities.raids.msg.phase_boss", "Pelea por fases · fase %s de %s: ¡el jefe del cristal!", phase, phases)
+            : Tr.c("zianutilities.raids.msg.phase", "Pelea por fases · fase %s de %s", phase, phases)));
+      }
       p.sendSystemMessage(Messages.format(Tr.c("zianutilities.raids.msg.start", "Duelo iniciado: esquiva las zonas marcadas y golpea al jefe. Tienes %s segundos.", params.timeLimitSeconds())));
       RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel started duel={} player={} tier={} raid={}", d.id, p.getUUID(), tier, raidId);
     } catch (Exception | LinkageError failure) {
@@ -412,8 +423,8 @@ public final class RaidDuelRuntime {
         () -> { if (d != null && undo.logged) RaidsModule.log.ended(d.id, DuelResult.ABORTED, 0); },
         () -> {
           if (!undo.touchedCooldown) return;
-          if (undo.previousCooldownMillis > 0) RaidsModule.cooldowns.start(p.getUUID(), tier, now + undo.previousCooldownMillis);
-          else RaidsModule.cooldowns.reset(p.getUUID(), tier);
+          if (undo.previousCooldownMillis > 0) RaidsModule.cooldowns.start(p.getUUID(), tier, raidId, now + undo.previousCooldownMillis);
+          else RaidsModule.cooldowns.reset(p.getUUID(), tier, raidId);
         },
         () -> { if (undo.removedBar) session.getActive().addToBossEvent(p); },
         () -> { if (undo.addedPlayer) session.removePlayer(p); });
@@ -519,9 +530,25 @@ public final class RaidDuelRuntime {
     if (BY_PLAYER.containsKey(p.getUUID())) return Tr.c("zianutilities.raids.err.already_dueling", "Ya estás en un duelo.");
     String need = requirement(p, RaidsModule.config.paramsFor(tier));
     if (need != null) return Tr.dec(need);
-    long left = RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, System.currentTimeMillis());
-    if (left > 0 && !bypassesCooldown(p)) return Tr.c("zianutilities.raids.err.cooldown", "Debes esperar %s para volver a intentar este tier.", RaidCommands.duration(left));
-    return null;
+    /* RAID_JOIN does not say which crystal: the host is standing at it, so the nearest crystal with this boss is the one. refusal() checks again before the duel. */
+    long now = System.currentTimeMillis();
+    if (bypassesCooldown(p)) return null;
+    long left = RaidsModule.cooldowns.tierWide(p.getUUID(), tier, now) ? RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, now) : 0;
+    UUID crystal = nearestCrystal(p, boss);
+    if (crystal != null) left = Math.max(left, RaidsModule.cooldowns.remainingMillis(p.getUUID(), tier, crystal, now));
+    return left > 0 ? Tr.c("zianutilities.raids.err.cooldown_crystal", "Debes esperar %s para volver a intentar este cristal. Los demás cristales están libres.", RaidCommands.duration(left)) : null;
+  }
+
+  /** The Raid Dens crystal with this boss closest to the player within 6 blocks, or null. */
+  private static UUID nearestCrystal(ServerPlayer p, com.necro.raid.dens.common.data.raid.RaidBoss boss) {
+    UUID best = null;
+    double bestDist = Double.MAX_VALUE;
+    for (var pos : net.minecraft.core.BlockPos.betweenClosed(p.blockPosition().offset(-6, -6, -6), p.blockPosition().offset(6, 6, 6))) {
+      if (!(p.level().getBlockEntity(pos) instanceof com.necro.raid.dens.common.blocks.entity.RaidCrystalBlockEntity c) || c.getRaidBoss() == null || !c.getRaidBoss().getId().equals(boss.getId())) continue;
+      double d = pos.distSqr(p.blockPosition());
+      if (d < bestDist) { bestDist = d; best = c.getUuid(); }
+    }
+    return best;
   }
 
   // ---------------------------------------------------------------- tick
@@ -741,7 +768,7 @@ public final class RaidDuelRuntime {
         () -> restoreBossAndEntry(d),
         () -> d.bar.removeAllPlayers(),
         () -> RaidsModule.log.ended(d.id, result, ratio),
-        () -> { if (refund && !d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier); },
+        () -> { if (refund && !d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier, d.raidId); },
         () -> {
           if (success && p != null && result == DuelResult.WON) {
             double missing = Math.max(0, 1.0 - d.recorded);
@@ -750,8 +777,8 @@ public final class RaidDuelRuntime {
         },
         () -> d.instance.queueStopInstance(success),
         () -> { if (d.weekly) WeeklyRuntime.onDuelFinished(d.player, success, refund); },
-        () -> { if (result == DuelResult.WON) com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(d.player, d.weekly); },
-        () -> { if (success && !d.extras.isEmpty()) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(d.player, d.extraSource, d.tier, "duel-" + d.id, d.extras); },
+        () -> { if (result == DuelResult.WON && d.lastFight) com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(d.player, d.weekly); },
+        () -> { if (success && d.lastFight && !d.extras.isEmpty()) com.zianblk.zianutilities.neoforge.pase.RaidExtraPrizes.award(d.player, d.extraSource, d.tier, "duel-" + d.id, d.extras); },
         () -> { if (p != null) notifyEnd(d, p, result, success); });
     failures.forEach(f -> RaidsModule.LOG.error("Duel close step failed duel={}", d.id, f));
     RaidsModule.LOG.info("[ZIAN-AUDIT] raid duel ended duel={} player={} result={} ratio={} required={} success={} refund={} failures={}", d.id, d.player, result, ratio, required, success, refund, failures.size());
@@ -804,7 +831,10 @@ public final class RaidDuelRuntime {
   static void recover() throws Exception {
     for (var open : RaidsModule.log.unfinished().values()) {
       RaidsModule.log.ended(open.duelId(), DuelResult.ABORTED, 0);
-      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) RaidsModule.cooldowns.reset(open.player(), open.tier());
+      if (!open.raidId().startsWith(WeeklyRuntime.JOURNAL_PREFIX)) {
+        try { RaidsModule.cooldowns.reset(open.player(), open.tier(), java.util.UUID.fromString(open.raidId())); }
+        catch (IllegalArgumentException bad) { RaidsModule.LOG.error("[ZIAN-AUDIT] raid duel {} has a bad raid id '{}' in the journal; its cooldown was left as it is", open.duelId(), open.raidId(), bad); }
+      }
       RaidsModule.LOG.warn("[ZIAN-AUDIT] raid duel {} of {} was cut by a shutdown: closed as ABORTED, cooldown released", open.duelId(), open.player());
     }
     for (var pending : RaidsModule.bosses.all().entrySet())
@@ -827,7 +857,7 @@ public final class RaidDuelRuntime {
           () -> d.bar.removeAllPlayers(),
           () -> restoreBossAndEntry(d),
           () -> RaidsModule.log.ended(d.id, DuelResult.ABORTED, d.engine.dealtRatio()),
-          () -> { if (!d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier); });
+          () -> { if (!d.weekly) RaidsModule.cooldowns.reset(d.player, d.tier, d.raidId); });
       failures.forEach(f -> RaidsModule.LOG.error("Duel abort on shutdown failed duel={}", d.id, f));
     }
     BY_PLAYER.clear();

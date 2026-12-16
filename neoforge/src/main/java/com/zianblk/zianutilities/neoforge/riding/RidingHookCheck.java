@@ -20,7 +20,7 @@ public final class RidingHookCheck {
  public static void install(){
   // shortcut: solo compara nombres; si Cobblemon cambia la firma de la lambda y conserva el nombre, Mixin registra el error pero aquí no se avisa. Comparar getParameterTypes() si vuelve a pasar.
   NeoForge.EVENT_BUS.addListener((ServerStartedEvent e)->{try{var m=missing(PokemonEntity.class);
-   if(!m.isEmpty())LOGGER.warn("Zian Utilities: el control de vuelo/estamina no se aplicó; versión de Cobblemon no compatible (probado con 1.8.4). Faltan: {}",m);
+   if(!m.isEmpty())LOGGER.warn("Zian Utilities: el control de vuelo/estamina no se aplicó; no encaja con Cobblemon {}. Faltan: {}",net.neoforged.fml.ModList.get().getModContainerById("cobblemon").map(c->c.getModInfo().getVersion().toString()).orElse("?"),m);
   }catch(Throwable t){LOGGER.warn("Zian Utilities: no se pudo comprobar el control de vuelo/estamina",t);}});
  }
 }

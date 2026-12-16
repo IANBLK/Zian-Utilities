@@ -12,6 +12,16 @@ import net.minecraft.server.level.ServerPlayer;
 public final class RaidDuelHookCheck {
   private RaidDuelHookCheck() {}
 
+  /** Installed Raid Dens version for messages only; never compared. */
+  static String installedVersion() {
+    try {
+      return net.neoforged.fml.ModList.get().getModContainerById("cobblemonraiddens")
+          .map(c -> c.getModInfo().getVersion().toString()).orElse("?");
+    } catch (Throwable t) {
+      return "?";
+    }
+  }
+
   /** Returns "mixin" if the marker is missing and the target method if it is absent or has another signature. */
   public static List<String> missing(Class<?> target) {
     var out = new ArrayList<String>();
@@ -41,7 +51,7 @@ public final class RaidDuelHookCheck {
     var missing = rewardMissing(target);
     if (!missing.isEmpty())
       throw new IllegalStateException(
-          "Zian Utilities (raids): el premio alfa/shiny no encaja con esta version de Cobblemon Raid Dens (probado con 0.14.5). Faltan: "
+          "Zian Utilities (raids): el premio alfa/shiny no encaja con la version instalada de Cobblemon Raid Dens (" + installedVersion() + "). Faltan: "
               + missing + ". El servidor no arranca; actualiza Zian Utilities o quita Raid Dens.");
   }
 
@@ -114,7 +124,7 @@ public final class RaidDuelHookCheck {
     var missing = missing(target);
     if (!missing.isEmpty())
       throw new IllegalStateException(
-          "Zian Utilities (raids): el duelo no encaja con esta version de Cobblemon Raid Dens (probado con 0.14.5). Faltan: "
+          "Zian Utilities (raids): el duelo no encaja con la version instalada de Cobblemon Raid Dens (" + installedVersion() + "). Faltan: "
               + missing + ". El servidor no arranca; actualiza Zian Utilities o quita Raid Dens.");
   }
 }

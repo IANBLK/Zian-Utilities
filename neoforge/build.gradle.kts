@@ -67,7 +67,7 @@ dependencies {
 
     compileOnly("thedarkcolour:kotlinforforge-neoforge:${providers.gradleProperty("kotlin_for_forge_version").get()}")
 
-    // Cobblemon Raid Dens 0.14.3 (neoforge, MIT): optional module, compile and test only, never bundled.
+    // Cobblemon Raid Dens (neoforge, MIT): optional module, compile and test only, never bundled.
     compileOnly("maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
     testCompileOnly("maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
     // RaidCrystalBlockEntity implements GeoBlockEntity: javac needs it to read the crystal (never bundled; Raid Dens brings it).
