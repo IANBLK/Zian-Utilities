@@ -75,7 +75,7 @@ public final class RaidDuelHookCheck {
       "events.RaidEvents#F:RAID_DEN_SPAWN", "events.RaidEvents#F:RAID_DEN_LOAD", "events.RaidEvents#F:SET_RAID",
       "events.RaidDenSpawnEvent#getRaid()", "events.RaidDenSpawnEvent#getLevel()", "events.RaidDenSpawnEvent#getBlockPos()",
       "events.RaidJoinEvent#isHost()", "events.RaidJoinEvent#getPlayer()", "events.RaidJoinEvent#getRaid()",
-      "raids.RaidSession#getPlayers()", "raids.RaidSession#getActive()", "raids.RaidSession#isFinished()", "raids.RaidSession#getRaid()", "raids.RaidSession#boss()",
+      "raids.RaidSession#activePlayers()", "raids.RaidSession#getActive()", "raids.RaidSession#isFinished()", "raids.RaidSession#getRaid()", "raids.RaidSession#boss()",
       "raids.RaidInstance#getBossEntity()", "raids.RaidInstance#getBattles()", "raids.RaidInstance#queueStopInstance(boolean)",
       "raids.RaidInstance#removeFromBossEvent(" + SP + ")",
       "util.RaidUtils#isRaidDimension(net.minecraft.world.level.Level)");
