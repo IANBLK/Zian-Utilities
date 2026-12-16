@@ -32,12 +32,16 @@ final class RaidDensEvents {
     }
   }
 
-  /** Another boss of the same tier whose generation is open (the weekly bosses are never drawn for a natural den). */
+  /**
+   * Another boss whose generation is open, of the same tier or else of the nearest one: Raid Dens keeps the old boss
+   * when SET_RAID ends empty, so an empty answer would leave the closed generation on the crystal (the weekly bosses
+   * are never drawn for a natural den).
+   */
   private static Optional<RaidBoss> reroll(RaidBoss denied) {
-    var same = new ArrayList<RaidBoss>();
+    var open = new ArrayList<RaidBoss>();
     for (RaidBoss candidate : CustomRaidRegistries.RAID_REGISTRY.getCache())
-      if (candidate.getTier() == denied.getTier() && !WeeklyBossFactory.isWeekly(candidate)) same.add(candidate);
-    return RaidGenerationPick.reroll(same, b -> !RaidGenerationFilter.denied(b), RANDOM);
+      if (!WeeklyBossFactory.isWeekly(candidate)) open.add(candidate);
+    return RaidGenerationPick.nearestTier(open, b -> b.getTier().ordinal(), denied.getTier().ordinal(), b -> !RaidGenerationFilter.denied(b), RANDOM);
   }
 
   /**
@@ -56,6 +60,7 @@ final class RaidDensEvents {
       return;
     }
     RaidBoss boss = pick.get();
+    if (boss.getTier() != now.getTier()) RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} moved from tier {} to {}: no open boss in its tier", pos, now.getTier(), boss.getTier());
     crystal.setRaidBoss(boss.getId(), level.getGameTime());
     level.setBlock(pos, state.setValue(RaidCrystalBlock.RAID_TIER, boss.getTier()).setValue(RaidCrystalBlock.RAID_TYPE, boss.getType()).setValue(RaidCrystalBlock.IS_ADVENTURE, boss.isAdventure()), 2);
     RaidsModule.LOG.info("[ZIAN-AUDIT] saved raid crystal at {} got boss {} (the previous one belongs to a closed generation)", pos, boss.getId());
@@ -72,10 +77,17 @@ final class RaidDensEvents {
     long now = System.currentTimeMillis();
     if (noBossSince == 0) noBossSince = now;
     if (now - noBossSince < 60_000) return;
-    RaidsModule.LOG.warn("[ZIAN-AUDIT] {} raid crystals were left without a boss in the last minute: every boss of their tier belongs to a closed generation (e.g. {})", noBossCount, noBossExamples);
+    RaidsModule.LOG.warn("[ZIAN-AUDIT] {} raid crystals were left without a boss in the last minute: every raid boss belongs to a closed generation (e.g. {})", noBossCount, noBossExamples);
     noBossCount = 0;
     noBossExamples.clear();
     noBossSince = now;
+  }
+
+  /** The player is in an earlier fight of a Raid Dens adventure (not yet the crystal's own boss): the pass and the extras pay once, at the end. */
+  private static boolean midAdventure(net.minecraft.server.level.ServerPlayer player) {
+    for (var session : com.necro.raid.dens.common.raids.helpers.RaidHelper.ACTIVE_RAIDS.values())
+      if (session.isAdventure() && session.isPlayerIn(player)) return !(session.currentNode() instanceof com.necro.raid.dens.common.raids.adventure.BossNode);
+    return false;
   }
 
   static void install() {
@@ -83,9 +95,12 @@ final class RaidDensEvents {
       RaidBoss drawn = event.getRaid();
       if (!RaidGenerationFilter.denied(drawn)) return;
       var pick = reroll(drawn);
-      if (pick.isPresent()) event.setRaid(pick.get());
+      if (pick.isPresent()) {
+        event.setRaid(pick.get());
+        if (pick.get().getTier() != drawn.getTier()) RaidsModule.LOG.info("[ZIAN-AUDIT] raid crystal moved from tier {} to {} ({} -> {}): no open boss in its tier", drawn.getTier(), pick.get().getTier(), drawn.getId(), pick.get().getId());
+      }
       else {
-        /* Raid Dens leaves the crystal without a boss when the event ends empty; the next refresh draws again. */
+        /* No open boss in any tier: Raid Dens keeps the previous boss on an empty answer, and RAID_JOIN refuses it below. */
         event.setRaid(null);
         noBoss(drawn.getId().toString());
       }
@@ -110,7 +125,7 @@ final class RaidDensEvents {
     });
     RaidEvents.REWARD_POKEMON.subscribe(Priority.HIGHEST, RaidPendingRewards::onReward);
     RaidEvents.RAID_BATTLE_END.subscribe(Priority.NORMAL, event -> {
-      if (event.isWin() && !WeeklyBossFactory.isWeekly(event.raidBoss())) {
+      if (event.isWin() && !WeeklyBossFactory.isWeekly(event.raidBoss()) && !midAdventure(event.player())) {
         com.zianblk.zianutilities.neoforge.pase.PaseApi.raidWon(event.player().getUUID(), false);
         battleExtra(event.raidBoss(), event.player().getUUID());
       }

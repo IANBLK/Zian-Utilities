@@ -531,7 +531,7 @@ public final class RaidSmokeWeekly {
         var store = new com.zianblk.zianutilities.neoforge.generation.NeoForgeGenerationStateStore(RaidsModule.server);
         store.save(com.zianblk.zianutilities.core.generation.GenerationState.Companion.all());
         check(WeeklyRuntime.ready(), "weekly raid ready");
-        check(WeeklyRuntime.crystalMode(), "crystal mode is on (Raid Dens 0.14.4 members found)");
+        check(WeeklyRuntime.crystalMode(), "crystal mode is on (Raid Dens members found)");
         check(WeeklyRuntime.fix("semana-a") == null && WeeklyRuntime.active.mode() == WeeklyConfig.Mode.DUEL, "semana-a (DUEL) pinned");
         step = 1;
       }

@@ -6,7 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Every Raid Dens member the weekly crystal and the automatic duel start use is in the real jar (0.14.4); an empty loader reports them all. */
+/** Every Raid Dens member the weekly crystal and the automatic duel start use is in the real jar; an empty loader reports them all. */
 class RaidCrystalContractTest {
     private static java.net.URLClassLoader loader() throws Exception {
         return new java.net.URLClassLoader(new java.net.URL[] {java.nio.file.Path.of(System.getProperty("zian.raiddens.jar")).toUri().toURL(), java.nio.file.Path.of(System.getProperty("zian.geckolib.jar")).toUri().toURL()}, RaidCrystalContractTest.class.getClassLoader());
