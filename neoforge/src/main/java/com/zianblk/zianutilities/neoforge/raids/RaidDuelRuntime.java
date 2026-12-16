@@ -470,7 +470,7 @@ public final class RaidDuelRuntime {
       boolean weekly = WeeklyBossFactory.isWeekly(session.boss());
       if (weekly ? !(WeeklyRuntime.ready() && WeeklyRuntime.crystalMode() && WeeklyRuntime.duelMode(session.boss())) : !(RaidsModule.active() && isDuelTier(session.boss()))) continue;
       if (BY_RAID.containsKey(session.getRaid())) continue;
-      for (ServerPlayer p : new ArrayList<>(session.getPlayers())) {
+      for (ServerPlayer p : new ArrayList<>(session.activePlayers())) {
         if (!RaidUtils.isRaidDimension(p.level()) || BY_PLAYER.containsKey(p.getUUID()) || session.hasFailed(p)) continue;
         String key = session.getRaid() + ":" + p.getUUID();
         if (AUTO_TRIED.contains(key)) continue;

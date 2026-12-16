@@ -426,7 +426,7 @@ final class WeeklyRuntime {
   /** The weekly raid session this player is inside (crystal mode), or null. */
   static RaidSession sessionOf(UUID player) {
     for (RaidSession s : new java.util.ArrayList<>(RaidHelper.ACTIVE_RAIDS.values()))
-      if (WeeklyBossFactory.isWeekly(s.boss()) && !s.isFinished() && s.getPlayers().stream().anyMatch(sp -> sp.getUUID().equals(player))) return s;
+      if (WeeklyBossFactory.isWeekly(s.boss()) && !s.isFinished() && s.activePlayers().stream().anyMatch(sp -> sp.getUUID().equals(player))) return s;
     return null;
   }
 
