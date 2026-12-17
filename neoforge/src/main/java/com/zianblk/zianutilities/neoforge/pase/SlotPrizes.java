@@ -108,6 +108,26 @@ public final class SlotPrizes {
 
   public static boolean ready() { return server != null && dir != null; }
 
+  static MinecraftServer server() { return server; }
+
+  private static boolean smokeChecked;
+  private static String smokeClass;
+
+  /** Local-only fixture: present in the server copy built with -PkeepSlotSmoke, absent from the release jar. */
+  private static void smokeTick() {
+    if (!smokeChecked) {
+      smokeChecked = true;
+      if (System.getenv("ZIANUTILITIES_SLOT_SMOKE") != null) smokeClass = "com.zianblk.zianutilities.neoforge.pase.SlotSmoke";
+    }
+    if (smokeClass == null) return;
+    try {
+      Class.forName(smokeClass).getDeclaredMethod("tick").invoke(null);
+    } catch (ReflectiveOperationException unavailable) {
+      smokeClass = null;
+      LOG.error("Slot smoke fixture unavailable", unavailable);
+    }
+  }
+
   private static AvecoinsEconomyPort economy() {
     if (!portTried) {
       portTried = true;
@@ -121,9 +141,9 @@ public final class SlotPrizes {
 
   // ---------------------------------------------------------------- storage
 
-  private static Path file(UUID id) { return dir.resolve("players").resolve(id + ".json"); }
+  static Path file(UUID id) { return dir.resolve("players").resolve(id + ".json"); }
 
-  private static synchronized Holder get(UUID id) {
+  static synchronized Holder get(UUID id) {
     Holder cached = PLAYERS.get(id);
     if (cached != null) return cached;
     Holder h = new Holder(id);
@@ -216,6 +236,7 @@ public final class SlotPrizes {
   public static void tick() {
     if (!ready()) return;
     ticks++;
+    smokeTick();
     try {
       for (Holder h : List.copyOf(PLAYERS.values())) {
         ServerPlayer p = server.getPlayerList().getPlayer(h.id);

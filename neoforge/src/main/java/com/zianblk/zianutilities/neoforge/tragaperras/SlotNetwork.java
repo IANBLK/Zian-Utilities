@@ -152,7 +152,7 @@ public final class SlotNetwork {
   // ---------------------------------------------------------------- server side
 
   /** The machine at {@code pos} if the player may touch it: chunk loaded in the player's dimension and within 6 blocks. Null otherwise; no block entity is read before that. */
-  static SlotMachineBlockEntity machine(ServerPlayer p, BlockPos pos) {
+  public static SlotMachineBlockEntity machine(ServerPlayer p, BlockPos pos) {
     ServerLevel level = p.serverLevel();
     if (!level.isInWorldBounds(pos) || !level.hasChunkAt(pos)) return null;
     if (p.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > MAX_DISTANCE_SQ) return null;
