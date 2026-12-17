@@ -1935,5 +1935,13 @@
   "zianutilities.tragaperras.err.no_loss_row_mode": "Perfil «%s»: añade una fila «Sin premio» con peso mayor que 0, o cambia el modo a «Siempre premia» si cada tirada debe dar premio",
   "zianutilities.tragaperras.editor.mode_can_lose": "Modo: Puede perder",
   "zianutilities.tragaperras.editor.mode_always": "Modo: Siempre premia",
-  "zianutilities.tragaperras.editor.mode_tip": "Puede perder: la tabla lleva una fila «Sin premio» y la tirada puede no dar nada. Siempre premia: sin esa fila, cada tirada da uno de los premios según su peso. Al cambiar se quita o se añade la fila «Sin premio»."
+  "zianutilities.tragaperras.editor.mode_tip": "Puede perder: la tabla lleva una fila «Sin premio» y la tirada puede no dar nada. Siempre premia: sin esa fila, cada tirada da uno de los premios según su peso. Al cambiar se quita o se añade la fila «Sin premio».",
+  "zianutilities.tragaperras.editor.pick": "Desde el inventario",
+  "zianutilities.tragaperras.editor.pick_done": "Ver la tabla",
+  "zianutilities.tragaperras.editor.pick_tip": "Muestra tu inventario: cada clic en un objeto lo añade como premio con la cantidad del montón (clic derecho: cantidad 1). Pulsa «Ver la tabla» para ajustar símbolos y pesos.",
+  "zianutilities.tragaperras.editor.pick_help": "Clic en un objeto: se añade como premio con su cantidad. Clic derecho: cantidad 1.",
+  "zianutilities.tragaperras.editor.pick_rows": "Filas en la tabla: %s de %s",
+  "zianutilities.tragaperras.editor.pick_full": "La tabla ya tiene %s filas, el máximo.",
+  "zianutilities.tragaperras.editor.pick_added": "Añadido: %s ×%s",
+  "zianutilities.tragaperras.editor.pick_plain": "(solo se guarda el tipo de objeto: sin encantamientos ni nombre propio)"
 }

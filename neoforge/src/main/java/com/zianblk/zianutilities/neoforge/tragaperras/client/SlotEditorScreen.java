@@ -52,7 +52,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
   private BlockPos pos = BlockPos.ZERO;
   private boolean hasMachine;
   private String assigned = "", notice = "", closedProblem = "", discardArmed = "";
-  private boolean ok = true, dirty, confirmDelete, selectNew;
+  private boolean ok = true, dirty, confirmDelete, selectNew, picking;
   private int offset;
   private Btn saveBtn, assignBtn;
 
@@ -243,7 +243,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     btn(x + 110, oy + 84, 130, draft.always ? Tr.s("zianutilities.tragaperras.editor.mode_always", "Modo: Siempre premia") : Tr.s("zianutilities.tragaperras.editor.mode_can_lose", "Modo: Puede perder"),
         tip("zianutilities.tragaperras.editor.mode_tip", "Puede perder: la tabla lleva una fila «Sin premio» y la tirada puede no dar nada. Siempre premia: sin esa fila, cada tirada da uno de los premios según su peso. Al cambiar se quita o se añade la fila «Sin premio»."), this::toggleMode);
     int tableY = oy + 106;
-    for (int n = 0; n < ROWS; n++) {
+    for (int n = 0; n < ROWS && !picking; n++) {
       int index = offset + n;
       if (index >= draft.rows.size()) break;
       Row r = draft.rows.get(index);
@@ -262,9 +262,9 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     }
     int listY = tableY + ROWS * ROW_H + 2;
     Btn up = btn(x, listY, 20, "▲", tip("zianutilities.tragaperras.editor.up_tip", "Filas anteriores."), () -> { offset = Math.max(0, offset - 1); rebuildWidgets(); });
-    up.active = offset > 0;
+    up.active = offset > 0 && !picking;
     Btn down = btn(x + 24, listY, 20, "▼", tip("zianutilities.tragaperras.editor.down_tip", "Filas siguientes."), () -> { offset++; rebuildWidgets(); });
-    down.active = offset + ROWS < draft.rows.size();
+    down.active = offset + ROWS < draft.rows.size() && !picking;
     Btn add = btn(x + 50, listY, 90, Tr.s("zianutilities.tragaperras.editor.add_row", "+ Fila"), tip("zianutilities.tragaperras.editor.add_row_tip", "Añade una fila a la tabla de premios (hasta 24)."), () -> {
       Row r = new Row();
       r.type = 1;
@@ -274,7 +274,10 @@ public final class SlotEditorScreen extends ResponsiveScreen {
       dirty = true;
       rebuildWidgets();
     });
-    add.active = draft.rows.size() < SlotConfig.MAX_PRIZES;
+    add.active = draft.rows.size() < SlotConfig.MAX_PRIZES && !picking;
+    btn(x + 146, listY, 130, picking ? Tr.s("zianutilities.tragaperras.editor.pick_done", "Ver la tabla") : Tr.s("zianutilities.tragaperras.editor.pick", "Desde el inventario"),
+        tip("zianutilities.tragaperras.editor.pick_tip", "Muestra tu inventario: cada clic en un objeto lo añade como premio con la cantidad del montón (clic derecho: cantidad 1). Pulsa «Ver la tabla» para ajustar símbolos y pesos."),
+        () -> { picking = !picking; offset = Math.max(0, draft.rows.size() - ROWS); rebuildWidgets(); });
     /* bottom bar */
     int by = oy + H - 28;
     Btn save = addRenderableWidget(new Btn(ox + 10, by, 80, 18, Tr.s("zianutilities.tragaperras.editor.save", "Guardar"), tip("zianutilities.tragaperras.editor.save_tip",
@@ -294,6 +297,69 @@ public final class SlotEditorScreen extends ResponsiveScreen {
         tip("zianutilities.tragaperras.editor.assign_tip", "Asigna el perfil guardado a la máquina que estás mirando (a menos de 6 bloques). Abre el editor con Mayús + clic derecho sobre ella."), () -> send(SlotNetwork.ASSIGN, draft.id));
     assign.active = hasMachine && !dirty && config.profile(draft.id) != null;
     assignBtn = assign;
+  }
+
+  // ---------------------------------------------------------------- inventory picker
+
+  private static final int SLOT = 20;
+
+  /** Top-left of inventory slot {@code i} (0-8 hotbar, drawn last with a gap; 9-35 main inventory). */
+  private int[] slotAt(int i) {
+    int ox = (width - W) / 2, oy = (height - H) / 2, gx = ox + 142 + 10, gy = oy + 106 + 22;
+    return i < 9 ? new int[] {gx + i * SLOT, gy + 3 * SLOT + 6} : new int[] {gx + (i - 9) % 9 * SLOT, gy + (i - 9) / 9 * SLOT};
+  }
+
+  private int slotUnder(double mx, double my) {
+    for (int i = 0; i < 36; i++) {
+      int[] at = slotAt(i);
+      if (mx >= at[0] && mx < at[0] + SLOT - 2 && my >= at[1] && my < at[1] + SLOT - 2) return i;
+    }
+    return -1;
+  }
+
+  @Override
+  protected boolean canvasMouseClicked(double mx, double my, int button) {
+    var player = Minecraft.getInstance().player;
+    int i = picking && draft != null && player != null ? slotUnder(mx, my) : -1;
+    if (i < 0 || player.getInventory().items.get(i).isEmpty()) return super.canvasMouseClicked(mx, my, button);
+    var stack = player.getInventory().items.get(i);
+    if (draft.rows.size() >= SlotConfig.MAX_PRIZES) {
+      notice = Tr.s("zianutilities.tragaperras.editor.pick_full", "La tabla ya tiene %s filas, el máximo.", SlotConfig.MAX_PRIZES);
+      ok = false;
+      return true;
+    }
+    Row r = new Row();
+    r.type = 1;
+    r.symbol = (int) draft.rows.stream().filter(x -> x.type != 0).count() % SYMBOL_ES.length;
+    r.a = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+    r.b = String.valueOf(button == 1 ? 1 : stack.getCount());
+    draft.rows.add(r);
+    notice = Tr.s("zianutilities.tragaperras.editor.pick_added", "Añadido: %s ×%s", stack.getHoverName().getString(), r.b)
+        + (stack.getComponentsPatch().isEmpty() ? "" : " " + Tr.s("zianutilities.tragaperras.editor.pick_plain", "(solo se guarda el tipo de objeto: sin encantamientos ni nombre propio)"));
+    ok = true;
+    markDirty();
+    return true;
+  }
+
+  private void renderPicker(GuiGraphics g, int mouseX, int mouseY) {
+    var player = Minecraft.getInstance().player;
+    int ox = (width - W) / 2, oy = (height - H) / 2;
+    int tx = ox + 152 + 9 * SLOT + 12, ty = oy + 128;
+    g.drawString(font, Tr.s("zianutilities.tragaperras.editor.pick_rows", "Filas en la tabla: %s de %s", draft.rows.size(), SlotConfig.MAX_PRIZES), tx, ty, ZianTheme.GOLD_TEXT, false);
+    for (var line : font.split(Component.literal(Tr.s("zianutilities.tragaperras.editor.pick_help", "Clic en un objeto: se añade como premio con su cantidad. Clic derecho: cantidad 1.")), ox + W - 10 - tx))
+      g.drawString(font, line, tx, ty += 12, ZianTheme.TEXT_MUTED, false);
+    if (player == null) return;
+    int hover = slotUnder(mouseX, mouseY);
+    for (int i = 0; i < 36; i++) {
+      int[] at = slotAt(i);
+      var stack = player.getInventory().items.get(i);
+      g.fill(at[0], at[1], at[0] + SLOT - 2, at[1] + SLOT - 2, i == hover && !stack.isEmpty() ? ZianTheme.BUTTON_HOVER : ZianTheme.BUTTON);
+      g.renderOutline(at[0], at[1], SLOT - 2, SLOT - 2, i == hover && !stack.isEmpty() ? ZianTheme.GOLD : ZianTheme.GOLD_DARK);
+      if (stack.isEmpty()) continue;
+      g.renderItem(stack, at[0] + 1, at[1] + 1);
+      g.renderItemDecorations(font, stack, at[0] + 1, at[1] + 1);
+    }
+    if (hover >= 0 && !player.getInventory().items.get(hover).isEmpty()) queueItemTooltip(player.getInventory().items.get(hover));
   }
 
   /** Switching the mode keeps the table valid: "always wins" drops the "no prize" rows, "can lose" adds one at the top if there is none. Unsaved until Save. */
@@ -367,11 +433,14 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     g.drawString(font, Tr.s("zianutilities.tragaperras.editor.f_price", "Precio"), x, oy + 65, ZianTheme.TEXT_MUTED, false);
     g.drawString(font, "×", x + 328, oy + 65, ZianTheme.TEXT_MUTED, false);
     g.drawString(font, Tr.s("zianutilities.tragaperras.editor.table", "Tabla de premios"), x, oy + 90, ZianTheme.GOLD_TEXT, false);
-    g.drawString(font, Tr.s("zianutilities.tragaperras.editor.h_weight", "Peso"), x + 336, oy + 90, ZianTheme.TEXT_MUTED, false);
-    g.drawString(font, "%", x + 384, oy + 90, ZianTheme.TEXT_MUTED, false);
+    if (!picking) {
+      g.drawString(font, Tr.s("zianutilities.tragaperras.editor.h_weight", "Peso"), x + 336, oy + 90, ZianTheme.TEXT_MUTED, false);
+      g.drawString(font, "%", x + 384, oy + 90, ZianTheme.TEXT_MUTED, false);
+    }
     long total = 0;
     for (Row r : draft.rows) total += Math.max(0, num(r.weight));
-    for (int n = 0; n < ROWS && offset + n < draft.rows.size(); n++) {
+    if (picking) renderPicker(g, mouseX, mouseY);
+    for (int n = 0; n < ROWS && !picking && offset + n < draft.rows.size(); n++) {
       Row r = draft.rows.get(offset + n);
       double pct = total <= 0 ? 0 : 100.0 * Math.max(0, num(r.weight)) / total;
       g.drawString(font, String.format(java.util.Locale.getDefault(), "%.1f%%", pct), x + 380, oy + 106 + n * ROW_H + 5, r.type == 0 ? ZianTheme.TEXT_MUTED : ZianTheme.GOLD_TEXT, false);

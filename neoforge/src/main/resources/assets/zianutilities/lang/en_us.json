@@ -1935,5 +1935,13 @@
   "zianutilities.tragaperras.err.no_loss_row_mode": "Profile «%s»: add a «No prize» row with a weight above 0, or switch the mode to «Always wins» if every spin must give a prize",
   "zianutilities.tragaperras.editor.mode_can_lose": "Mode: Can lose",
   "zianutilities.tragaperras.editor.mode_always": "Mode: Always wins",
-  "zianutilities.tragaperras.editor.mode_tip": "Can lose: the table has a «No prize» row and a spin may give nothing. Always wins: without that row, every spin gives one of the prizes by its weight. Switching removes or adds the «No prize» row."
+  "zianutilities.tragaperras.editor.mode_tip": "Can lose: the table has a «No prize» row and a spin may give nothing. Always wins: without that row, every spin gives one of the prizes by its weight. Switching removes or adds the «No prize» row.",
+  "zianutilities.tragaperras.editor.pick": "From inventory",
+  "zianutilities.tragaperras.editor.pick_done": "Show the table",
+  "zianutilities.tragaperras.editor.pick_tip": "Shows your inventory: each click on an item adds it as a prize with the stack size (right click: amount 1). Press «Show the table» to adjust symbols and weights.",
+  "zianutilities.tragaperras.editor.pick_help": "Click an item: it is added as a prize with its amount. Right click: amount 1.",
+  "zianutilities.tragaperras.editor.pick_rows": "Rows in the table: %s of %s",
+  "zianutilities.tragaperras.editor.pick_full": "The table already has %s rows, the maximum.",
+  "zianutilities.tragaperras.editor.pick_added": "Added: %s ×%s",
+  "zianutilities.tragaperras.editor.pick_plain": "(only the item type is saved: no enchantments or custom name)"
 }
