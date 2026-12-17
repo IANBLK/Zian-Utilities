@@ -76,12 +76,15 @@ public final class SlotRules {
       out.add(new Problem(-1, P + "cooldown", "Perfil «%s»: la espera debe estar entre %s y %s ticks", List.of(id, SlotProfile.MIN_COOLDOWN, SlotProfile.MAX_COOLDOWN)));
     if (p.prizes().isEmpty() || p.prizes().size() > SlotConfig.MAX_PRIZES)
       out.add(new Problem(-1, P + "prize_count_list", "Perfil «%s»: debe tener de 1 a %s filas de premios", List.of(id, SlotConfig.MAX_PRIZES)));
-    boolean any = false;
+    boolean any = false, loses = false;
     for (int i = 0; i < p.prizes().size(); i++) {
       Problem bad = prizeProblem(p.prizes().get(i), id, i);
       if (bad != null) out.add(bad);
       any |= p.prizes().get(i).wins();
+      loses |= !p.prizes().get(i).wins() && p.prizes().get(i).weight() > 0;
     }
+    /* A real slot machine can always lose: without a "no prize" row the spin would always win. */
+    if (!loses) out.add(new Problem(-1, P + "no_loss_row", "Perfil «%s»: debe tener una fila «Sin premio» con peso mayor que 0 (una tragaperras real siempre puede perder): añade una fila y elige el tipo «Sin premio»", List.of(id)));
     if (!any) out.add(new Problem(-1, P + "no_real_prize", "Perfil «%s»: necesita al menos un premio real además de «sin premio»", List.of(id)));
     return out;
   }
