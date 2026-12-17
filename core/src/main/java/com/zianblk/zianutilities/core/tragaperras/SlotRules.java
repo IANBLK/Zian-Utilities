@@ -83,8 +83,11 @@ public final class SlotRules {
       any |= p.prizes().get(i).wins();
       loses |= !p.prizes().get(i).wins() && p.prizes().get(i).weight() > 0;
     }
-    /* A real slot machine can always lose: without a "no prize" row the spin would always win. */
-    if (!loses) out.add(new Problem(-1, P + "no_loss_row", "Perfil «%s»: debe tener una fila «Sin premio» con peso mayor que 0 (una tragaperras real siempre puede perder): añade una fila y elige el tipo «Sin premio»", List.of(id)));
+    /* A machine marked "always wins" has no "no prize" row; any other must be able to lose. */
+    if (p.alwaysWins() && p.prizes().stream().anyMatch(z -> !z.wins()))
+      out.add(new Problem(-1, P + "always_wins_none", "Perfil «%s»: está en «Siempre premia», así que no puede tener filas «Sin premio»: quítalas o cambia el modo a «Puede perder»", List.of(id)));
+    if (!p.alwaysWins() && !loses)
+      out.add(new Problem(-1, P + "no_loss_row_mode", "Perfil «%s»: añade una fila «Sin premio» con peso mayor que 0, o cambia el modo a «Siempre premia» si cada tirada debe dar premio", List.of(id)));
     if (!any) out.add(new Problem(-1, P + "no_real_prize", "Perfil «%s»: necesita al menos un premio real además de «sin premio»", List.of(id)));
     return out;
   }

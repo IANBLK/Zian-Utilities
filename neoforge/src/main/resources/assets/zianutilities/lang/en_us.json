@@ -1930,5 +1930,10 @@
   "zianutilities.tragaperras.editor.confirm_restore": "Sure? Press again",
   "zianutilities.tragaperras.editor.restore": "Restore defaults",
   "zianutilities.tragaperras.editor.restore_tip": "Replaces the unreadable file with the default values. A copy of the current file is kept first. Asks for confirmation.",
-  "zianutilities.tragaperras.editor.closed_help": "The file config/zianutilities-tragaperras.json cannot be read. Fix it by hand, undo the last change or restore the defaults."
+  "zianutilities.tragaperras.editor.closed_help": "The file config/zianutilities-tragaperras.json cannot be read. Fix it by hand, undo the last change or restore the defaults.",
+  "zianutilities.tragaperras.err.always_wins_none": "Profile «%s»: it is set to «Always wins», so it cannot have «No prize» rows: remove them or switch the mode to «Can lose»",
+  "zianutilities.tragaperras.err.no_loss_row_mode": "Profile «%s»: add a «No prize» row with a weight above 0, or switch the mode to «Always wins» if every spin must give a prize",
+  "zianutilities.tragaperras.editor.mode_can_lose": "Mode: Can lose",
+  "zianutilities.tragaperras.editor.mode_always": "Mode: Always wins",
+  "zianutilities.tragaperras.editor.mode_tip": "Can lose: the table has a «No prize» row and a spin may give nothing. Always wins: without that row, every spin gives one of the prizes by its weight. Switching removes or adds the «No prize» row."
 }

@@ -262,7 +262,7 @@ public final class SlotNetwork {
         if (base == null) throw new LocalizedException.State("zianutilities.tragaperras.err.no_profile", "Ese perfil ya no existe");
         List<SlotProfile> list = new ArrayList<>(now.profiles());
         String id = freeId(list, a.kind() == DUPLICATE ? base.id() + "-copia" : "perfil");
-        list.add(new SlotProfile(id, a.kind() == DUPLICATE ? "Copia de " + base.name() : "Perfil " + id, base.price(), base.cooldownTicks(), base.prizes()));
+        list.add(new SlotProfile(id, a.kind() == DUPLICATE ? "Copia de " + base.name() : "Perfil " + id, base.price(), base.cooldownTicks(), base.prizes(), base.alwaysWins()));
         SlotModule.save(p, new SlotConfig(SlotConfig.FORMAT_VERSION, list), (a.kind() == DUPLICATE ? "duplicar perfil " + base.id() + " como " : "crear perfil ") + id);
       }
       case DELETE -> {

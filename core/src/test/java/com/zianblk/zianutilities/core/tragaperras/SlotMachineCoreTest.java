@@ -78,7 +78,7 @@ class SlotMachineCoreTest {
         list.add(new SlotProfile("a", "A", SlotPrice.avecoins("avecoins:goldcoin", 1), 100, List.of(ok)));
         list.add(new SlotProfile("solo-nada", "N", SlotPrice.avecoins("avecoins:goldcoin", 1), 100, List.of(SlotPrize.none(5))));
         var keys = new SlotConfig(1, list).validate().stream().map(p -> p.key().substring(p.key().lastIndexOf('.') + 1)).toList();
-        for (String k : List.of("id", "name", "price_currency", "cooldown", "weight", "dup_id", "no_real_prize", "no_loss_row")) assertTrue(keys.contains(k), k + " in " + keys);
+        for (String k : List.of("id", "name", "price_currency", "cooldown", "weight", "dup_id", "no_real_prize", "no_loss_row_mode")) assertTrue(keys.contains(k), k + " in " + keys);
         assertFalse(new SlotConfig(1, List.of()).validate().isEmpty());
     }
 
@@ -115,7 +115,15 @@ class SlotMachineCoreTest {
 
     @Test void aMachineThatCannotLoseIsRefused() {
         SlotProfile alwaysWins = profile(SlotPrice.avecoins("avecoins:goldcoin", 1), SlotPrize.item(1, SlotSymbol.SIETE, "minecraft:stick", 1));
-        assertTrue(new SlotConfig(1, List.of(alwaysWins)).validate().stream().anyMatch(p -> p.key().endsWith("no_loss_row")));
+        assertTrue(new SlotConfig(1, List.of(alwaysWins)).validate().stream().anyMatch(p -> p.key().endsWith("no_loss_row_mode")));
         assertTrue(SlotRules.profileProblems(profile(SlotPrice.avecoins("avecoins:goldcoin", 1), SlotPrize.none(1), SlotPrize.item(1, SlotSymbol.SIETE, "minecraft:stick", 1))).isEmpty());
+    }
+
+    @Test void aMachineMarkedAlwaysWinsNeedsNoLossRowAndRefusesOne() {
+        SlotPrice price = SlotPrice.avecoins("avecoins:goldcoin", 1);
+        SlotPrize stick = SlotPrize.item(1, SlotSymbol.SIETE, "minecraft:stick", 1);
+        assertTrue(SlotRules.profileProblems(new SlotProfile("a", "A", price, 100, List.of(stick), true)).isEmpty());
+        assertTrue(SlotRules.profileProblems(new SlotProfile("a", "A", price, 100, List.of(SlotPrize.none(1), stick), true)).stream().anyMatch(p -> p.key().endsWith("always_wins_none")));
+        assertTrue(new SlotProfile("a", "A", price, 100, List.of(stick), true).withPrizes(List.of(stick)).alwaysWins());
     }
 }

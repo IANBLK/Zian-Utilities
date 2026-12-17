@@ -1,6 +1,7 @@
 package com.zianblk.zianutilities.neoforge.tragaperras;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -12,7 +13,7 @@ class SlotJsonTest {
     @Test void defaultsRoundTrip() {
         SlotConfig defaults = SlotConfig.defaults();
         assertEquals(defaults, SlotJson.parse(SlotJson.write(defaults)));
-        assertTrue(SlotJson.write(defaults).contains("\"formatVersion\": 1"));
+        assertTrue(SlotJson.write(defaults).contains("\"formatVersion\": 2"));
     }
 
     @Test void everyKindOfPrizeRoundTrips() {
@@ -23,7 +24,7 @@ class SlotJsonTest {
 
     @Test void aFileWithoutVersionOrFromTheFutureIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> SlotJson.parse("{\"profiles\":[]}"));
-        assertThrows(SlotJson.FutureVersion.class, () -> SlotJson.parse("{\"formatVersion\":2,\"profiles\":[]}"));
+        assertThrows(SlotJson.FutureVersion.class, () -> SlotJson.parse("{\"formatVersion\":3,\"profiles\":[]}"));
         assertThrows(IllegalArgumentException.class, () -> SlotJson.parse("{\"formatVersion\":0,\"profiles\":[]}"));
     }
 
@@ -34,6 +35,14 @@ class SlotJsonTest {
         assertThrows(IllegalArgumentException.class, () -> SlotJson.parse(String.format(base, price, "{\"type\":\"command\",\"weight\":1,\"symbol\":\"siete\"}")));
         assertThrows(IllegalArgumentException.class, () -> SlotJson.parse(String.format(base, price, "{\"type\":\"item\",\"weight\":1,\"symbol\":\"fresa\",\"item\":\"minecraft:stick\",\"count\":1}")));
         assertEquals(1, SlotJson.parse(String.format(base, price, "{\"type\":\"none\",\"weight\":1,\"extra\":true}")).profiles().size());
+    }
+
+    @Test void aVersion1FileLoadsAsMachinesThatCanLoseAndAlwaysWinsRoundTrips() {
+        String v1 = "{\"formatVersion\":1,\"profiles\":[{\"id\":\"a\",\"name\":\"A\",\"price\":{\"type\":\"item\",\"item\":\"minecraft:emerald\",\"amount\":1},\"cooldownTicks\":100,\"prizes\":[{\"type\":\"none\",\"weight\":1}]}]}";
+        assertFalse(SlotJson.parse(v1).profiles().get(0).alwaysWins());
+        var always = new com.zianblk.zianutilities.core.tragaperras.SlotProfile("b", "B", com.zianblk.zianutilities.core.tragaperras.SlotPrice.item("minecraft:emerald", 1), 100,
+            java.util.List.of(SlotPrize.item(1, com.zianblk.zianutilities.core.tragaperras.SlotSymbol.SIETE, "minecraft:stick", 1)), true);
+        assertEquals(always, SlotJson.profile(SlotJson.toJson(always)));
     }
 
     @Test void aFileWithoutPriceDoesNotLoad() {

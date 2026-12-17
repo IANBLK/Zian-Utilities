@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Reads and writes config/zianutilities-tragaperras.json (formatVersion 1). A file that is not valid JSON, has no formatVersion, comes from a newer
+ * Reads and writes config/zianutilities-tragaperras.json (formatVersion 2; 1 is read as every profile able to lose, the only kind it had). A file that is not valid JSON, has no formatVersion, comes from a newer
  * version or has an unknown type throws: the module then stays closed and the file is never touched.
  */
 public final class SlotJson {
@@ -49,7 +49,8 @@ public final class SlotJson {
   public static SlotProfile profile(JsonObject o) {
     List<SlotPrize> prizes = new ArrayList<>();
     for (JsonElement e : o.getAsJsonArray("prizes")) prizes.add(prize(e.getAsJsonObject()));
-    return new SlotProfile(o.get("id").getAsString(), o.get("name").getAsString(), price(o.getAsJsonObject("price")), o.get("cooldownTicks").getAsInt(), prizes);
+    return new SlotProfile(o.get("id").getAsString(), o.get("name").getAsString(), price(o.getAsJsonObject("price")), o.get("cooldownTicks").getAsInt(), prizes,
+        o.has("alwaysWins") && o.get("alwaysWins").getAsBoolean());
   }
 
   public static JsonObject toJson(SlotProfile p) {
@@ -58,6 +59,7 @@ public final class SlotJson {
     o.addProperty("name", p.name());
     o.add("price", toJson(p.price()));
     o.addProperty("cooldownTicks", p.cooldownTicks());
+    o.addProperty("alwaysWins", p.alwaysWins());
     JsonArray list = new JsonArray();
     for (SlotPrize z : p.prizes()) list.add(toJson(z));
     o.add("prizes", list);

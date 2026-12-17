@@ -42,7 +42,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
 
   private static final class Draft {
     String id = "", name = "";
-    boolean coins = true;
+    boolean coins = true, always;
     String priceId = "", priceAmount = "1", cooldown = "100";
     final List<Row> rows = new ArrayList<>();
   }
@@ -103,6 +103,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     d.priceId = d.coins ? p.price().currency() : p.price().item();
     d.priceAmount = String.valueOf(p.price().amount());
     d.cooldown = String.valueOf(p.cooldownTicks());
+    d.always = p.alwaysWins();
     for (SlotPrize z : p.prizes()) {
       Row r = new Row();
       r.weight = String.valueOf(z.weight());
@@ -140,7 +141,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     }
     int amount = (int) Math.max(0, Math.min(Integer.MAX_VALUE, num(draft.priceAmount)));
     SlotPrice price = draft.coins ? SlotPrice.avecoins(draft.priceId.trim(), amount) : SlotPrice.item(draft.priceId.trim(), amount);
-    return new SlotProfile(draft.id, draft.name.trim(), price, (int) Math.max(0, Math.min(Integer.MAX_VALUE, num(draft.cooldown))), prizes);
+    return new SlotProfile(draft.id, draft.name.trim(), price, (int) Math.max(0, Math.min(Integer.MAX_VALUE, num(draft.cooldown))), prizes, draft.always);
   }
 
   // ---------------------------------------------------------------- widgets
@@ -239,6 +240,8 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     if (!draft.coins) btn(x + 292, oy + 60, 16, "✋", tip("zianutilities.tragaperras.editor.hand_tip", "Usa el objeto que llevas en la mano."), () -> { String held = held(); if (!held.isEmpty()) { draft.priceId = held; dirty = true; rebuildWidgets(); } });
     addRenderableWidget(new Box(x + 340, oy + 60, 50, draft.priceAmount, 6, tip("zianutilities.tragaperras.editor.price_amount_tip", "Cuántas unidades cuesta cada tirada (de 1 a 100.000)."), t -> draft.priceAmount = t));
     /* table */
+    btn(x + 110, oy + 84, 130, draft.always ? Tr.s("zianutilities.tragaperras.editor.mode_always", "Modo: Siempre premia") : Tr.s("zianutilities.tragaperras.editor.mode_can_lose", "Modo: Puede perder"),
+        tip("zianutilities.tragaperras.editor.mode_tip", "Puede perder: la tabla lleva una fila «Sin premio» y la tirada puede no dar nada. Siempre premia: sin esa fila, cada tirada da uno de los premios según su peso. Al cambiar se quita o se añade la fila «Sin premio»."), this::toggleMode);
     int tableY = oy + 106;
     for (int n = 0; n < ROWS; n++) {
       int index = offset + n;
@@ -246,7 +249,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
       Row r = draft.rows.get(index);
       int y = tableY + n * ROW_H;
       btn(x, y, 78, typeLabel(r.type), tip("zianutilities.tragaperras.editor.type_tip",
-          "Tipo de premio de la fila: Sin premio (la tirada no da nada), Objeto, AveCoins o Pokémon (siempre por la entrega segura)."), () -> { r.type = (r.type + 1) % TYPE_ES.length; r.a = ""; r.b = r.type == 3 || r.type == 4 ? "20" : "1"; dirty = true; rebuildWidgets(); });
+          "Tipo de premio de la fila: Sin premio (la tirada no da nada), Objeto, AveCoins o Pokémon (siempre por la entrega segura)."), () -> { r.type = (r.type + 1) % TYPE_ES.length; if (draft.always && r.type == 0) r.type = 1; r.a = ""; r.b = r.type == 3 || r.type == 4 ? "20" : "1"; dirty = true; rebuildWidgets(); });
       Btn symbol = btn(x + 82, y, 54, r.type == 0 ? "—" : symbolName(r.symbol), tip("zianutilities.tragaperras.editor.symbol_tip", "Símbolo que sale en los tres rodillos cuando esta fila gana. Al perder, los rodillos salen mezclados."), () -> { r.symbol = (r.symbol + 1) % SYMBOL_ES.length; dirty = true; rebuildWidgets(); });
       symbol.active = r.type != 0;
       if (r.type != 0) {
@@ -291,6 +294,20 @@ public final class SlotEditorScreen extends ResponsiveScreen {
         tip("zianutilities.tragaperras.editor.assign_tip", "Asigna el perfil guardado a la máquina que estás mirando (a menos de 6 bloques). Abre el editor con Mayús + clic derecho sobre ella."), () -> send(SlotNetwork.ASSIGN, draft.id));
     assign.active = hasMachine && !dirty && config.profile(draft.id) != null;
     assignBtn = assign;
+  }
+
+  /** Switching the mode keeps the table valid: "always wins" drops the "no prize" rows, "can lose" adds one at the top if there is none. Unsaved until Save. */
+  private void toggleMode() {
+    draft.always = !draft.always;
+    if (draft.always) draft.rows.removeIf(r -> r.type == 0);
+    else if (draft.rows.stream().noneMatch(r -> r.type == 0)) {
+      Row none = new Row();
+      none.weight = "50";
+      draft.rows.add(0, none);
+    }
+    offset = 0;
+    dirty = true;
+    rebuildWidgets();
   }
 
   private static String held() {

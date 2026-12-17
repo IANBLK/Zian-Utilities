@@ -8,7 +8,7 @@ import java.util.Set;
 
 /** The whole file config/zianutilities-tragaperras.json: the list of profiles. */
 public record SlotConfig(int formatVersion, List<SlotProfile> profiles) {
-  public static final int FORMAT_VERSION = 1;
+  public static final int FORMAT_VERSION = 2;
   public static final int MAX_PROFILES = 16, MAX_PRIZES = 24;
   public static final String DEFAULT_CURRENCY = "avecoins:goldcoin";
 

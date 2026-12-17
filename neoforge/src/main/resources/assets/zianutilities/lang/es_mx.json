@@ -1930,5 +1930,10 @@
   "zianutilities.tragaperras.editor.closed_help": "El archivo config/zianutilities-tragaperras.json no se puede leer. Arréglalo a mano, deshaz el último cambio o restaura los valores por defecto.",
   "zianutilities.tragaperras.alert.recovered": "Tragaperras: tras una caída, una tirada de %s quedó con el cobro incierto y ese jugador no puede girar. Revísalo con /ZianUtilities tragaperras revisar.",
   "zianutilities.tragaperras.alert.corrupt": "Tragaperras: el archivo del jugador %s no se puede leer; ese jugador no puede girar y el archivo no se toca. Mira el log del servidor.",
-  "zianutilities.tragaperras.err.no_loss_row": "Perfil «%s»: debe tener una fila «Sin premio» con peso mayor que 0 (una tragaperras real siempre puede perder): añade una fila y elige el tipo «Sin premio»"
+  "zianutilities.tragaperras.err.no_loss_row": "Perfil «%s»: debe tener una fila «Sin premio» con peso mayor que 0 (una tragaperras real siempre puede perder): añade una fila y elige el tipo «Sin premio»",
+  "zianutilities.tragaperras.err.always_wins_none": "Perfil «%s»: está en «Siempre premia», así que no puede tener filas «Sin premio»: quítalas o cambia el modo a «Puede perder»",
+  "zianutilities.tragaperras.err.no_loss_row_mode": "Perfil «%s»: añade una fila «Sin premio» con peso mayor que 0, o cambia el modo a «Siempre premia» si cada tirada debe dar premio",
+  "zianutilities.tragaperras.editor.mode_can_lose": "Modo: Puede perder",
+  "zianutilities.tragaperras.editor.mode_always": "Modo: Siempre premia",
+  "zianutilities.tragaperras.editor.mode_tip": "Puede perder: la tabla lleva una fila «Sin premio» y la tirada puede no dar nada. Siempre premia: sin esa fila, cada tirada da uno de los premios según su peso. Al cambiar se quita o se añade la fila «Sin premio»."
 }
