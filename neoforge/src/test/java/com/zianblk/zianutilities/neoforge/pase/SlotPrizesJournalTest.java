@@ -47,4 +47,30 @@ class SlotPrizesJournalTest {
         SlotPrizes.Holder h = new SlotPrizes.Holder(UUID.randomUUID());
         assertThrows(IllegalArgumentException.class, () -> SlotPrizes.read(new SlotPrizes.Holder(UUID.randomUUID()), SlotPrizes.write(h)));
     }
+
+    @Test void anUnbuildablePrizeThrowsBeforeThePaymentIsMarkedPaid() {
+        SlotLedger ledger = new SlotLedger();
+        var bad = ledger.begin(UUID.randomUUID(), "basica", SlotPrice.avecoins("avecoins:goldcoin", 1), SlotPrize.pokemon(1, SlotSymbol.SIETE, "cobblemon:pikachu", 0, false), 1);
+        assertThrows(RuntimeException.class, () -> SlotPrizes.buildPrize(bad));
+        assertEquals(SlotLedger.Phase.DEBIT_PENDING, bad.phase);
+    }
+
+    @Test void deliveredSlotPrizesAreCappedButPendingOnesNeverDropped() {
+        java.util.Map<String, Prize> prizes = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < 150; i++) {
+            Prize z = new Prize("tragaperras-basica", Prize.Track.FREE, 1, "k" + i, PaseReward.item("minecraft:stick", 1, null).withId("k" + i));
+            z.state = Prize.State.DELIVERED;
+            z.updated = 1000 + i;
+            prizes.put(z.id, z);
+        }
+        for (Prize.State state : new Prize.State[] {Prize.State.PENDING, Prize.State.UNCERTAIN, Prize.State.DELIVERING}) {
+            Prize z = new Prize("tragaperras-basica", Prize.Track.FREE, 1, "p" + state, PaseReward.item("minecraft:stick", 1, null).withId("p" + state));
+            z.state = state;
+            prizes.put(z.id, z);
+        }
+        SlotPrizes.pruneDelivered(prizes, 2000);
+        assertEquals(SlotPrizes.KEEP_DELIVERED + 3, prizes.size());
+        assertTrue(prizes.containsKey("tragaperras-basica|free|1|kk149".replace("kk", "k")), "the newest stays");
+        assertTrue(!prizes.containsKey("tragaperras-basica|free|1|k0"), "the oldest goes");
+    }
 }

@@ -355,8 +355,19 @@ public final class SlotPrizes {
       return Spin.fail(paid);
     }
     h.ledger.lastSpinTick = now;
+    /* The prize is built BEFORE the spin counts as paid: if it cannot be built the payment stays open for an admin, never PAID without its prize. */
+    Prize built = null;
+    if (prize.wins()) {
+      try {
+        built = buildPrize(entry);
+      } catch (RuntimeException | LinkageError failure) {
+        uncertain(player, entry, "PRIZE_BUILD " + failure);
+        trySave(h);
+        return Spin.fail(Status.UNCERTAIN);
+      }
+    }
     entry.phase = SlotLedger.Phase.PAID;
-    if (prize.wins()) createPrize(h, entry);
+    if (built != null) addPrize(h, built);
     h.journal.dirty = true;
     if (!trySave(h))
       LOG.error("[ZIAN-AUDIT] action=slot_spin player={} operation={} result=PAID_NOT_SAVED: cobrado pero el diario no se pudo escribir; el premio no se entrega hasta que se guarde (si el servidor cae queda por revisar)", player.getUUID(), id);
@@ -371,12 +382,31 @@ public final class SlotPrizes {
   private static String price(SlotPrice p) { return p.kind() == SlotPrice.Kind.AVECOINS ? p.currency() : p.item(); }
 
   /** The prize of a paid spin goes to the journal with the spin id as its key, so the same spin can never create two. */
-  private static void createPrize(Holder h, SlotLedger.Entry e) {
+  static Prize buildPrize(SlotLedger.Entry e) {
     String key = e.id.toString();
     Prize z = new Prize(CalendarEngine.SLOT_PREFIX + e.profileId, Prize.Track.FREE, 1, key, SlotChecks.reward(e.prize).withId(key));
     z.updated = PaseModule.CLOCK.millis();
-    h.journal.prizes.values().removeIf(old -> old.state == Prize.State.DELIVERED && z.updated - old.updated > KEEP_DELIVERED_MILLIS);
+    return z;
+  }
+
+  static void addPrize(Holder h, Prize z) {
     h.journal.prizes.putIfAbsent(z.id, z);
+    pruneDelivered(h.journal.prizes, z.updated);
+  }
+
+  /** Most delivered slot prizes kept in a journal (the oldest go first), on top of the age limit. Pending, delivering and uncertain prizes are never removed. */
+  static final int KEEP_DELIVERED = 100;
+
+  static void pruneDelivered(java.util.Map<String, Prize> prizes, long now) {
+    prizes.values().removeIf(old -> old.state == Prize.State.DELIVERED && now - old.updated > KEEP_DELIVERED_MILLIS);
+    long delivered = prizes.values().stream().filter(old -> old.state == Prize.State.DELIVERED && old.seasonId.startsWith(CalendarEngine.SLOT_PREFIX)).count();
+    for (var it = prizes.values().iterator(); it.hasNext() && delivered > KEEP_DELIVERED; ) {
+      Prize old = it.next();
+      if (old.state == Prize.State.DELIVERED && old.seasonId.startsWith(CalendarEngine.SLOT_PREFIX)) {
+        it.remove();
+        delivered--;
+      }
+    }
   }
 
   private static boolean canPay(ServerPlayer player, SlotPrice price) {
@@ -429,9 +459,10 @@ public final class SlotPrizes {
     if (h.journal.locked) throw new LocalizedException.State("zianutilities.tragaperras.err.locked_journal", "El diario de ese jugador no se puede leer");
     SlotLedger.Entry e = h.ledger.find(spin);
     if (e == null || !e.open()) throw new LocalizedException.State("zianutilities.tragaperras.err.no_open_spin", "No hay una tirada abierta con ese id");
+    Prize built = charged && e.prize.wins() ? buildPrize(e) : null;
     e.phase = charged ? SlotLedger.Phase.PAID : SlotLedger.Phase.REJECTED;
     e.reason = charged ? "operator_confirmed_charged" : "operator_confirmed_not_charged";
-    if (charged && e.prize.wins()) createPrize(h, e);
+    if (built != null) addPrize(h, built);
     h.journal.dirty = true;
     save(h);
     LOG.info("[ZIAN-AUDIT] action=slot_resolve admin={} player={} operation={} charged={} evidence={}", admin, player, spin, charged, note);
