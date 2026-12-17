@@ -395,6 +395,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     }
     draft = fromProfile(p);
     dirty = false;
+    picking = false;
     ok = true;
     notice = "";
     discardArmed = "";
