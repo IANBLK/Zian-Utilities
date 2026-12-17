@@ -73,4 +73,15 @@ class SlotPrizesJournalTest {
         assertTrue(prizes.containsKey("tragaperras-basica|free|1|kk149".replace("kk", "k")), "the newest stays");
         assertTrue(!prizes.containsKey("tragaperras-basica|free|1|k0"), "the oldest goes");
     }
+
+    @Test void theWaitIsSavedAndAnOldFileWithoutItStillReads() {
+        SlotPrizes.Holder h = new SlotPrizes.Holder(UUID.randomUUID());
+        h.ledger.lastSpinMillis = 123_456;
+        SlotPrizes.Holder after = new SlotPrizes.Holder(h.id);
+        SlotPrizes.read(after, SlotPrizes.write(h));
+        assertEquals(123_456, after.ledger.lastSpinMillis);
+        SlotPrizes.Holder old = new SlotPrizes.Holder(h.id);
+        SlotPrizes.read(old, SlotPrizes.write(h).replaceAll("\"lastSpinMillis\":\\d+,?", ""));
+        assertEquals(0, old.ledger.lastSpinMillis);
+    }
 }

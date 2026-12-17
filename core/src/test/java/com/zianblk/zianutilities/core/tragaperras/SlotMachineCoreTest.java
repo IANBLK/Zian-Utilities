@@ -102,4 +102,14 @@ class SlotMachineCoreTest {
         assertEquals(SlotLedger.KEEP_CLOSED + 1, ledger.entries().size());
         assertTrue(ledger.entries().contains(open));
     }
+
+    @Test void theWaitSurvivesAsWallClockTime() {
+        SlotLedger ledger = new SlotLedger();
+        assertEquals(0, ledger.waitTicks(10_000, 100));
+        ledger.lastSpinMillis = 10_000;
+        assertEquals(100, ledger.waitTicks(10_000, 100));
+        assertEquals(50, ledger.waitTicks(12_500, 100));
+        assertEquals(0, ledger.waitTicks(15_000, 100));
+        assertEquals(0, ledger.waitTicks(5_000, 100), "a clock that went back never blocks");
+    }
 }

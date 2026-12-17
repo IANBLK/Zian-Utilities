@@ -154,11 +154,13 @@ public final class SlotPrizes {
       if (h.ledger.recover() > 0) {
         h.journal.dirty = true;
         LOG.error("[ZIAN-AUDIT] action=slot_recover player={} result=DEBIT_UNCERTAIN: un cobro quedó a medias por una caída; el jugador no puede girar hasta que un admin lo resuelva", id);
+        OpAlerts.alert(server, "admin.tragaperras", Tr.c("zianutilities.tragaperras.alert.recovered", "Tragaperras: tras una caída, una tirada de %s quedó con el cobro incierto y ese jugador no puede girar. Revísalo con /ZianUtilities tragaperras revisar.", id.toString()));
       }
     } catch (IOException | RuntimeException bad) {
       LOG.error("El archivo de la tragaperras de {} no se puede leer; ese jugador no puede girar y el archivo no se toca: {}", id, bad.toString());
       h = new Holder(id);
       h.journal.locked = true;
+      OpAlerts.alert(server, "admin.tragaperras", Tr.c("zianutilities.tragaperras.alert.corrupt", "Tragaperras: el archivo del jugador %s no se puede leer; ese jugador no puede girar y el archivo no se toca. Mira el log del servidor.", id.toString()));
     }
     PLAYERS.put(id, h);
     return h;
@@ -177,6 +179,8 @@ public final class SlotPrizes {
         entry.phase = SlotLedger.Phase.valueOf(j.get("phase").getAsString());
         entry.reason = j.has("reason") ? j.get("reason").getAsString() : "";
       }
+    /* Files written before the wait was saved have no lastSpinMillis: no wait pending. */
+    h.ledger.lastSpinMillis = o.has("lastSpinMillis") ? Math.max(0, o.get("lastSpinMillis").getAsLong()) : 0;
     h.journal = PaseStateJson.readPlayer(o.get("journal").toString(), h.id);
   }
 
@@ -196,6 +200,7 @@ public final class SlotPrizes {
       ledger.add(j);
     }
     o.add("ledger", ledger);
+    o.addProperty("lastSpinMillis", h.ledger.lastSpinMillis);
     o.add("journal", JsonParser.parseString(PaseStateJson.writePlayer(h.journal)));
     return new GsonBuilder().disableHtmlEscaping().create().toJson(o) + "\n";
   }
@@ -319,8 +324,8 @@ public final class SlotPrizes {
     if (h.journal.locked) return Spin.fail(Status.LOCKED);
     if (h.ledger.blocked()) return Spin.fail(Status.BLOCKED);
     if (now < h.busyUntil) return Spin.fail(Status.BUSY);
-    long since = now - h.ledger.lastSpinTick;
-    if (since < profile.cooldownTicks()) return new Spin(Status.COOLDOWN, profile.cooldownTicks() - since, null, null);
+    long wait = h.ledger.waitTicks(System.currentTimeMillis(), profile.cooldownTicks());
+    if (wait > 0) return new Spin(Status.COOLDOWN, wait, null, null);
     switch (SlotRules.spinBlock(profile, economyAvailable())) {
       case OK -> { }
       case NO_ECONOMY -> { return Spin.fail(Status.NO_ECONOMY); }
@@ -354,7 +359,7 @@ public final class SlotPrizes {
       trySave(h);
       return Spin.fail(paid);
     }
-    h.ledger.lastSpinTick = now;
+    h.ledger.lastSpinMillis = System.currentTimeMillis();
     /* The prize is built BEFORE the spin counts as paid: if it cannot be built the payment stays open for an admin, never PAID without its prize. */
     Prize built = null;
     if (prize.wins()) {

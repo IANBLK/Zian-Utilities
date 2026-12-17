@@ -36,8 +36,16 @@ public final class SlotLedger {
   }
 
   private final List<Entry> entries = new ArrayList<>();
-  /** The game tick of this player's last accepted spin: not saved (the wait is a pacing rule, not money). */
-  public long lastSpinTick = Long.MIN_VALUE / 2;
+  /** Wall-clock time (epoch ms) of this player's last paid spin, saved so a restart does not reset the wait; 0 = never. */
+  public long lastSpinMillis;
+
+  /** Ticks still to wait before the next spin (0 = may spin). A clock that went back never blocks for longer than the wait. */
+  public long waitTicks(long nowMillis, int cooldownTicks) {
+    long since = nowMillis - lastSpinMillis;
+    if (lastSpinMillis == 0 || since < 0) return 0;
+    long left = cooldownTicks * 50L - since;
+    return left <= 0 ? 0 : (left + 49) / 50;
+  }
 
   public List<Entry> entries() { return entries; }
 
