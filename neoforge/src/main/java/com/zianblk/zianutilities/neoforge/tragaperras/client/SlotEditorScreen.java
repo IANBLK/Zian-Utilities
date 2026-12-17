@@ -310,6 +310,10 @@ public final class SlotEditorScreen extends ResponsiveScreen {
 
   // ---------------------------------------------------------------- drawing
 
+  /** Draws its own background: no NeoForge menu blur behind the panel (same as the other Zian screens). */
+  @Override
+  public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {}
+
   @Override
   protected void renderCanvas(GuiGraphics g, int mouseX, int mouseY, float partial) {
     int ox = (width - W) / 2, oy = (height - H) / 2;

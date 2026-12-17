@@ -83,6 +83,10 @@ public final class SlotGameScreen extends ResponsiveScreen {
 
   private long revealAt(int reel) { return spinStart + REVEAL_MS + reel * STAGGER_MS; }
 
+  /** Draws its own background: no NeoForge menu blur behind the panel (same as the other Zian screens). */
+  @Override
+  public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partial) {}
+
   @Override
   protected void renderCanvas(GuiGraphics g, int mouseX, int mouseY, float partial) {
     long now = Util.getMillis();
