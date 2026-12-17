@@ -82,7 +82,8 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     ok = e.ok();
     confirmDelete = false;
     discardArmed = "";
-    if (draft == null || ok) {
+    if (!closedProblem.isEmpty()) draft = null;
+    else if (draft == null || ok) {
       String keep = selectNew ? config.profiles().get(config.profiles().size() - 1).id() : draft == null ? "" : draft.id;
       SlotProfile p = config.profile(keep);
       draft = fromProfile(p != null ? p : config.profiles().get(0));
@@ -199,6 +200,14 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     int ox = (width - W) / 2, oy = (height - H) / 2;
     if (config == null || draft == null) {
       btn(ox + W - 70, oy + 8, 60, Tr.s("zianutilities.tragaperras.editor.close", "Cerrar"), null, this::onClose);
+      if (!closedProblem.isEmpty()) {
+        btn(ox + 10, oy + 90, 70, Tr.s("zianutilities.tragaperras.editor.undo", "Deshacer"), tip("zianutilities.tragaperras.editor.undo_tip", "Vuelve a la versión anterior del archivo (la anterior al último guardado)."), () -> send(SlotNetwork.UNDO, ""));
+        boolean armed = confirmDelete;
+        addRenderableWidget(new Btn(ox + 90, oy + 90, 190, 18, armed ? Tr.s("zianutilities.tragaperras.editor.confirm_restore", "¿Seguro? Pulsa otra vez") : Tr.s("zianutilities.tragaperras.editor.restore", "Restaurar valores por defecto"),
+            tip("zianutilities.tragaperras.editor.restore_tip", "Sustituye el archivo que no se puede leer por los valores por defecto. Antes se guarda una copia del archivo actual. Pide confirmación."), 0xFFFF7777, () -> {
+              if (!confirmDelete) { confirmDelete = true; rebuildWidgets(); } else send(SlotNetwork.RESTORE, "confirm");
+            }));
+      }
       return;
     }
     btn(ox + W - 70, oy + 8, 60, Tr.s("zianutilities.tragaperras.editor.close", "Cerrar"), tip("zianutilities.tragaperras.editor.close_tip", "Cierra el editor. Lo que no hayas guardado se pierde."), this::onClose);
@@ -310,7 +319,12 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     g.fill(ox, oy, ox + W, oy + 3, ZianTheme.GOLD);
     g.drawString(font, title, ox + 10, oy + 12, ZianTheme.GOLD, false);
     if (config == null || draft == null) {
-      g.drawString(font, notice.isEmpty() ? Tr.s("zianutilities.tragaperras.editor.loading", "Cargando…") : notice, ox + 10, oy + 40, ZianTheme.WARNING, false);
+      if (!closedProblem.isEmpty()) {
+        g.drawString(font, Tr.s("zianutilities.tragaperras.editor.closed", "Módulo cerrado: %s", ""), ox + 10, oy + 40, ZianTheme.WARNING, false);
+        g.drawString(font, font.plainSubstrByWidth(closedProblem, W - 20), ox + 10, oy + 54, ZianTheme.WARNING, false);
+        g.drawString(font, Tr.s("zianutilities.tragaperras.editor.closed_help", "El archivo config/zianutilities-tragaperras.json no se puede leer. Arréglalo a mano, deshaz el último cambio o restaura los valores por defecto."), ox + 10, oy + 70, ZianTheme.TEXT_MUTED, false);
+        if (!notice.isEmpty()) g.drawString(font, font.plainSubstrByWidth(notice, W - 20), ox + 10, oy + 120, ok ? 0xFF78D498 : 0xFFFF6B6B, false);
+      } else g.drawString(font, notice.isEmpty() ? Tr.s("zianutilities.tragaperras.editor.loading", "Cargando…") : notice, ox + 10, oy + 40, ZianTheme.WARNING, false);
       renderWidgets(g, mouseX, mouseY, partial);
       return;
     }

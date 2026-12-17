@@ -43,7 +43,7 @@ public final class SlotNetwork {
   private static final ReadThrottle PLAY = new ReadThrottle(250);
   private static final ReadThrottle ADMIN = new ReadThrottle(300);
 
-  public static final byte SPIN = 0, SAVE_PROFILE = 1, DELETE = 2, DUPLICATE = 3, UNDO = 4, ASSIGN = 5, NEW = 6;
+  public static final byte SPIN = 0, SAVE_PROFILE = 1, DELETE = 2, DUPLICATE = 3, UNDO = 4, ASSIGN = 5, NEW = 6, RESTORE = 7;
 
   private SlotNetwork() {}
 
@@ -239,6 +239,13 @@ public final class SlotNetwork {
   }
 
   private static String admin(ServerPlayer p, Action a) throws java.io.IOException {
+    /* A closed module (file unreadable) never starts an edit from the defaults behind the admin's back: only undo or an explicit, confirmed restore. */
+    if (SlotModule.config() == null && a.kind() != UNDO) {
+      if (a.kind() != RESTORE) throw new LocalizedException.State("zianutilities.tragaperras.err.closed", "La tragaperras está cerrada porque su archivo no se puede leer (%s): restaura los valores por defecto o deshaz el último cambio", SlotModule.problem());
+      if (!"confirm".equals(a.text())) throw new LocalizedException.State("zianutilities.tragaperras.err.restore_confirm", "Falta la confirmación para restaurar los valores por defecto");
+      SlotModule.save(p, SlotConfig.defaults(), "restaurar valores por defecto");
+      return Tr.enc("zianutilities.tragaperras.editor.restored", "Valores por defecto restaurados (se guardó una copia del archivo anterior)");
+    }
     SlotConfig now = SlotModule.editable();
     switch (a.kind()) {
       case SAVE_PROFILE -> {
