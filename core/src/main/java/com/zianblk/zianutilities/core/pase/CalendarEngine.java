@@ -22,8 +22,11 @@ public final class CalendarEngine {
   /** The extra prizes of the raids (their own journal, same safe delivery): they belong to no season either. */
   public static final String RAID_PREFIX = "raidextra-";
 
-  /** True for a prize that is not of a pass season (the calendar's or a raid's): it needs no season file and is never pruned with the pass. */
-  public static boolean isCalendarPrize(Prize z) { return z.seasonId.startsWith(SEASON_PREFIX) || z.seasonId.startsWith(RAID_PREFIX); }
+  /** The prizes of the slot machines (their own journal, same safe delivery). */
+  public static final String SLOT_PREFIX = "tragaperras-";
+
+  /** True for a prize that is not of a pass season (the calendar's, a raid's or a slot machine's): it needs no season file and is never pruned with the pass. */
+  public static boolean isCalendarPrize(Prize z) { return z.seasonId.startsWith(SEASON_PREFIX) || z.seasonId.startsWith(RAID_PREFIX) || z.seasonId.startsWith(SLOT_PREFIX); }
 
   /** The game day of an instant: the calendar day in the pass zone, moved back by the reset time (same rule as the pass). */
   public static String dayOf(PaseRules rules, Instant now) {
