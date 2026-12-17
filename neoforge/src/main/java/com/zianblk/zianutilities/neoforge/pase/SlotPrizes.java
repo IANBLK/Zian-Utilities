@@ -237,20 +237,26 @@ public final class SlotPrizes {
     if (!ready()) return;
     ticks++;
     smokeTick();
-    try {
-      for (Holder h : List.copyOf(PLAYERS.values())) {
+    for (Holder h : List.copyOf(PLAYERS.values())) {
+      /* One player's failure never cuts the others. */
+      try {
         ServerPlayer p = server.getPlayerList().getPlayer(h.id);
-        if (p == null) continue;
+        /* A dead player gets nothing now: the prize stays pending (deliverAt is kept) until they respawn. */
+        if (p == null || !p.isAlive()) continue;
         if (h.deliverAt > 0 && server.getTickCount() >= h.deliverAt) {
           h.deliverAt = 0;
           deliver(p, h, true);
         }
         if (ticks % 40 == 0 && h.journal.prizes.values().stream().anyMatch(z -> z.state == Prize.State.DELIVERING)) PaseDelivery.proveFor(p, h.journal, z -> save(h));
         if (ticks % 600 == 0) deliver(p, h, false);
+      } catch (RuntimeException | LinkageError failure) {
+        PaseModule.throttled("tragaperras", "Tarea periódica de la tragaperras fallida para " + h.id, failure);
       }
+    }
+    try {
       if (ticks % 1200 == 0) flush();
     } catch (RuntimeException | LinkageError failure) {
-      PaseModule.throttled("tragaperras", "Tarea periódica de la tragaperras fallida", failure);
+      PaseModule.throttled("tragaperras-flush", "Guardado periódico de la tragaperras fallido", failure);
     }
   }
 
@@ -278,7 +284,7 @@ public final class SlotPrizes {
   }
 
   private static void deliver(ServerPlayer p, Holder h, boolean tellBlocked) {
-    if (h.journal.locked || h.journal.prizes.values().stream().noneMatch(z -> z.state == Prize.State.PENDING)) return;
+    if (h.journal.locked || !p.isAlive() || h.journal.prizes.values().stream().noneMatch(z -> z.state == Prize.State.PENDING)) return;
     var report = PrizeClaimer.claim(h.journal, new PaseDelivery(p), z -> save(h), LOG::warn, PaseModule.CLOCK.millis(), PrizeClaimer.BATCH);
     long review = h.journal.prizes.values().stream().filter(z -> z.state == Prize.State.UNCERTAIN).count();
     boolean worth = !report.delivered().isEmpty() || !report.uncertain().isEmpty() || !report.proving().isEmpty() || tellBlocked && (!report.blocked().isEmpty() || review > 0);
