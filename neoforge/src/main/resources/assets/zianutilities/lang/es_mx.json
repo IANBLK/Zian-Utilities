@@ -1920,5 +1920,15 @@
   "zianutilities.tragaperras.symbol.cereza": "Cereza",
   "zianutilities.tragaperras.symbol.diamante": "Diamante",
   "zianutilities.tragaperras.symbol.barra": "Barra",
-  "zianutilities.tragaperras.symbol.estrella": "Estrella"
+  "zianutilities.tragaperras.symbol.estrella": "Estrella",
+  "zianutilities.tragaperras.err.closed": "La tragaperras está cerrada porque su archivo no se puede leer (%s): restaura los valores por defecto o deshaz el último cambio",
+  "zianutilities.tragaperras.err.restore_confirm": "Falta la confirmación para restaurar los valores por defecto",
+  "zianutilities.tragaperras.editor.restored": "Valores por defecto restaurados (se guardó una copia del archivo anterior)",
+  "zianutilities.tragaperras.editor.confirm_restore": "¿Seguro? Pulsa otra vez",
+  "zianutilities.tragaperras.editor.restore": "Restaurar valores por defecto",
+  "zianutilities.tragaperras.editor.restore_tip": "Sustituye el archivo que no se puede leer por los valores por defecto. Antes se guarda una copia del archivo actual. Pide confirmación.",
+  "zianutilities.tragaperras.editor.closed_help": "El archivo config/zianutilities-tragaperras.json no se puede leer. Arréglalo a mano, deshaz el último cambio o restaura los valores por defecto.",
+  "zianutilities.tragaperras.alert.recovered": "Tragaperras: tras una caída, una tirada de %s quedó con el cobro incierto y ese jugador no puede girar. Revísalo con /ZianUtilities tragaperras revisar.",
+  "zianutilities.tragaperras.alert.corrupt": "Tragaperras: el archivo del jugador %s no se puede leer; ese jugador no puede girar y el archivo no se toca. Mira el log del servidor.",
+  "zianutilities.tragaperras.err.no_loss_row": "Perfil «%s»: debe tener una fila «Sin premio» con peso mayor que 0 (una tragaperras real siempre puede perder): añade una fila y elige el tipo «Sin premio»"
 }

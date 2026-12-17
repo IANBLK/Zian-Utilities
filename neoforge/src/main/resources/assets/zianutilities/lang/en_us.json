@@ -1920,5 +1920,15 @@
   "zianutilities.tragaperras.symbol.diamante": "Diamond",
   "zianutilities.tragaperras.symbol.barra": "Bar",
   "zianutilities.tragaperras.symbol.estrella": "Star",
-  "block.zianutilities.slot_machine": "Slot Machine"
+  "block.zianutilities.slot_machine": "Slot Machine",
+  "zianutilities.tragaperras.alert.recovered": "Slot machine: after a crash, a spin of %s was left with an uncertain payment and that player cannot spin. Check it with /ZianUtilities tragaperras revisar.",
+  "zianutilities.tragaperras.alert.corrupt": "Slot machine: the file of player %s cannot be read; that player cannot spin and the file is left untouched. Check the server log.",
+  "zianutilities.tragaperras.err.no_loss_row": "Profile \"%s\": it must have a \"No prize\" row with weight above 0 (a real slot machine can always lose): add a row and pick the type \"No prize\"",
+  "zianutilities.tragaperras.err.closed": "The slot machine is closed because its file cannot be read (%s): restore the defaults or undo the last change",
+  "zianutilities.tragaperras.err.restore_confirm": "The confirmation to restore the defaults is missing",
+  "zianutilities.tragaperras.editor.restored": "Defaults restored (a copy of the previous file was kept)",
+  "zianutilities.tragaperras.editor.confirm_restore": "Sure? Press again",
+  "zianutilities.tragaperras.editor.restore": "Restore defaults",
+  "zianutilities.tragaperras.editor.restore_tip": "Replaces the unreadable file with the default values. A copy of the current file is kept first. Asks for confirmation.",
+  "zianutilities.tragaperras.editor.closed_help": "The file config/zianutilities-tragaperras.json cannot be read. Fix it by hand, undo the last change or restore the defaults."
 }
