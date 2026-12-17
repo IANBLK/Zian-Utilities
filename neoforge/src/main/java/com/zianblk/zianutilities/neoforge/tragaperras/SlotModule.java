@@ -77,7 +77,7 @@ public final class SlotModule {
     NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
       if (!(e.getEntity() instanceof ServerPlayer p)) return;
       SlotPrizes.onLogin(p);
-      if (config == null && UtilitiesPermissions.allows(p, "admin.tragaperras", true))
+      if (config == null && UtilitiesPermissions.opOnly(p, "admin.tragaperras"))
         p.sendSystemMessage(Messages.format(Tr.c("zianutilities.tragaperras.alert.closed", "Tragaperras cerrada: %s. Mira el log del servidor.", problem)));
     });
     NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> SlotPrizes.onLogout(e.getEntity().getUUID()));
