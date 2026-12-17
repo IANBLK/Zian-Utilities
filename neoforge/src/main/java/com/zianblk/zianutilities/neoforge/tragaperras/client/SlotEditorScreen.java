@@ -54,6 +54,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
   private String assigned = "", notice = "", closedProblem = "", discardArmed = "";
   private boolean ok = true, dirty, confirmDelete, selectNew;
   private int offset;
+  private Btn saveBtn, assignBtn;
 
   private SlotEditorScreen() { super(Component.translatableWithFallback("zianutilities.tragaperras.editor.title", "Tragaperras | Editor")); }
 
@@ -183,7 +184,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
       this.tip = tip;
       setMaxLength(max);
       setValue(value);
-      setResponder(text -> { change.accept(text); dirty = true; confirmDelete = false; });
+      setResponder(text -> { change.accept(text); markDirty(); });
     }
 
     @Override public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partial) {
@@ -192,11 +193,20 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     }
   }
 
+  /** Typing does not rebuild the widgets, so the buttons that depend on unsaved changes are refreshed here. */
+  private void markDirty() {
+    dirty = true;
+    confirmDelete = false;
+    if (saveBtn != null) saveBtn.active = true;
+    if (assignBtn != null) assignBtn.active = false;
+  }
+
   private Btn btn(int x, int y, int w, String label, Component tip, Runnable action) { return addRenderableWidget(new Btn(x, y, w, 18, label, tip, ZianTheme.TEXT, action)); }
 
   @Override
   protected void init() {
     fitViewport(W, H);
+    saveBtn = assignBtn = null;
     int ox = (width - W) / 2, oy = (height - H) / 2;
     if (config == null || draft == null) {
       btn(ox + W - 70, oy + 8, 60, Tr.s("zianutilities.tragaperras.editor.close", "Cerrar"), null, this::onClose);
@@ -267,6 +277,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     Btn save = addRenderableWidget(new Btn(ox + 10, by, 80, 18, Tr.s("zianutilities.tragaperras.editor.save", "Guardar"), tip("zianutilities.tragaperras.editor.save_tip",
         "Guarda este perfil. Se hace una copia del archivo y queda anotado en el registro de cambios. Lo que los jugadores ya han ganado no cambia."), ZianTheme.GOLD_TEXT, () -> send(SlotNetwork.SAVE_PROFILE, SlotJson.toJson(toProfile()).toString())));
     save.active = dirty || !ok;
+    saveBtn = save;
     btn(ox + 94, by, 70, Tr.s("zianutilities.tragaperras.editor.undo", "Deshacer"), tip("zianutilities.tragaperras.editor.undo_tip", "Vuelve a la versión anterior del archivo (la anterior al último guardado)."), () -> send(SlotNetwork.UNDO, ""));
     btn(ox + 168, by, 60, Tr.s("zianutilities.tragaperras.editor.new", "Nuevo"), tip("zianutilities.tragaperras.editor.new_tip", "Crea un perfil nuevo con la tabla básica."), () -> { selectNew = true; send(SlotNetwork.NEW, ""); });
     btn(ox + 232, by, 70, Tr.s("zianutilities.tragaperras.editor.duplicate", "Duplicar"), tip("zianutilities.tragaperras.editor.duplicate_tip", "Crea una copia del perfil guardado."), () -> { selectNew = true; send(SlotNetwork.DUPLICATE, draft.id); });
@@ -279,6 +290,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
     Btn assign = btn(ox + 410, by, 130, hasMachine ? Tr.s("zianutilities.tragaperras.editor.assign", "Asignar a la máquina") : Tr.s("zianutilities.tragaperras.editor.assign_none", "Sin máquina a la vista"),
         tip("zianutilities.tragaperras.editor.assign_tip", "Asigna el perfil guardado a la máquina que estás mirando (a menos de 6 bloques). Abre el editor con Mayús + clic derecho sobre ella."), () -> send(SlotNetwork.ASSIGN, draft.id));
     assign.active = hasMachine && !dirty && config.profile(draft.id) != null;
+    assignBtn = assign;
   }
 
   private static String held() {
