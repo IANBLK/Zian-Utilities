@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -29,17 +30,28 @@ public class SlotRenderer implements BlockEntityRenderer<SlotMachineBlockEntity>
     private static final int GROUP_BULBS_B = SlotGeometry.GROUP_BULBS_B;
     private static final int GROUP_COINS = SlotGeometry.GROUP_COINS;
 
-    public SlotRenderer(BlockEntityRendererProvider.Context context) {}
+    /* Reused every frame: the renderer is only called from the render thread. */
+    private final Matrix4f[] groups = new Matrix4f[9];
+    private final Matrix4f[] spare = {new Matrix4f(), new Matrix4f(), new Matrix4f(), new Matrix4f(), new Matrix4f()};
+    private final Vector3f[] corners = new Vector3f[8];
+    private final Vector3f edgeA = new Vector3f();
+    private final Vector3f edgeB = new Vector3f();
+    private final Vector3f normal = new Vector3f();
+    private final Vector3f vertexPos = new Vector3f();
 
-    /* The model is about 1.6 blocks tall and wider than the block: it is drawn even when the block itself is off screen (1.21.1 has no per-entity render box to widen). */
+    public SlotRenderer(BlockEntityRendererProvider.Context context) {
+        for (int i = 0; i < corners.length; i++) corners[i] = new Vector3f();
+    }
+
+    /* The machine is about 1 block wide and 1.6 tall (the lever sticks out a little): the box covers 2 blocks of height and half a block around, so it is not culled at the edge of the screen. */
     @Override
-    public boolean shouldRenderOffScreen(SlotMachineBlockEntity machine) {
-        return true;
+    public AABB getRenderBoundingBox(SlotMachineBlockEntity machine) {
+        return new AABB(machine.getBlockPos()).inflate(0.5D, 0.0D, 0.5D).expandTowards(0.0D, 1.0D, 0.0D);
     }
 
     @Override
     public int getViewDistance() {
-        return 96;
+        return 48;
     }
 
     @Override
@@ -58,26 +70,23 @@ public class SlotRenderer implements BlockEntityRenderer<SlotMachineBlockEntity>
                 ? clamp(1.0F - remaining / SlotPrizes.ANIMATION_TICKS)
                 : 1.0F;
 
-        Matrix4f[] groups = new Matrix4f[9];
+        java.util.Arrays.fill(groups, null);
         for (int i = 0; i < 3; i++) {
             float p = clamp((progress - i * 0.07F) / 0.86F);
             float eased = 1.0F - (1.0F - p) * (1.0F - p) * (1.0F - p);
             float angle = spinning ? eased * 360.0F * (7 + i * 2) : 0.0F;
-            groups[GROUP_REEL0 + i] = rotateAround(SlotGeometry.REEL_PIVOTS[i], Axis.XP, angle);
+            groups[GROUP_REEL0 + i] = rotateAround(spare[i], SlotGeometry.REEL_PIVOTS[i], Axis.XP, angle);
         }
 
         float leverAngle = spinning ? -30.0F * (float) Math.sin(Math.PI * clamp(progress / 0.6F)) : 0.0F;
-        groups[GROUP_LEVER] = rotateAround(SlotGeometry.LEVER_PIVOT, Axis.ZP, leverAngle);
+        groups[GROUP_LEVER] = rotateAround(spare[3], SlotGeometry.LEVER_PIVOT, Axis.ZP, leverAngle);
 
         float pulse = 1.0F + (spinning
                 ? 0.10F * (float) Math.sin(time * 0.9F)
                 : 0.015F * (float) Math.sin(time * 0.12F));
-        Matrix4f bulbs = scaleAround(SlotGeometry.BULBS_PIVOT, pulse);
+        Matrix4f bulbs = scaleAround(spare[4], SlotGeometry.BULBS_PIVOT, pulse);
         groups[GROUP_BULBS_A] = bulbs;
         groups[GROUP_BULBS_B] = bulbs;
-        groups[GROUP_MAIN] = null;
-        groups[SlotGeometry.GROUP_BEACON] = null;
-        groups[GROUP_COINS] = null;
 
         pose.pushPose();
         pose.translate(0.5D, 0.0D, 0.5D);
@@ -88,15 +97,6 @@ public class SlotRenderer implements BlockEntityRenderer<SlotMachineBlockEntity>
 
         VertexConsumer consumer = buffers.getBuffer(RENDER_TYPE);
         PoseStack.Pose last = pose.last();
-
-        Vector3f[] corners = new Vector3f[8];
-        for (int i = 0; i < corners.length; i++) {
-            corners[i] = new Vector3f();
-        }
-        Vector3f edgeA = new Vector3f();
-        Vector3f edgeB = new Vector3f();
-        Vector3f normal = new Vector3f();
-        Vector3f vertexPos = new Vector3f();
 
         for (int cube = 0; cube < SlotGeometry.COUNT; cube++) {
             float[] cubeCorners = SlotGeometry.CORNERS[cube];
@@ -147,16 +147,16 @@ public class SlotRenderer implements BlockEntityRenderer<SlotMachineBlockEntity>
         return Math.max(0.0F, Math.min(1.0F, value));
     }
 
-    private static Matrix4f rotateAround(float[] pivot, Axis axis, float degrees) {
-        Matrix4f matrix = new Matrix4f();
+    private static Matrix4f rotateAround(Matrix4f matrix, float[] pivot, Axis axis, float degrees) {
+        matrix.identity();
         matrix.translate(pivot[0], pivot[1], pivot[2]);
         matrix.rotate(axis.rotationDegrees(degrees));
         matrix.translate(-pivot[0], -pivot[1], -pivot[2]);
         return matrix;
     }
 
-    private static Matrix4f scaleAround(float[] pivot, float scale) {
-        Matrix4f matrix = new Matrix4f();
+    private static Matrix4f scaleAround(Matrix4f matrix, float[] pivot, float scale) {
+        matrix.identity();
         matrix.translate(pivot[0], pivot[1], pivot[2]);
         matrix.scale(scale, scale, scale);
         matrix.translate(-pivot[0], -pivot[1], -pivot[2]);
