@@ -33,3 +33,9 @@ New default breeding jobs take 12 hours. Eight coin/ticket options are available
 Crianza nueva de 12 horas, ocho monedas/tickets y selector paginado. Se muestran coste, saldo y reducción antes de acelerar. Conserva trabajos existentes y configuraciones personalizadas. Alias /crianza y referencias de operaciones legibles.
 
 Minecraft 1.21.1 · NeoForge · Java 21. Install the same mod version on client and server. Back up your world before upgrading; replace the old JAR instead of keeping both copies.
+
+## Slot machine / Tragaperras
+
+OP-only block `zianutilities:slot_machine` (`/ZianUtilities tragaperras dar|editor|asignar|revisar|resolver`). Profiles with price (AveCoins or item), wait and weighted prize table (with a "no prize" row) live in `config/zianutilities-tragaperras.json` and are edited in game. Pokémon prizes use the safe delivery with journal.
+
+Model from Blockbench Workshop (blockbenchworkshop.com), Workshop Standard License v3. The source `.bbmodel` is not redistributed; only the exported game files are included. / Modelo de Blockbench Workshop (blockbenchworkshop.com), Workshop Standard License v3. El `.bbmodel` original no se redistribuye; solo van los archivos exportados que usa el juego.
