@@ -27,6 +27,10 @@ public final class RidingSmoke {
    var result=RidingPolicy.velocity(mount,input);if(Math.abs(result.x-1.3)>1e-6||Math.abs(result.z-1.95)>1e-6||result.y!=input.y)throw new IllegalStateException("Flight scale/fall preservation failed; driver="+mount.getControllingPassenger()+", style="+controller.getContext().getStyle()+", result="+result);
    var state=controller.getContext().getState();state.getStamina().set(.9f,true);
    if(Math.abs(mount.setRideBar()-.6f)>1e-5||Math.abs(state.getStamina().get()-.6f)>1e-5)throw new IllegalStateException("Native stamina hook/cap failed; bar="+mount.setRideBar()+", state="+state.getStamina().get());
+   /* The same limit runs on land: horizontal speed cut, the jump intact. */
+   var land=controller.getBehaviours().get(RidingStyle.LAND);if(land==null)throw new IllegalStateException("Charizard land behaviour missing");controller.changeBehaviour(land.getKey());
+   var run=RidingPolicy.velocity(mount,new Vec3(2,.4,3));if(Math.abs(run.x-1.3)>1e-6||Math.abs(run.z-1.95)>1e-6||run.y!=.4)throw new IllegalStateException("Land movement scale failed: "+run+" style="+controller.getContext().getStyle());
+   controller.changeBehaviour(air.getKey());
    RidingPolicy.save(new RidingPolicy.Settings(true,65,60,true));RidingPolicy.load();if(!RidingPolicy.server().flightBlocked())throw new IllegalStateException("Flight switch did not persist on");var down=RidingPolicy.velocity(mount,new Vec3(2,.5,3));if(down.y>=0)throw new IllegalStateException("Blocked flight must not climb; result="+down);
    if(!ZianFlightHooked.class.isAssignableFrom(com.cobblemon.mod.common.api.riding.behaviour.RidingController.class))throw new IllegalStateException("Flight switch mixin missing");
    RidingPolicy.save(new RidingPolicy.Settings(true,65,60));RidingPolicy.load();if(RidingPolicy.server().flightBlocked())throw new IllegalStateException("Flight switch did not persist off");
@@ -34,7 +38,7 @@ public final class RidingSmoke {
    if(player.getAbilities().getFlyingSpeed()!=flySpeed||player.getAbilities().mayfly!=mayfly||player.getAbilities().flying!=flying)throw new IllegalStateException("Rank fly abilities changed");
    boolean denied=false;try{player.getServer().getCommands().getDispatcher().execute("ZianUtilities vuelo velocidad 50",player.createCommandSourceStack().withPermission(0));}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected){denied=true;}
    if(!denied)throw new IllegalStateException("Riding settings must require administration");
-   org.slf4j.LoggerFactory.getLogger("RidingSmoke").info("Native riding passed: persisted limits, concrete stamina hook, velocity scale, no-rider/disabled passthrough, fly abilities and admin gate");
+   org.slf4j.LoggerFactory.getLogger("RidingSmoke").info("Native riding passed: persisted limits, land movement scale, concrete stamina hook, velocity scale, no-rider/disabled passthrough, fly abilities and admin gate");
   }catch(Exception failure){org.slf4j.LoggerFactory.getLogger("RidingSmoke").error("Native riding fixture failed",failure);throw failure;}
   finally{try{player.stopRiding();mount.discard();if(previousPokemon==null)party.remove(pokemon);else party.set(5,previousPokemon);}finally{player.connection=originalConnection;RidingPolicy.save(saved);}}
  }
