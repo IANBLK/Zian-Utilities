@@ -185,6 +185,7 @@ public final class SlotEditorScreen extends ResponsiveScreen {
       this.tip = tip;
       setMaxLength(max);
       setValue(value);
+      moveCursorToStart(false);
       setResponder(text -> { change.accept(text); markDirty(); });
     }
 
