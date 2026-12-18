@@ -45,6 +45,7 @@ public final class ZianUtilitiesMod {
         // Explicit registration also supports loaders predating automatic bus selection.
         // Do not load the class containing client item-rendering code on a dedicated server.
         if (FMLEnvironment.dist == Dist.CLIENT) ZianEquipmentClient.register(modBus);
+        if (FMLEnvironment.dist == Dist.CLIENT) com.zianblk.zianutilities.neoforge.tragaperras.client.SlotClient.register(modBus);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent e)->com.zianblk.zianutilities.neoforge.references.References.clear());
         HybridPublicAccess.register();
         PlaneMining.install();
@@ -57,6 +58,8 @@ public final class ZianUtilitiesMod {
         modBus.addListener(ProgressionQuestNetwork::register);
         modBus.addListener(ZianHubNetwork::register);
         modBus.addListener(GachaNetwork::register);
+        com.zianblk.zianutilities.neoforge.tragaperras.SlotRegistry.register(modBus);
+        modBus.addListener(com.zianblk.zianutilities.neoforge.tragaperras.SlotNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.breeding.BreedingNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseNetwork::register);
         modBus.addListener(com.zianblk.zianutilities.neoforge.pase.PaseEditorNetwork::register);
@@ -72,6 +75,7 @@ public final class ZianUtilitiesMod {
         NeoForge.EVENT_BUS.addListener(GlobalQuestCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(ZianHubCommands::onRegisterCommands);
         NeoForge.EVENT_BUS.addListener(GachaCommands::onRegisterCommands);
+        NeoForge.EVENT_BUS.addListener(com.zianblk.zianutilities.neoforge.tragaperras.SlotCommands::onRegisterCommands);
         com.zianblk.zianutilities.neoforge.raids.RaidsModule.install(modBus);
         com.zianblk.zianutilities.neoforge.pase.PaseModule.install();
         com.zianblk.zianutilities.neoforge.pase.CalendarModule.install();

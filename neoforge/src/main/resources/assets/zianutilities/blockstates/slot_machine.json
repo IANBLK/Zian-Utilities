@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "zianutilities:block/slot_machine" },
+    "facing=east": { "model": "zianutilities:block/slot_machine" },
+    "facing=south": { "model": "zianutilities:block/slot_machine" },
+    "facing=west": { "model": "zianutilities:block/slot_machine" }
+  }
+}
