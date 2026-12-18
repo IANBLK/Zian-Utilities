@@ -1943,5 +1943,6 @@
   "zianutilities.tragaperras.editor.pick_rows": "Rows in the table: %s of %s",
   "zianutilities.tragaperras.editor.pick_full": "The table already has %s rows, the maximum.",
   "zianutilities.tragaperras.editor.pick_added": "Added: %s ×%s",
-  "zianutilities.tragaperras.editor.pick_plain": "(only the item type is saved: no enchantments or custom name)"
+  "zianutilities.tragaperras.editor.pick_plain": "(only the item type is saved: no enchantments or custom name)",
+  "zianutilities.riding.cmd.status_movement": "✦ Pokémon movement (flying, running and swimming) » %s · speed %s%% · max stamina %s%%"
 }

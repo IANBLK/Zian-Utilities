@@ -1943,5 +1943,6 @@
   "zianutilities.tragaperras.editor.pick_rows": "Filas en la tabla: %s de %s",
   "zianutilities.tragaperras.editor.pick_full": "La tabla ya tiene %s filas, el máximo.",
   "zianutilities.tragaperras.editor.pick_added": "Añadido: %s ×%s",
-  "zianutilities.tragaperras.editor.pick_plain": "(solo se guarda el tipo de objeto: sin encantamientos ni nombre propio)"
+  "zianutilities.tragaperras.editor.pick_plain": "(solo se guarda el tipo de objeto: sin encantamientos ni nombre propio)",
+  "zianutilities.riding.cmd.status_movement": "✦ Movimiento Pokémon (volar, correr y nadar) » %s · velocidad %s%% · estamina máxima %s%%"
 }
