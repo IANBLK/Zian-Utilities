@@ -36,6 +36,10 @@ public final class RidingSmoke {
    RidingPolicy.save(new RidingPolicy.Settings(true,65,60));RidingPolicy.load();if(RidingPolicy.server().flightBlocked())throw new IllegalStateException("Flight switch did not persist off");
    RidingPolicy.save(new RidingPolicy.Settings(false,65,60));if(RidingPolicy.velocity(mount,input)!=input)throw new IllegalStateException("Disabled policy must preserve movement");
    if(player.getAbilities().getFlyingSpeed()!=flySpeed||player.getAbilities().mayfly!=mayfly||player.getAbilities().flying!=flying)throw new IllegalStateException("Rank fly abilities changed");
+   boolean deniedMove=false;try{player.getServer().getCommands().getDispatcher().execute("ZianUtilities movimiento velocidad 50",player.createCommandSourceStack().withPermission(0));}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected){deniedMove=true;}
+   if(!deniedMove)throw new IllegalStateException("The movimiento command must require administration");
+   player.getServer().getCommands().getDispatcher().execute("ZianUtilities movimiento velocidad 70",player.createCommandSourceStack().withPermission(4));
+   if(RidingPolicy.server().speedPercent()!=70)throw new IllegalStateException("The movimiento command did not reach the riding settings");
    boolean denied=false;try{player.getServer().getCommands().getDispatcher().execute("ZianUtilities vuelo velocidad 50",player.createCommandSourceStack().withPermission(0));}catch(com.mojang.brigadier.exceptions.CommandSyntaxException expected){denied=true;}
    if(!denied)throw new IllegalStateException("Riding settings must require administration");
    org.slf4j.LoggerFactory.getLogger("RidingSmoke").info("Native riding passed: persisted limits, land movement scale, concrete stamina hook, velocity scale, no-rider/disabled passthrough, fly abilities and admin gate");

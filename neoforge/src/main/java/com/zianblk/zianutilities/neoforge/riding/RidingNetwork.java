@@ -17,6 +17,6 @@ public final class RidingNetwork {
   public Snapshot{new RidingPolicy.Settings(enabled,speed,stamina);}
   @Override public Type<? extends CustomPacketPayload> type(){return TYPE;}
  }
- public static void register(RegisterPayloadHandlersEvent event){event.registrar("riding-policy-2").playToClient(Snapshot.TYPE,Snapshot.CODEC,(v,c)->c.enqueueWork(()->RidingPolicy.client(new RidingPolicy.Settings(v.enabled(),v.speed(),v.stamina(),v.flightBlocked()))));}
+ public static void register(RegisterPayloadHandlersEvent event){event.registrar("riding-policy-3").playToClient(Snapshot.TYPE,Snapshot.CODEC,(v,c)->c.enqueueWork(()->RidingPolicy.client(new RidingPolicy.Settings(v.enabled(),v.speed(),v.stamina(),v.flightBlocked()))));}
  public static void send(ServerPlayer player){if(player.connection!=null&&NetworkRegistry.hasChannel(player.connection,Snapshot.TYPE.id())){var s=RidingPolicy.server();PacketDistributor.sendToPlayer(player,new Snapshot(s.enabled(),s.speedPercent(),s.staminaPercent(),s.flightBlocked()));}}
 }

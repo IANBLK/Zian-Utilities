@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 public final class RidingCommands {
  private RidingCommands(){}
+ private static int tickErrors;
  public static void install(){
   com.cobblemon.mod.common.api.events.CobblemonEvents.RIDE_EVENT_APPLY_STAMINA.subscribe(com.cobblemon.mod.common.api.Priority.LOWEST,(java.util.function.Consumer<com.cobblemon.mod.common.api.events.pokemon.RidePokemonEvent.ApplyStamina>)event->{
    var s=RidingPolicy.server();var prop=event.getPokemon().getRideProp();
@@ -19,7 +20,7 @@ public final class RidingCommands {
   });
   NeoForge.EVENT_BUS.addListener((ServerStartedEvent event)->{try{RidingPolicy.load();}catch(Exception error){org.slf4j.LoggerFactory.getLogger("ZianUtilities/Riding").error("Invalid riding configuration; defaults remain active",error);}});
   NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event)->{if(event.getEntity() instanceof ServerPlayer player)RidingNetwork.send(player);});
-  NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event)->{for(var player:event.getServer().getPlayerList().getPlayers())if(player.getVehicle() instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity pokemon){var controller=pokemon.getRidingController();if(controller!=null&&controller.getContext()!=null){var state=controller.getContext().getState();RidingPolicy.stamina(pokemon,state,state.getStamina().get());}}});
+  NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.tick.ServerTickEvent.Post event)->{for(var player:event.getServer().getPlayerList().getPlayers())if(player.getVehicle() instanceof com.cobblemon.mod.common.entity.pokemon.PokemonEntity pokemon){try{var controller=pokemon.getRidingController();if(controller!=null&&controller.getContext()!=null){var state=controller.getContext().getState();RidingPolicy.stamina(pokemon,state,state.getStamina().get());}}catch(RuntimeException error){/* one odd mount must not stop the others nor flood the log */if(tickErrors++<5)org.slf4j.LoggerFactory.getLogger("ZianUtilities/Riding").error("Riding stamina cap failed for {}",player.getScoreboardName(),error);}}});
   NeoForge.EVENT_BUS.addListener(RidingCommands::register);
  }
  private static void register(RegisterCommandsEvent event){
