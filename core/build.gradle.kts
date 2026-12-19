@@ -21,9 +21,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
     }
 }
 
-// Private resource: the JDBC library is not a second JPMS/JarJar module.
-val sqliteBundled by configurations.creating { isTransitive = false }
-dependencies { add(sqliteBundled.name, "org.xerial:sqlite-jdbc:3.53.4.0") }
-tasks.named<ProcessResources>("processResources") {
- from(sqliteBundled) { into("META-INF/zian-libraries"); rename { "sqlite-jdbc.jar" } }
+repositories {
+    mavenCentral()
+    maven("https://cursemaven.com") { content { includeGroup("curse.maven") } }
 }
+dependencies { testRuntimeOnly("curse.maven:zian-core-1883399:10400519") }

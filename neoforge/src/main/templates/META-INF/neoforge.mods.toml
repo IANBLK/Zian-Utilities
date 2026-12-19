@@ -38,6 +38,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
+modId="ziancore"
+type="required"
+versionRange="[1.0.0,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
 modId="cobblemon"
 type="required"
 versionRange="[1.8.2,1.9)"
