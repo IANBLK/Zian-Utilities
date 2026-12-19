@@ -150,4 +150,4 @@ tasks.test {
     if (System.getProperty("os.name").lowercase().contains("windows")) systemProperty("junit.jupiter.tempdir.cleanup.mode.default", "NEVER")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(21); compilerOptions { apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2); languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2) } } // API 2.2: runs on Kotlin for Forge 5.10+

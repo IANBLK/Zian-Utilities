@@ -4,6 +4,8 @@ plugins {
 
 kotlin {
     jvmToolchain(21)
+    // API 2.2: runs on Kotlin for Forge 5.10+ even though we compile with Kotlin 2.4.
+    compilerOptions { apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2); languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2) }
 }
 
 dependencies {
