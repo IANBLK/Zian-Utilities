@@ -78,6 +78,7 @@ dependencies {
     add("raidDensJar", "maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
 
     runtimeOnly("curse.maven:cobblemon-687131:${providers.gradleProperty("cobblemon_file_id").get()}") { isTransitive = false }
+    runtimeOnly("curse.maven:zian-core-1883399:10400519")
     runtimeOnly("thedarkcolour:kotlinforforge-neoforge:${providers.gradleProperty("kotlin_for_forge_version").get()}")
 
 
@@ -87,6 +88,7 @@ dependencies {
     testRuntimeOnly("curse.maven:cobblemon-687131:${providers.gradleProperty("cobblemon_file_id").get()}") {
         isTransitive = false
     }
+    testRuntimeOnly("curse.maven:zian-core-1883399:10400519")
     testRuntimeOnly("thedarkcolour:kotlinforforge-neoforge:${providers.gradleProperty("kotlin_for_forge_version").get()}")
 
     testImplementation(platform("org.junit:junit-bom:5.11.4"))
