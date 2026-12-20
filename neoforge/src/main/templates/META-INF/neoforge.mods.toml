@@ -60,7 +60,7 @@ side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="cobblemonraiddens"
-type="required"
+type="optional"
 versionRange="[0.14.10,0.15)"
 ordering="AFTER"
 side="BOTH"
