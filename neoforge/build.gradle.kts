@@ -71,10 +71,10 @@ dependencies {
     compileOnly("maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
     testCompileOnly("maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
     // RaidCrystalBlockEntity implements GeoBlockEntity: javac needs it to read the crystal (never bundled; Raid Dens brings it).
-    compileOnly("software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.4") { isTransitive = false }
+    compileOnly("software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.6") { isTransitive = false }
     // Jade 15.10.6 (optional): the crystal tooltip. Compile only, never bundled; the plugin class is only read by Jade itself.
     compileOnly("maven.modrinth:jade:${providers.gradleProperty("jade_version_id").get()}") { isTransitive = false }
-    add("geckoJar", "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.4") { isTransitive = false }
+    add("geckoJar", "software.bernie.geckolib:geckolib-neoforge-1.21.1:4.9.6") { isTransitive = false }
     add("raidDensJar", "maven.modrinth:cobblemonraiddens:${providers.gradleProperty("raiddens_version_id").get()}") { isTransitive = false }
 
     runtimeOnly("curse.maven:cobblemon-687131:${providers.gradleProperty("cobblemon_file_id").get()}") { isTransitive = false }
@@ -150,4 +150,4 @@ tasks.test {
     if (System.getProperty("os.name").lowercase().contains("windows")) systemProperty("junit.jupiter.tempdir.cleanup.mode.default", "NEVER")
 }
 
-kotlin { jvmToolchain(21) }
+kotlin { jvmToolchain(21); compilerOptions { apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2); languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2) } } // API 2.2: runs on Kotlin for Forge 5.10+
