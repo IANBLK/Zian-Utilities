@@ -138,12 +138,12 @@ public final class GlobalQuestScreen extends com.zianblk.zianutilities.neoforge.
         String species = state.targetSpecies().isBlank() ? Tr.s("zianutilities.quests.no_species", "Sin especie disponible")
             : friendly(state.targetSpecies());
         graphics.drawString(font, Component.literal(species), x + 10, y + 29, WHITE, false);
-        graphics.drawString(font, Component.literal(state.captureComplete() ? Tr.s("zianutilities.quests.completed", "✓ Completado")
-            : state.targetSpecies().isBlank() ? Tr.s("zianutilities.quests.paused", "Pausado") : Tr.s("zianutilities.quests.catch_one", "Captura 1 de esta especie")),
+        graphics.drawString(font, font.plainSubstrByWidth(state.captureComplete() ? Tr.s("zianutilities.quests.completed", "✓ Completado")
+            : state.targetSpecies().isBlank() ? Tr.s("zianutilities.quests.paused", "Pausado") : Tr.s("zianutilities.quests.catch_one", "Captura 1 de esta especie"), 136),
             x + 10, y + 43, state.captureComplete() ? GREEN : MUTED, false);
 
         if (h > 95) {
-            graphics.drawString(font, Component.literal(Tr.s("zianutilities.quests.generations", "Generaciones: %s", state.generationIds().isBlank() ? Tr.s("zianutilities.quests.none", "ninguna") : state.generationIds())),
+            graphics.drawString(font, font.plainSubstrByWidth(Tr.s("zianutilities.quests.generations", "Generaciones: %s", state.generationIds().isBlank() ? Tr.s("zianutilities.quests.none", "ninguna") : state.generationIds()), 136), // el recuadro del Pokémon empieza en x+149
                 x + 10, y + 64, MUTED, false);
         }
         graphics.drawString(font, Component.literal(reward(state.captureAmount(), state.captureCurrency())),
