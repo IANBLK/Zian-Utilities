@@ -245,9 +245,9 @@ public final class GachaScreen extends com.zianblk.zianutilities.neoforge.client
                 GachaNetwork.request(7, pool.id(), index, "")));
         }
         addRenderableWidget(new StyledButton(x+8,316,126,18,Tr.s("zianutilities.gacha.icon_held","Icono en mano"),()->GachaNetwork.request(12,pool.id(),0,"")));
-        descriptionBox=new EditBox(font,x+142,316,w-228,18,Component.translatableWithFallback("ui.zianutilities.7fda3970598e", "Descripción"));
+        descriptionBox=new EditBox(font,x+142,316,w-246,18,Component.translatableWithFallback("ui.zianutilities.7fda3970598e", "Descripción"));
         descriptionBox.setMaxLength(160);descriptionBox.setValue(pool.description());descriptionBox.setHint(Component.translatableWithFallback("ui.zianutilities.2355787db78f", "Texto del catálogo"));addRenderableWidget(descriptionBox);
-        addRenderableWidget(new StyledButton(x+w-80,316,72,18,Tr.s("zianutilities.gacha.save_text","Guardar texto"),()->GachaNetwork.request(13,pool.id(),0,descriptionBox.getValue())));
+        addRenderableWidget(new StyledButton(x+w-98,316,90,18,Tr.s("zianutilities.gacha.save_text","Guardar texto"),()->GachaNetwork.request(13,pool.id(),0,descriptionBox.getValue())));
         addRenderableWidget(new StyledButton(x + 8, 260, 42, 18, "◀", () -> {
             prizePage = Math.max(0, prizePage - 1); reopen();
         })).active = prizePage > 0;
