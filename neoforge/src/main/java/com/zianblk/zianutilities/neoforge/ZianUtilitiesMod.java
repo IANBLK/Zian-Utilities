@@ -81,6 +81,7 @@ public final class ZianUtilitiesMod {
         com.zianblk.zianutilities.neoforge.pase.CalendarModule.install();
         GachaRuntime.installDeliveryScheduler();
         GenerationPreselectionFilter.install();
+        com.zianblk.zianutilities.neoforge.generation.NoOpenGenerationWarning.install();
         NaturalSpawnGuard.install();
         FishingSpawnGuard.install();
         PokeSnackSpawnGuard.install();
