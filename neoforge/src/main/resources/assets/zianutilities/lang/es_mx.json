@@ -1944,5 +1944,6 @@
   "zianutilities.tragaperras.editor.pick_full": "La tabla ya tiene %s filas, el máximo.",
   "zianutilities.tragaperras.editor.pick_added": "Añadido: %s ×%s",
   "zianutilities.tragaperras.editor.pick_plain": "(solo se guarda el tipo de objeto: sin encantamientos ni nombre propio)",
-  "zianutilities.riding.cmd.status_movement": "✦ Movimiento Pokémon (volar, correr y nadar) » %s · velocidad %s%% · estamina máxima %s%%"
+  "zianutilities.riding.cmd.status_movement": "✦ Movimiento Pokémon (volar, correr y nadar) » %s · velocidad %s%% · estamina máxima %s%%",
+  "zianutilities.generation.none_open": "No aparecerán Pokémon salvajes hasta que abras una generación: /ZianUtilities generation enable gen1"
 }

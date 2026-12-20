@@ -1944,5 +1944,6 @@
   "zianutilities.tragaperras.editor.pick_full": "The table already has %s rows, the maximum.",
   "zianutilities.tragaperras.editor.pick_added": "Added: %s ×%s",
   "zianutilities.tragaperras.editor.pick_plain": "(only the item type is saved: no enchantments or custom name)",
-  "zianutilities.riding.cmd.status_movement": "✦ Pokémon movement (flying, running and swimming) » %s · speed %s%% · max stamina %s%%"
+  "zianutilities.riding.cmd.status_movement": "✦ Pokémon movement (flying, running and swimming) » %s · speed %s%% · max stamina %s%%",
+  "zianutilities.generation.none_open": "No wild Pokémon will spawn until you open a generation: /ZianUtilities generation enable gen1"
 }

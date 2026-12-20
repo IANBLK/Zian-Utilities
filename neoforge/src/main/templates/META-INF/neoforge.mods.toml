@@ -45,6 +45,13 @@ ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
+modId="kotlinforforge"
+type="required"
+versionRange="[5.10,6)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.${mod_id}]]
 modId="cobblemon"
 type="required"
 versionRange="[1.8.2,1.9)"
