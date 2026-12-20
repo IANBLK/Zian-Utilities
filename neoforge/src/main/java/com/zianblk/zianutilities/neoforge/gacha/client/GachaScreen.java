@@ -245,9 +245,9 @@ public final class GachaScreen extends com.zianblk.zianutilities.neoforge.client
                 GachaNetwork.request(7, pool.id(), index, "")));
         }
         addRenderableWidget(new StyledButton(x+8,316,126,18,Tr.s("zianutilities.gacha.icon_held","Icono en mano"),()->GachaNetwork.request(12,pool.id(),0,"")));
-        descriptionBox=new EditBox(font,x+142,316,w-228,18,Component.translatableWithFallback("ui.zianutilities.7fda3970598e", "Descripción"));
+        descriptionBox=new EditBox(font,x+142,316,w-246,18,Component.translatableWithFallback("ui.zianutilities.7fda3970598e", "Descripción"));
         descriptionBox.setMaxLength(160);descriptionBox.setValue(pool.description());descriptionBox.setHint(Component.translatableWithFallback("ui.zianutilities.2355787db78f", "Texto del catálogo"));addRenderableWidget(descriptionBox);
-        addRenderableWidget(new StyledButton(x+w-80,316,72,18,Tr.s("zianutilities.gacha.save_text","Guardar texto"),()->GachaNetwork.request(13,pool.id(),0,descriptionBox.getValue())));
+        addRenderableWidget(new StyledButton(x+w-98,316,90,18,Tr.s("zianutilities.gacha.save_text","Guardar texto"),()->GachaNetwork.request(13,pool.id(),0,descriptionBox.getValue())));
         addRenderableWidget(new StyledButton(x + 8, 260, 42, 18, "◀", () -> {
             prizePage = Math.max(0, prizePage - 1); reopen();
         })).active = prizePage > 0;
@@ -280,8 +280,13 @@ public final class GachaScreen extends com.zianblk.zianutilities.neoforge.client
         }
         int x = left(), w = contentWidth();
         GachaNetwork.PoolView pool = pool();
-        graphics.drawCenteredString(font, pool == null ? Tr.c("zianutilities.gacha.none","No hay gachas disponibles")
-            : state.admin() && !pool.enabled() ? Tr.c("zianutilities.gacha.name_unpublished","%s (sin publicar)",pool.name()) : Component.literal(pool.name()), width / 2, 45, WHITE);
+        Component header = pool == null ? Tr.c("zianutilities.gacha.none","No hay gachas disponibles")
+            : state.admin() && !pool.enabled() ? Tr.c("zianutilities.gacha.name_unpublished","%s (sin publicar)",pool.name()) : Component.literal(pool.name());
+        // En edición, "Deshacer" y "Crear gacha" ocupan el centro: el título va entre "<" (x+40) y "Deshacer" (x+w-256).
+        int headerLeft = x + 46, headerRight = editing ? x + w - 262 : x + w - 46;
+        if (font.width(header) > headerRight - headerLeft)
+            header = Component.literal(font.plainSubstrByWidth(header.getString(), headerRight - headerLeft - font.width("…")) + "…");
+        graphics.drawCenteredString(font, header, (headerLeft + headerRight) / 2, 45, WHITE);
         if (editing) renderAdmin(graphics, x, w, pool, mouseX, mouseY);
         else renderPlayer(graphics, x, w, pool, mouseX, mouseY);
         renderWidgets(graphics, mouseX, mouseY, partialTick);

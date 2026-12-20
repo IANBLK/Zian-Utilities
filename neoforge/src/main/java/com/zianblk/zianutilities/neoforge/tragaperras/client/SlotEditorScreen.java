@@ -423,7 +423,8 @@ public final class SlotEditorScreen extends ResponsiveScreen {
       if (!closedProblem.isEmpty()) {
         g.drawString(font, Tr.s("zianutilities.tragaperras.editor.closed", "Módulo cerrado: %s", ""), ox + 10, oy + 40, ZianTheme.WARNING, false);
         g.drawString(font, font.plainSubstrByWidth(closedProblem, W - 20), ox + 10, oy + 54, ZianTheme.WARNING, false);
-        g.drawString(font, Tr.s("zianutilities.tragaperras.editor.closed_help", "El archivo config/zianutilities-tragaperras.json no se puede leer. Arréglalo a mano, deshaz el último cambio o restaura los valores por defecto."), ox + 10, oy + 70, ZianTheme.TEXT_MUTED, false);
+        int helpY = oy + 70;
+        for (var line : font.split(Component.literal(Tr.s("zianutilities.tragaperras.editor.closed_help", "El archivo config/zianutilities-tragaperras.json no se puede leer. Arréglalo a mano, deshaz el último cambio o restaura los valores por defecto.")), W - 20)) { g.drawString(font, line, ox + 10, helpY, ZianTheme.TEXT_MUTED, false); helpY += 10; }
         if (!notice.isEmpty()) g.drawString(font, font.plainSubstrByWidth(notice, W - 20), ox + 10, oy + 120, ok ? 0xFF78D498 : 0xFFFF6B6B, false);
       } else g.drawString(font, notice.isEmpty() ? Tr.s("zianutilities.tragaperras.editor.loading", "Cargando…") : notice, ox + 10, oy + 40, ZianTheme.WARNING, false);
       renderWidgets(g, mouseX, mouseY, partial);
