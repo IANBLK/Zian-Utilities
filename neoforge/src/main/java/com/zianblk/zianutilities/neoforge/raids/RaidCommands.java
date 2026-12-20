@@ -41,7 +41,7 @@ final class RaidCommands {
     LiteralArgumentBuilder<CommandSourceStack> raid = Commands.literal("raid").requires(s -> true);
 
     raid.then(Commands.literal("estado").requires(RaidCommands::use).executes(c -> status(c.getSource())));
-    raid.then(Commands.literal("cooldown").requires(RaidCommands::use)
+    raid.then(Commands.literal("cooldown").requires(s -> use(s) || admin(s))
         .executes(c -> cooldowns(c.getSource(), c.getSource().getPlayerOrException()))
         .then(Commands.literal("ver").requires(RaidCommands::admin)
             .then(Commands.argument("jugador", EntityArgument.player()).executes(c -> cooldowns(c.getSource(), EntityArgument.getPlayer(c, "jugador")))))
