@@ -45,6 +45,6 @@ public final class StorageHooks {
       try{try(var writer=Files.newBufferedWriter(temporary)){properties.store(writer,"Zian retention; pending receipts and progression are protected");}try(var channel=FileChannel.open(temporary,StandardOpenOption.WRITE)){channel.force(true);}Files.move(temporary,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(temporary);}
       c.getSource().sendSuccess(()->Tr.c("zianutilities.storage.msg.retention_saved", "Retención guardada para %s. La limpieza se ejecuta con el servidor detenido y respaldo.", String.valueOf(StorageFiles.MOD)),false);return 1;
     }catch(Exception error){c.getSource().sendFailure(error.getMessage()==null?Tr.c("zianutilities.storage.err.config_failed","No se pudo guardar la configuración del almacenamiento."):Component.literal(error.getMessage()));return 0;}}))));
-    event.getDispatcher().register(Commands.literal("zianstorage").requires(StorageHooks::allowed).then(command));
+    event.getDispatcher().register(Commands.literal("zianstorage").requires(source->{var node=event.getDispatcher().getRoot().getChild("zianstorage");return node!=null&&node.getChildren().stream().anyMatch(child->child.canUse(source));}).then(command));
   }
 }
