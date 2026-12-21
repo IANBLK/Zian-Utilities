@@ -16,7 +16,7 @@ public final class UtilitiesPermissions {
  /** Como allows(admin=true) pero el respaldo sin LuckPerms es OP del nivel dado (la consola cuenta como OP). */
  public static boolean adminAtLevel(CommandSourceStack source,String action,int level){
   if(source.getPlayer()==null)return source.hasPermission(level);
-  try{return decideAtLevel(source.hasPermission(level),LuckPermsLookup.lookup(source.getPlayer(),"zianutilities."+action),LuckPermsLookup.lookup(source.getPlayer(),"zianutilities.admin"));}
+  try{return decideAtLevel(source.hasPermission(level),LuckPermsLookup.lookupExact(source.getPlayer(),"zianutilities."+action),LuckPermsLookup.lookupExact(source.getPlayer(),"zianutilities.admin"));}
   catch(Exception|LinkageError unavailable){return false;}
  }
  static boolean decideAtLevel(boolean op,LuckPermsLookup.Decision specific,LuckPermsLookup.Decision parent){
