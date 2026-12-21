@@ -29,6 +29,35 @@ public final class LuckPermsLookup {
     return lookup(player, node, true);
   }
 
+  /** Sin la opcion OP: un TRUE solo cuenta si el usuario tiene ese nodo exacto en true; los comodines no lo conceden. Un FALSE sigue ganando. */
+  public static Decision lookupExact(ServerPlayer player, String node)
+      throws ReflectiveOperationException {
+    Decision decision = explicit(player, node);
+    if (decision != Decision.TRUE) return decision;
+    boolean modInstalled = ModList.get().isLoaded("luckperms");
+    ClassLoader loader = modInstalled ? LuckPermsLookup.class.getClassLoader() : null;
+    if (loader == null) {
+      Object manager = Class.forName("org.bukkit.Bukkit").getMethod("getPluginManager").invoke(null);
+      Object plugin = Class.forName("org.bukkit.plugin.PluginManager").getMethod("getPlugin", String.class).invoke(manager, "LuckPerms");
+      loader = plugin.getClass().getClassLoader();
+    }
+    Class<?> apiClass = Class.forName("net.luckperms.api.LuckPerms", true, loader);
+    Object api = Class.forName("net.luckperms.api.LuckPermsProvider", true, loader).getMethod("get").invoke(null);
+    Object users = apiClass.getMethod("getUserManager").invoke(api);
+    Object user = Class.forName("net.luckperms.api.model.user.UserManager", true, loader).getMethod("getUser", UUID.class).invoke(users, player.getUUID());
+    if (user == null) throw new IllegalStateException("LuckPerms user is unavailable");
+    Class<?> holder = Class.forName("net.luckperms.api.model.PermissionHolder", true, loader);
+    Class<?> options = Class.forName("net.luckperms.api.query.QueryOptions", true, loader);
+    Class<?> nodeType = Class.forName("net.luckperms.api.node.NodeType", true, loader);
+    Object queryOptions = holder.getMethod("getQueryOptions").invoke(user);
+    Object nodes = holder.getMethod("resolveInheritedNodes", nodeType, options).invoke(user, nodeType.getField("PERMISSION").get(null), queryOptions);
+    Class<?> nodeClass = Class.forName("net.luckperms.api.node.Node", true, loader);
+    for (Object entry : (Iterable<?>) nodes)
+      if (node.equalsIgnoreCase((String) nodeClass.getMethod("getKey").invoke(entry))
+          && (Boolean) nodeClass.getMethod("getValue").invoke(entry)) return Decision.TRUE;
+    return Decision.UNDEFINED;
+  }
+
   private static Decision lookup(ServerPlayer player, String node, boolean ignoreOp)
       throws ReflectiveOperationException {
     boolean modInstalled = ModList.get().isLoaded("luckperms");

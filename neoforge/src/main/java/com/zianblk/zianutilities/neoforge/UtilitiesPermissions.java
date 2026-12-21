@@ -13,6 +13,16 @@ public final class UtilitiesPermissions {
    return !admin||source.hasPermission(2);
   }catch(Exception|LinkageError unavailable){return false;}
  }
+ /** Como allows(admin=true) pero el respaldo sin LuckPerms es OP del nivel dado (la consola cuenta como OP). */
+ public static boolean adminAtLevel(CommandSourceStack source,String action,int level){
+  if(source.getPlayer()==null)return source.hasPermission(level);
+  try{return decideAtLevel(source.hasPermission(level),LuckPermsLookup.lookupExact(source.getPlayer(),"zianutilities."+action),LuckPermsLookup.lookupExact(source.getPlayer(),"zianutilities.admin"));}
+  catch(Exception|LinkageError unavailable){return false;}
+ }
+ static boolean decideAtLevel(boolean op,LuckPermsLookup.Decision specific,LuckPermsLookup.Decision parent){
+  if(specific==LuckPermsLookup.Decision.FALSE||parent==LuckPermsLookup.Decision.FALSE)return false;
+  return specific==LuckPermsLookup.Decision.TRUE||parent==LuckPermsLookup.Decision.TRUE||op;
+ }
  /** Solo OP (nivel 2); un FALSE explicito de LuckPerms gana, un TRUE no concede nada. */
  public static boolean opOnly(ServerPlayer player,String action){return opOnly(player.createCommandSourceStack(),action);}
  public static boolean opOnly(CommandSourceStack source,String action){

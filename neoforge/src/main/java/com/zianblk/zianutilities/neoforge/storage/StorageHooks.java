@@ -29,20 +29,22 @@ public final class StorageHooks {
   @SubscribeEvent(priority=EventPriority.LOWEST) public static void stop(ServerStoppedEvent event) {
     try{StorageFiles.closeAll();}catch(Exception error){org.slf4j.LoggerFactory.getLogger("ZianStorage").error("SQLite close failed",error);}
   }
+  /* Nodo zianutilities.admin.storage; sin LuckPerms vale OP 3 como antes. */
+  private static boolean allowed(net.minecraft.commands.CommandSourceStack source){return com.zianblk.zianutilities.neoforge.UtilitiesPermissions.adminAtLevel(source,"admin.storage",3);}
   @SubscribeEvent public static void commands(RegisterCommandsEvent event) {
-    var command=Commands.literal(StorageFiles.MOD).requires(source->source.getPlayer()==null?source.hasPermission(3):com.zianblk.zianutilities.neoforge.breeding.BreedingPermissions.allows(source.getPlayer(),"admin",true));
-    command.then(Commands.literal("status").executes(c->{try{String status=StorageFiles.status(c.getSource().getServer().getWorldPath(LevelResource.ROOT));c.getSource().sendSuccess(()->Component.literal(status),false);return 1;}catch(Exception error){c.getSource().sendFailure(Component.literal(error.getMessage()==null?"Storage unavailable":error.getMessage()));return 0;}}));
+    var command=Commands.literal(StorageFiles.MOD).requires(StorageHooks::allowed);
+    command.then(Commands.literal("status").executes(c->{try{String status=StorageFiles.status(c.getSource().getServer().getWorldPath(LevelResource.ROOT));c.getSource().sendSuccess(()->Component.literal(status),false);return 1;}catch(Exception error){c.getSource().sendFailure(error.getMessage()==null?Tr.c("zianutilities.storage.err.unavailable","Almacenamiento no disponible."):Component.literal(error.getMessage()));return 0;}}));
     command.then(Commands.literal("retention").then(Commands.argument("historyDays",IntegerArgumentType.integer(7,3650)).then(Commands.argument("inactiveDays",IntegerArgumentType.integer(1,3650)).executes(c->{try{
       Path directory=c.getSource().getServer().getWorldPath(LevelResource.ROOT).resolve("zian-storage");
       Path file=directory.resolve("storage.properties");Properties properties=new Properties();
-      if(!Files.isRegularFile(file))throw new java.io.IOException("SQLite is not configured");
+      if(!Files.isRegularFile(file)){c.getSource().sendFailure(Tr.c("zianutilities.storage.err.not_configured","SQLite no está configurado."));return 0;}
       try(var reader=Files.newBufferedReader(file)){properties.load(reader);}
       properties.setProperty(StorageFiles.MOD+".history-days",Integer.toString(IntegerArgumentType.getInteger(c,"historyDays")));
       properties.setProperty(StorageFiles.MOD+".inactive-days",Integer.toString(IntegerArgumentType.getInteger(c,"inactiveDays")));
       Path temporary=Files.createTempFile(directory,"retention-",".tmp");
       try{try(var writer=Files.newBufferedWriter(temporary)){properties.store(writer,"Zian retention; pending receipts and progression are protected");}try(var channel=FileChannel.open(temporary,StandardOpenOption.WRITE)){channel.force(true);}Files.move(temporary,file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);}finally{Files.deleteIfExists(temporary);}
       c.getSource().sendSuccess(()->Tr.c("zianutilities.storage.msg.retention_saved", "Retención guardada para %s. La limpieza se ejecuta con el servidor detenido y respaldo.", String.valueOf(StorageFiles.MOD)),false);return 1;
-    }catch(Exception error){c.getSource().sendFailure(Component.literal(error.getMessage()==null?"Storage configuration failed":error.getMessage()));return 0;}}))));
-    event.getDispatcher().register(Commands.literal("zianstorage").requires(source->source.hasPermission(3)).then(command));
+    }catch(Exception error){c.getSource().sendFailure(error.getMessage()==null?Tr.c("zianutilities.storage.err.config_failed","No se pudo guardar la configuración del almacenamiento."):Component.literal(error.getMessage()));return 0;}}))));
+    event.getDispatcher().register(Commands.literal("zianstorage").requires(source->{var node=event.getDispatcher().getRoot().getChild("zianstorage");return node!=null&&node.getChildren().stream().anyMatch(child->child.canUse(source));}).then(command));
   }
 }
