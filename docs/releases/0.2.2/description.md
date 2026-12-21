@@ -1,30 +1,48 @@
 # Zian Utilities
 
-**Requires Zian Core** (`ziancore`) on client and server. Raids and PvP need Cobblemon Raid Dens 0.14.10+ and Cloth Config. / **Requiere Zian Core** en cliente y servidor. Cobblemon Raid Dens (opcional) necesita Cloth Config.
+Battle pass, raids, breeding, gachas, slot machines, quests and more for Cobblemon servers, with in-game editors. / Pase de batalla, raids, crianza, gachas, tragaperras, misiones y más, con editores en el juego.
 
-**Language notice:** The current in-game interface, preset dialogues and administrator messages are primarily Spanish. English localization is incomplete. The English guide explains the controls and includes their Spanish button names. Changing Minecraft to English does not translate administrator-written NPC names, dialogues or configuration text.
+## 📖 Guide / Guía
 
-[English user and administrator guide](https://github.com/IANBLK/Zian-Utilities/blob/main/docs/GUIDE.md) · [Guía en español](https://github.com/IANBLK/Zian-Utilities/blob/main/docs/GUIA_ES.md)
+**Full guide with installation, commands, permissions and configuration:** [English](https://ianblk.github.io/Zian-Docs/en/utilities/) · [Español](https://ianblk.github.io/Zian-Docs/utilities/)
 
-Manage Pokémon generations, breed compatible party Pokémon, run recurring quests and offer configurable Gachas from a responsive in-game hub.
+All Zian mods: [ianblk.github.io/Zian-Docs/en](https://ianblk.github.io/Zian-Docs/en/) · [ianblk.github.io/Zian-Docs](https://ianblk.github.io/Zian-Docs/)
 
-Breeding displays both parents and estimated offspring with hover details. Players can inspect jobs, accelerate waiting with configured currencies and claim completed offspring to their PC. Breeding eligibility is independent from generation-based natural spawn restrictions.
+## What it does
 
-Gachas open as a named catalog with configurable icons and descriptions. Prize probabilities are visible before spending a ticket. The hub includes Missions, Gachas and Breeding cards, with layouts improved for GUI scales 3 and 4.
+- **Battle pass** with seasons (200 levels, daily XP caps, double-XP final days), daily and weekly missions, free and premium rewards (Tebex compatible) and a **daily rewards calendar**.
+- **Raids** with duels against the boss, crystals with per-crystal cooldown, a rotating **weekly raid**, alpha raids and an in-game raid editor (with Cobblemon Raid Dens).
+- Pokémon **breeding** with waiting time, slots and acceleration with currencies; an in-game breeding editor.
+- **Gachas** with visible prize odds, **slot machines** with exact charging and safe prize delivery, and global capture **quests**.
+- **Generation control** for spawns, a **speed and stamina limit** for Pokémon mounts (flying, running, swimming) and a command-only 3×3 mining enchantment.
+- Everything is set up with **in-game editors** that validate what you type and save with a backup. Optional SQLite storage through Zian Core.
 
-Administrators can limit flying Pokémon mount speed and maximum stamina without changing player fly permissions. Disabling these limits restores normal riding; it does not prohibit flight.
+## Requirements
 
-A command-only 3x3 mining enchantment lets compatible pickaxes mine an area while respecting player block-breaking permissions, drops and durability. It is not added to normal enchanting or loot.
+Install on **client and server**:
 
-Custom bows accept durability enchantments and have distinct arrow-damage bonuses. Problematic Reforged armor is retired; existing pieces convert to vanilla equivalents with item components preserved. Weapons remain.
+| | Version |
+|---|---|
+| Minecraft | 1.21.1 |
+| NeoForge | 21.1.268 |
+| Java | 21 |
+| Cobblemon | 1.8.4 (1.8.x) |
+| Kotlin for Forge | 5.13 (5.10 or newer 5.x) |
+| **Zian Core** | 1.0.0 or newer (required) |
+| **Cobblemon Raid Dens** | 0.14.10 or newer 0.14.x — required for raids and PvP (0.14.8 and 0.14.9 are broken) |
+| **Cloth Config** | required by Cobblemon Raid Dens |
+| AVECOINS | 3.0, optional (currencies and tickets) |
+| Jade | 15.10 or newer, optional |
 
-Install on client and server: Minecraft 1.21.1, Java 21, NeoForge 21.1.x, Cobblemon 1.8.2 and Kotlin for Forge 5.10 or compatible newer 5.x. AVECOINS 2.3/2.4/2.5 is optional for supported currency features.
-
-Durable progress supports optional SQLite migration and safe administrative maintenance. Back up the world before upgrades or migration.
+**Language notice:** in-game texts exist in Spain Spanish, Mexican Spanish and English; texts written by the administrator are never translated.
 
 ## Español
 
-Controle generaciones, críe Pokémon, configure misiones y Gachas y limite velocidad/estamina de monturas. La crianza no depende del bloqueo de generaciones. Instale en cliente y servidor con Cobblemon 1.8.2. Respalde antes de actualizar.
+- **Pase de batalla** de 200 niveles con misiones diarias y semanales, recompensas gratis y de pago (compatible con Tebex) y **calendario de recompensas diarias**.
+- **Raids** con duelos contra el jefe, raid semanal rotatoria y editor en el juego; **crianza**, **gachas**, **tragaperras** y **misiones** globales.
+- **Control de generaciones**, límite de velocidad y estamina de monturas y encantamiento de minado 3×3.
+- Requisitos: Minecraft 1.21.1, NeoForge 21.1.268, Java 21, Cobblemon 1.8.4, Kotlin for Forge 5.13 y **Zian Core**. Para raids y PvP: **Cobblemon Raid Dens 0.14.10+** y **Cloth Config**. AVECOINS 3.0 y Jade son opcionales.
+- **Guía completa:** [ianblk.github.io/Zian-Docs/utilities](https://ianblk.github.io/Zian-Docs/utilities/)
 
 ## Latest update — 0.2.2
 
